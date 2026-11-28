@@ -12,6 +12,7 @@ import type { AnimatedWeatherCardConfig } from './types';
 import { DEFAULT_ENGINE_SETTINGS } from './constants';
 import { engineMode } from './utils';
 import { REPLACED_OPTIONS, isDefaultList, readingsOf } from './readings';
+import { seasonalOf } from './seasons';
 
 type Config = AnimatedWeatherCardConfig;
 
@@ -34,6 +35,7 @@ export const DEFAULTS: Readonly<Record<string, unknown>> = {
     forecast_metric: 'temp', show_chips: true, forecast_graph: 'line',
     show_attributes: true, show_attribute_labels: true, show_attribute_icons: true, show_indoor: true, indoor_style: 'label',
     show_flight_labels: true, flight_label: 'flight', plane_speed: 1, planes_on_load: false,
+    seasonal: 'off', seasonal_lights: true, seasonal_flyovers: true, seasonal_sky: true,
     animate: true, spill_particles: true, disable_lightning_shake: false, auto_pause: false, dev_mode: false,
     enable_day_night_cycle: false, sunrise_hour: 6, sunset_hour: 20,
     night: 'auto', night_red: true, night_lux: 5, wake_time: '07:00',
@@ -101,6 +103,7 @@ export interface RowSpec<C = Config> {
 const nightstand = (c: Config) => c.layout === 'nightstand';
 const forecastRow = (c: Config, x: RowContext) => !!c.show_forecast && (x.all || !nightstand(c));
 const animated = (c: Config) => c.animate !== false;
+const seasonalOn = (c: Config) => seasonalOf(c.seasonal) !== 'off';
 
 /** Every row, in the editor's order */
 export const ROWS: Readonly<Record<string, RowSpec>> = {
@@ -191,6 +194,12 @@ export const ROWS: Readonly<Record<string, RowSpec>> = {
     plane_speed: { tier: 'all', keys: ['plane_speed'], when: c => !!c.flights_entity },
     planes_on_load: { tier: 'all', keys: ['planes_on_load'], when: c => !!c.flights_entity },
 
+    // Seasons: off unless the card asks, and what each season shows only once it does
+    seasonal: { tier: 'all', keys: ['seasonal'], changed: c => seasonalOf(c.seasonal) !== 'off' },
+    seasonal_lights: { tier: 'all', keys: ['seasonal_lights'], when: seasonalOn },
+    seasonal_flyovers: { tier: 'all', keys: ['seasonal_flyovers'], when: seasonalOn },
+    seasonal_sky: { tier: 'all', keys: ['seasonal_sky'], when: seasonalOn },
+
     // Interactions
     actions: { tier: 'all', keys: ['tap_action', 'hold_action', 'double_tap_action'], changed: c => actionsChanged(c, tapDefault(c)) },
 
@@ -213,12 +222,13 @@ export const SECTIONS: Readonly<Record<string, readonly string[]>> = {
     sky: ['animate', 'spill_particles', 'lightning', 'auto_pause', 'sky_follows', 'day_hours', 'sun_entity', 'moon_entity', 'engine_mode', 'amounts'],
     colors: ['sky_colors', 'why_sky_colors_theme', 'ink_colors'],
     planes: ['flights_entity', 'plane_tags', 'plane_speed', 'planes_on_load'],
+    seasons: ['seasonal', 'seasonal_lights', 'seasonal_flyovers', 'seasonal_sky'],
     interactions: ['actions'],
     dev: ['dev_mode'],
 };
 
 /** The sections that open and close */
-export const DRAWERS: readonly string[] = ['readings', 'sky', 'colors', 'planes', 'interactions'];
+export const DRAWERS: readonly string[] = ['readings', 'sky', 'colors', 'planes', 'seasons', 'interactions'];
 
 /** A card's editor as a table: its rows, its sections in order, the ones that open and close, its options' defaults */
 export interface RowTable<C = Config> {

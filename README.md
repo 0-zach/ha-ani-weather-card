@@ -105,7 +105,7 @@ The [setup guide](https://alexsto1an.github.io/ha-ani-weather-card/setup/) walks
 - **A weather entity.** Any weather integration works: Met.no, OpenWeatherMap, AccuWeather, Pirate Weather, the National Weather Service and others. The card's forecast reads the one your integration already provides: its row of hours needs an hourly forecast, and a daily or twice-daily one gives the rest. The forecast needs Home Assistant 2023.9 or later.
 - **Optional:** an AI integration with an AI Task (Home Assistant 2025.8 or later) for the weather note, the [Moon](https://www.home-assistant.io/integrations/moon/) integration for the tracker's moon phase (the weather card's moon works out its phase without it), and the [Flightradar24 integration](https://github.com/AlexandrErohin/home-assistant-flightradar24) for planes.
 
-The card ships as six files that sit in the same folder:
+The card ships as seven files that sit in the same folder:
 
 | File | What it is |
 | --- | --- |
@@ -114,6 +114,7 @@ The card ships as six files that sit in the same folder:
 | `animated-weather-card-note.js` | The note writer. It loads only for cards that write their own note (`show_note`). |
 | `animated-weather-card-planes.js` | The planes. It loads only for cards with a flights sensor (`flights_entity`). |
 | `animated-weather-card-forecast.js` | The forecast, the clock, the forecast card, the nightstand and the view that opens on tap. It loads only for cards that use one of them. |
+| `animated-weather-card-seasons.js` | The seasons' lights, sleigh and fireworks. It loads only for cards with `seasonal` on, while a season runs. |
 | `animated-weather-card-dev.js` | The dev card, for trying the cards on any weather at any time. It loads only for the dev card and cards with `dev_mode: true`, so a manual install can leave it out. |
 
 <!-- ha-marketplace:exclude-start -->
@@ -413,6 +414,24 @@ entity: weather.forecast_home
 sun_entity: sun.sun
 flights_entity: sensor.flightradar24_current_in_area
 ```
+
+### Seasonal effects
+
+The weather card can dress for the season. It's off unless you turn it on, in the editor's Seasons drawer or with `seasonal: auto`, which follows the calendar where the card is:
+
+- **Christmas, 1 December to 6 January.** A string of fairy lights hangs along the card's top edge, unlit by day and lit from dusk to dawn, swaying a little more when it's windy. On a night sky, a sleigh crosses now and then, and more often on Christmas Eve night.
+- **New Year, five minutes before midnight to twenty past.** Fireworks burst far off in the night sky, dimmer under cloud.
+
+```yaml
+type: custom:animated-weather-card
+entity: weather.forecast_home
+sun_entity: sun.sun
+seasonal: auto
+```
+
+Set `seasonal: christmas` or `seasonal: new_year` to show a season whatever the date, which is also how to try one out. `seasonal_lights`, `seasonal_flyovers` and `seasonal_sky` turn off the lights, the sleigh and the fireworks one by one.
+
+The sleigh and the fireworks need a night sky that could show them, so there are none by day, in fog, in a storm or in heavy rain. On the theme palette there are no fireworks, the compact strip has the sleigh alone, and a nightstand shows nothing at night. With `animate: false` or reduced motion the lights are lit and still, and nothing else shows. The forecast card and the sun tracker have no seasons.
 
 ### The forecast and the clock
 
@@ -787,6 +806,10 @@ sunset_hour: 19
 | `plane_speed` | `1` | How fast planes cross, from `0.25` (a quarter of their usual pace) to `2`. The editor offers the usual pace, half and a quarter; faster is set in YAML |
 | `planes_on_load` | `false` | Also fly the planes already overhead when the dashboard opens, not only those that arrive |
 | `flight_label` | `flight` | What a plane's tag says: `flight` (the flight number and aircraft type), `route` ("Lisbon → Paris", or the airport codes on a narrow card) or `both` (the route, with the flight under it). A flight with no route keeps its number |
+| `seasonal` | `off` | Seasonal effects: `auto` follows the calendar where the card is (Christmas from 1 December to 6 January, the new year around midnight), and `christmas` or `new_year` shows that season whatever the date |
+| `seasonal_lights` | `true` | With `seasonal`: the fairy lights along the card's top edge at Christmas |
+| `seasonal_flyovers` | `true` | With `seasonal`: the sleigh that crosses a night sky at Christmas |
+| `seasonal_sky` | `true` | With `seasonal`: the fireworks in the night sky as the new year starts |
 | `color_palette` | `default` | `default` for the sky, or `theme` for your dashboard's colours |
 
 **Forecast and clock**
@@ -1041,10 +1064,10 @@ npm install
 npm run dev          # rebuild on change
 npm test             # Vitest suite
 npm run type-check
-npm run build        # the six bundles, written to the repository root
+npm run build        # the seven bundles, written to the repository root
 ```
 
-To try a change in Home Assistant, copy the six `.js` files to `config/www/` and add the dev card to a dashboard.
+To try a change in Home Assistant, copy the seven `.js` files to `config/www/` and add the dev card to a dashboard.
 
 ### The dev card
 
@@ -1069,7 +1092,7 @@ Every card on its simulated weather says **Simulated** in its corner, so none is
 
 ### How it's built
 
-- **Six bundles,** built with esbuild. The card bundle loads the editor, the forecast, the note writer, the planes and the dev card from its own folder when they're needed, so most dashboards only download the first.
+- **Seven bundles,** built with esbuild. The card bundle loads the editor, the forecast, the note writer, the planes, the seasons and the dev card from its own folder when they're needed, so most dashboards only download the first.
 - **One forecast for the page.** The main bundle holds the cards, their skies and one forecast subscription per weather entity; the forecast bundle draws the forecast, the clock, the forecast card, the view on tap, the nightstand and the wall.
 - **One animation class per kind of weather,** on a shared lifecycle base and run by an animation controller. Rain, snow and sleet draw from fixed pools of recycled particles.
 - **Skies defined in OKLCH,** with tests for contrast at every point where text sits.

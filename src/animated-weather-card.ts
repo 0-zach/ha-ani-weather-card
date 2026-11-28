@@ -47,7 +47,7 @@ import type { NoteWriter, NoteStage } from './note-generator';
 import { processWeatherData, readNote, noteExpiresAt, WeatherNote, temperatureDecimals, readUv, uvLevel, uvLevels, uvWord, rainLabel, rainSensor, formatRain } from './weather-data';
 import { compileReadings, readingEntities, readingsOf, rowReadings, REPLACED_OPTIONS, type Reading } from './readings';
 import { readingView, type ReadingView } from './reading-values';
-import { localizeString, formatTime, timeHtml, localeKey, clockParts } from './localize';
+import { localizeString, formatTime, timeHtml, localeKey, clockParts, cardTimeZone } from './localize';
 import { ActionsConfig, bindActions, readActions, syncActionTarget } from './actions';
 import { loadEditorBundle, loadSiblingBundle } from './bundles';
 import { IconName, icon, setIcon } from './icons';
@@ -68,6 +68,7 @@ import type { ForecastExtras, ForecastHost, Surface } from './forecast-host';
 import { HOUR_EVENT, type HourLink } from './hour-link';
 import { clearStarsFromWords, drawNight, showStars, starCount, wordBoxes } from './stars-animation';
 import { cardNow, cardDate } from './clock';
+import { dateParts, seasonalOf, seasonsOn, type SeasonsOverlay } from './seasons';
 import { AnimatedWeatherDevCard, DEV_ENTITY, DEV_EVENT, devBase, devCards, devMarked, devOffset, devSee, loadDevWorld, type DevCard, type DevConfig } from './dev-link';
 
 registerSkyProperties();
@@ -207,6 +208,12 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
     private engineHours = new ForecastFeed(() => this.syncEngine());
     /** The next hour's turn, when the engine reads the new hour */
     private engineTimer?: ReturnType<typeof setTimeout>;
+    /** The season's lights, sleigh and fireworks (the seasons bundle), while `seasonal` is on and a season runs */
+    private seasons?: SeasonsOverlay;
+    /** Looks at the calendar each minute while `seasonal` is on */
+    private seasonTimer?: ReturnType<typeof setInterval>;
+    /** The seasons bundle didn't load (a manual install without it): not asked for again */
+    private seasonsMissing = false;
     /** The amounts the card last gave its weather, whose rain kind the next holds on a break */
     private lastPicture: EngineAmounts | null = null;
     /** What the forecast bundle adds: the clock, the forecast, the slide (see mountExtras) */
@@ -254,6 +261,8 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         if (this.noteVisible) this.extras?.seen(true);
         // Another hour under way
         this.syncEngine();
+        // Another day, perhaps another season
+        if (this.seasonTimer) this.syncSeasons();
     };
     private devClock = 0;
 
@@ -1107,6 +1116,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         if (this.animationsPaused) {
             this.animationController?.pauseAllAnimations();
             void this.planes?.pause();
+            this.seasons?.pause();
             // Pause GSAP tweens scoped to this card instance — covers any
             // tween started outside the controller's per-type maps.
             pauseCardGSAPAnimations(this);
@@ -1121,6 +1131,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
                 this.animationController?.resumeAllAnimations();
                 void this.planes?.resume();
                 resumeCardGSAPAnimations(this);
+                this.seasons?.resume();
                 this.flyHeldPlanes();
             }
         }
@@ -1186,6 +1197,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
                 const layer = card.querySelector('.animation-layer');
                 if (night && layer) drawNight(layer, starCount(getWeatherSettings(config).cloudCount, card.clientWidth), { moon: true, still: true, words: wordBoxes(card), share: this.enginePicture()?.stars ?? 1 });
                 this.currentWeatherClass = weatherClass;
+                this.syncSeasons();
                 return;
             }
 
@@ -1219,6 +1231,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
                     this.animationController.applyWeatherCondition(weatherClass);
                 }
                 this.startPlanes();
+                this.syncSeasons();
             }, config.dev_mode ? 50 : this.surface === 'view' ? 0 : 200);
         } finally {
             this.isInitializing = false;
@@ -1228,6 +1241,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
     clearAnimations() {
         this.animationController?.stopAllAnimations();
         this.stopPlanes();
+        this.stopSeasons();
 
         // Kill GSAP tweens scoped to this card instance — defensive sweep for
         // tweens started outside the controller's per-type tracking.
@@ -1690,6 +1704,52 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
                 console.error('Failed to start plane fly-overs:', err);
                 if (this.planes === planes) this.planes = undefined;
             });
+    }
+
+    /**
+     * The season's effects, on the weather card alone: with `seasonal` on, the calendar where the card is says which
+     * season runs, and the seasons bundle (animated-weather-card-seasons.js) is fetched the first time one does.
+     * Called when the weather starts, each minute after, and when the dev card moves the clock.
+     */
+    private syncSeasons(): void {
+        const mode = this.surface === 'card' ? seasonalOf(this.config?.seasonal) : 'off';
+        if (mode === 'off' || !this.isConnected) { this.stopSeasons(); return; }
+        this.seasonTimer ??= setInterval(() => this.syncSeasons(), 60_000);
+        const on = seasonsOn(mode, this.seasonDate());
+        if (!on.length) { this.seasons?.update([]); return; }
+        const views = window.AnimatedWeatherCardSeasons;
+        if (!views) {
+            if (this.seasonsMissing) return;
+            loadSiblingBundle('animated-weather-card-seasons', () => !!window.AnimatedWeatherCardSeasons)
+                .then(() => { if (this.seasonTimer) this.syncSeasons(); })
+                .catch((err: Error) => {
+                    this.seasonsMissing = true;
+                    console.warn(`Animated Weather Card: ${err.message}`);
+                });
+            return;
+        }
+        this.seasons ??= views.attach({
+            element: this,
+            config: () => this.config,
+            date: () => this.seasonDate(),
+            night: () => this.isNightForPlanes(),
+            still: () => this.config?.animate === false || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+            paused: () => this.animationsPaused,
+            wind: () => this.currentWindSpeedValue,
+        });
+        this.seasons.update(on);
+    }
+
+    /** The calendar where the card is: the place's time zone, else Home Assistant's as the profile has it, else the device's */
+    private seasonDate() {
+        return dateParts(cardNow(), cardTimeZone(this._hass));
+    }
+
+    private stopSeasons(): void {
+        clearInterval(this.seasonTimer);
+        this.seasonTimer = undefined;
+        this.seasons?.destroy();
+        this.seasons = undefined;
     }
 
     private stopPlanes(): void {

@@ -249,6 +249,14 @@ export interface AnimatedWeatherCardConfig {
     rain_year_entity?: string;
     // Plane fly-overs: a Flightradar24 area sensor with a `flights` attribute
     flights_entity?: string;
+    /** Seasonal effects: off (default), auto (the calendar decides), or one season whatever the date */
+    seasonal?: 'off' | 'auto' | 'christmas' | 'new_year' | boolean;
+    /** The season's lights along the card's top edge (default true, with `seasonal`) */
+    seasonal_lights?: boolean;
+    /** What crosses the season's night sky: the sleigh (default true, with `seasonal`) */
+    seasonal_flyovers?: boolean;
+    /** What lights the season's night sky: the fireworks (default true, with `seasonal`) */
+    seasonal_sky?: boolean;
     /** Write a note under the conditions with Home Assistant's AI Task, from the forecast */
     show_note?: boolean;
     /** The note's voice: snarky (default), calm, friendly or dry */
@@ -604,6 +612,8 @@ declare global {
         AnimatedWeatherCardNote?: new (host: import('./note-generator').NoteHost) => import('./note-generator').NoteWriter;
         /** Set by the planes bundle (animated-weather-card-planes.js) when it loads */
         AnimatedWeatherCardPlanes?: typeof import('./planes-animation').PlanesAnimation;
+        /** Set by the seasons bundle (animated-weather-card-seasons.js) when it loads: the seasons' drawings */
+        AnimatedWeatherCardSeasons?: import('./seasons').SeasonsViews;
         /** Set by the forecast bundle (animated-weather-card-forecast.js) when it loads: the forecast's drawings */
         AnimatedWeatherCardForecast?: import('./forecast-host').ForecastViews;
         /** The page's forecast subscriptions, made by the first bundle that asks (forecast-data.ts) */

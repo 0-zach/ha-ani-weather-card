@@ -39,7 +39,7 @@ The words follow the same register, in the README, the editor and the changelog:
 3. **Legibility over spectacle.** Text always wins over particles: weather moves behind the words, and contrast is guaranteed in every condition and theme.
 4. **Fit any frame.** The layout adapts to the space it's given (narrow column, short row, wall tablet, one-line compact strip) instead of clipping or shrinking uniformly.
 5. **Motion is weather, not UI.** Interface transitions are brief and state-driven; the atmosphere is where motion lives.
-6. **Everything that moves is real.** The condition, the live wind speed, the sun's position and the planes overhead drive what the sky does. Nothing is there just to fill the frame.
+6. **Everything that moves is real.** The condition, the live wind speed, the sun's position and the planes overhead drive what the sky does. Nothing is there just to fill the frame. The one exception is a season (fairy lights, a sleigh, fireworks): off unless you ask for it, on the real calendar's days, behind the words, and only in a sky that could show it.
 
 ## Accessibility & Inclusion
 

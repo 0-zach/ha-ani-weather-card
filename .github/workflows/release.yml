@@ -70,12 +70,14 @@ jobs:
           test -f animated-weather-card-note.js
           test -f animated-weather-card-planes.js
           test -f animated-weather-card-forecast.js
+          test -f animated-weather-card-seasons.js
           echo "Main bundle:   $(stat -c %s animated-weather-card.js) bytes"
           echo "Editor bundle: $(stat -c %s animated-weather-card-editor.js) bytes"
           echo "Dev bundle:    $(stat -c %s animated-weather-card-dev.js) bytes"
           echo "Note bundle:   $(stat -c %s animated-weather-card-note.js) bytes"
           echo "Planes bundle: $(stat -c %s animated-weather-card-planes.js) bytes"
           echo "Forecast bundle: $(stat -c %s animated-weather-card-forecast.js) bytes"
+          echo "Seasons bundle: $(stat -c %s animated-weather-card-seasons.js) bytes"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -90,3 +92,4 @@ jobs:
             animated-weather-card-note.js
             animated-weather-card-planes.js
             animated-weather-card-forecast.js
+            animated-weather-card-seasons.js

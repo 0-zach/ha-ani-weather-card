@@ -22,6 +22,7 @@ import { PRESETS, PRESET_KEYS, WALL_MIN, presetById, presetOf, type PresetId } f
 import { PRESET_ART } from './preset-art';
 import { CHEVRON, INFO, allSaid, allSwitch, picker, raf, reveal, row, section, sectionIcon, seg as kitSeg, select, storeAll, storedAll, sw, syncRows, why, type SectionIcon } from './editor-kit';
 import { readingsOf } from './readings';
+import { seasonalOf, type Season } from './seasons';
 
 type Config = AnimatedWeatherCardConfig;
 type Option = { value: string; label: string };
@@ -197,7 +198,7 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
         const swatch = ([key, label]: [string, string], ink: boolean) =>
             `<div class="swc"><span class="chip${ink ? ` ink ink-${key.replace('_color', '')}` : ''}"><input type="color" id="${key}" value="${escapeHtml(colors[key] || AnimatedWeatherCardEditor.DEFAULT_COLORS[key])}"></span>`
             + `<label for="${key}">${label}</label><button type="button" class="tb color-reset" data-target="${key}" aria-label="Reset ${label}"${colors[key] ? '' : ' data-off'}>Reset</button></div>`;
-        const DRAWER_ICONS: Record<string, SectionIcon> = { readings: 'readings', sky: 'motion', colors: 'colors', planes: 'planes', interactions: 'interactions' };
+        const DRAWER_ICONS: Record<string, SectionIcon> = { readings: 'readings', sky: 'motion', colors: 'colors', planes: 'planes', seasons: 'seasons', interactions: 'interactions' };
         const drawer = (key: string, title: string, body: string, i: number) =>
             `<section class="rv drw" data-sec="${key}" style="--i:${i}"><div class="rv-in"><div class="drw-b">`
             + `<h3 class="drw-h"><button type="button" class="drw-btn" data-drawer="${key}" aria-expanded="false" aria-controls="awc-${key}-${id}">`
@@ -303,7 +304,13 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             row('plane_speed', select('plane_speed', 'Speed')),
             row('planes_on_load', sw('planes_on_load', 'Fly the planes already up', !!c.planes_on_load, 'When the dashboard opens, not only new arrivals')),
           ].join(''), 3)}
-          ${drawer('interactions', 'Interactions', row('actions', '<div id="actions-editor"></div>'), 4)}
+          ${drawer('seasons', 'Seasons', [
+            row('seasonal', select('seasonal', 'Seasonal effects', 'Off unless you turn them on. Follow the calendar shows each season on its own days: Christmas from 1 December to 6 January, and the new year around midnight')),
+            row('seasonal_lights', sw('seasonal_lights', 'Fairy lights', c.seasonal_lights !== false, 'A string along the card\'s top edge, lit from dusk to dawn')),
+            row('seasonal_flyovers', sw('seasonal_flyovers', 'The sleigh', c.seasonal_flyovers !== false, 'Crosses a night sky now and then, and more often on Christmas Eve')),
+            row('seasonal_sky', sw('seasonal_sky', 'Fireworks', c.seasonal_sky !== false, 'Far off in the night sky as the new year starts')),
+          ].join(''), 4)}
+          ${drawer('interactions', 'Interactions', row('actions', '<div id="actions-editor"></div>'), 5)}
         </div></div></div>
 
         ${section('dev', '', row('dev_mode', sw('dev_mode', 'Simulated weather', !!c.dev_mode, 'The dev card\'s weather, with no weather entity needed')))}
@@ -581,6 +588,17 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
         ], speed, value => this._set({ plane_speed: value === '1' ? undefined : Number(value) }));
         on('#planes_on_load', 'change', el => this._set({ planes_on_load: el.checked || undefined }));
 
+        // Seasons: off writes nothing, and each effect only when it's turned off
+        this._bindSelect('seasonal', [
+            { value: 'off', label: 'Off' },
+            { value: 'auto', label: 'Follow the calendar' },
+            { value: 'christmas', label: 'Christmas, whatever the date' },
+            { value: 'new_year', label: 'New Year, whatever the date' },
+        ], seasonalOf(c1.seasonal), value => this._set({ seasonal: value === 'off' ? undefined : value as 'auto' | Season }));
+        for (const key of ['seasonal_lights', 'seasonal_flyovers', 'seasonal_sky'] as const) {
+            on(`#${key}`, 'change', el => this._set({ [key]: el.checked ? undefined : false }));
+        }
+
         // Interactions, and the developer's switch
         this.mountActions();
         on('#dev_mode', 'change', el => this._set({ dev_mode: el.checked || undefined }));
@@ -670,6 +688,7 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             return n ? `${n} ${n === 1 ? 'color' : 'colors'} set` : 'None set';
         }
         if (key === 'planes') return c.flights_entity || 'Needs a Flightradar24 sensor';
+        if (key === 'seasons') return { off: 'Off', auto: 'Following the calendar', christmas: 'Christmas', new_year: 'New Year' }[seasonalOf(c.seasonal)];
         // Interactions: what a tap does, and whether a hold or a double tap does anything
         const tap = (c.tap_action as ActionConfig | undefined)?.action ?? tapDefault(c);
         const words: Record<string, string> = {
