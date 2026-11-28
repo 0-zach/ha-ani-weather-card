@@ -12,6 +12,16 @@ import type { GSAPTimeline } from './types';
 
 /** The lights are one warm white, as a string of fairy lights is */
 export const LIGHT_COLOR = '#ffd9a3';
+/**
+ * With `seasonal_lights_style: multi`, a string of colours instead: each bulb's glass, the paler heart of its light,
+ * and the red, green and blue of its halo. Soft ones, so the row stays quieter than the temperature
+ */
+export const LIGHT_COLORS: readonly (readonly [string, string, string])[] = [
+    ['#ff8573', '#ffe1da', '255, 133, 115'],
+    ['#ffcf7a', '#fff1d6', '255, 207, 122'],
+    ['#7fd9a6', '#e0f7ea', '127, 217, 166'],
+    ['#8fbfff', '#e3efff', '143, 191, 255'],
+];
 /** A swag of the wire is between these wide, each its own width, and hangs about a fifteenth of that */
 export const SWAG_MIN_PX = 52;
 export const SWAG_MAX_PX = 84;
@@ -103,20 +113,27 @@ const LEGS_OUT = `<path class="awc-legs-a" ${LEGS} d="M16.8 10 21 12.2 23.6 11.4
 const LEGS_IN = `<path class="awc-legs-b" ${LEGS} d="M16.8 10 17.8 13 15.8 14.8M15.2 10.4 15.2 13.4 13 14.6M5.2 10 7.6 12.8 10.2 14M6.6 10.4 9.6 12.4 12 13.2"/>`;
 /** Where each of the three stands in the team, lead last, and how far into its stride it is, in seconds */
 const TEAM: readonly [number, number, number][] = [[42, 7, 0.28], [70, 5, 0.14], [98, 6, 0]];
-/** The sleigh: the sack, the driver leaning to the reins, his hat, the body with its scrolled dash, and the runner */
-const SLED = '<path d="M3 12C1.6 8 3.4 5 6.4 5 7 4 7.6 3.4 8.8 3.2L8.4 5.2C10 6.4 10.4 9 10 12Z"/><path d="M10 12.4C10 8 11.6 5.4 14 5.4 16.6 5.4 18.2 7.6 18.6 12.4Z"/><circle cx="15" cy="4" r="2"/>'
-    + '<path d="M13.2 3.2C13.6.9 15.6 0 17.6 1.2 16.4 1.6 16.4 2.4 17 3.4Z"/><circle cx="12.6" cy="3.4" r=".9"/>'
+/** The sleigh: the sack, the driver leaning to the reins, the body with its scrolled dash, and the runner */
+const SLED = '<path d="M3 12C1.6 8 3.4 5 6.4 5 7 4 7.6 3.4 8.8 3.2L8.4 5.2C10 6.4 10.4 9 10 12Z"/><path d="M10 12.4C10 8 11.6 5.4 14 5.4 16.6 5.4 18.2 7.6 18.6 12.4Z"/><circle cx="15" cy="4.2" r="2"/>'
     + '<path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M15.6 8.4 21.4 9.6"/>'
     + '<path d="M1.6 7.2C1.4 5.6 3.2 5 4 6.2L4.6 11.6H22C25.4 11.6 27.4 9.8 28 6.6 28.4 4.6 30.4 3.6 31.8 4.8 33 6 32.2 7.8 30.8 7.4 30.2 12 27.8 16 22.4 16H7C3.8 16 2.2 14.4 2 11Z"/>'
     + '<path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M1 20.4H26C29.6 20.4 32 18.6 33 15.4M8 16V20.4M22 16V20.4"/>';
 
+/**
+ * His hat, in its own colours so he's who he is at any size: red, falling back behind him, with its white band and
+ * the white bobble at its tip
+ */
+const HAT = '<path fill="#e2463c" d="M17.3 2.9C17.4.4 16-1.5 14-1.5 11.9-1.5 10.6-.2 9.9 1.7L11.7 2.5C12.1 1.5 12.6 1 13.2.9L12.9 3.1Z"/>'
+    + '<path fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round" d="M13 3.2 17.3 2.8"/><circle fill="#fff" cx="10.3" cy="2.3" r="1.2"/>';
+
 /** The sleigh and its team, facing right. Each animal is its own group, so each gallops on its own beat */
 function sleighSvg(): string {
-    const team = TEAM.map(([x, y, late]) => `<g transform="translate(${x} ${y})"><g class="awc-deer" style="--awc-late:-${late}s">${DEER_BODY}${LEGS_OUT}${LEGS_IN}</g></g>`).join('');
+    // Each part keeps its own opacity (.awc-pale), so the hat can be brighter than the silhouette it sits on
+    const team = TEAM.map(([x, y, late]) => `<g class="awc-pale" transform="translate(${x} ${y})"><g class="awc-deer" style="--awc-late:-${late}s">${DEER_BODY}${LEGS_OUT}${LEGS_IN}</g></g>`).join('');
     return `<svg class="awc-sleigh-svg" viewBox="0 0 ${SLEIGH_VIEW.w} ${SLEIGH_VIEW.h}" fill="currentColor" aria-hidden="true">`
-        + `<g transform="translate(0 8)"><g class="awc-sled">${SLED}</g></g>`
+        + `<g transform="translate(0 8)"><g class="awc-sled"><g class="awc-pale">${SLED}</g><g class="awc-hat">${HAT}</g></g></g>`
         // The reins, sagging from shoulder to shoulder
-        + '<path fill="none" stroke="currentColor" stroke-width="1.1" opacity=".75" d="M21.4 17.6Q36 19.5 50 14.6Q64 16 78 12.6Q92 15 106 13.6"/>'
+        + '<g class="awc-pale"><path fill="none" stroke="currentColor" stroke-width="1.1" opacity=".75" d="M21.4 17.6Q36 19.5 50 14.6Q64 16 78 12.6Q92 15 106 13.6"/></g>'
         + team + '</svg>';
 }
 
@@ -157,13 +174,13 @@ const CSS = `
 /* By day the glass is clear */
 .animated-weather-card[data-phase="day"] .awc-glass { background: linear-gradient(105deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.2) 60%); }
 .awc-lit {
-  background: radial-gradient(circle at 50% 62%, #fff 0%, #fff1d6 38%, ${LIGHT_COLOR} 80%);
+  background: radial-gradient(circle at 50% 62%, #fff 0%, var(--awc-t, #fff1d6) 38%, var(--awc-c, ${LIGHT_COLOR}) 80%);
   animation: awc-glow var(--awc-tw, 7s) ease-in-out infinite alternate; animation-delay: var(--awc-twd, 0s);
 }
 /* Its light on the sky around it: small, and gone before the first line of text */
 .awc-lit::before {
   content: ''; position: absolute; left: 50%; top: 62%; width: calc(16px * var(--awc-k, 1)); height: calc(16px * var(--awc-k, 1)); margin: calc(-8px * var(--awc-k, 1)) 0 0 calc(-8px * var(--awc-k, 1)); border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 217, 163, 0.5) 0%, rgba(255, 217, 163, 0.16) 40%, transparent 70%);
+  background: radial-gradient(circle, rgba(var(--awc-h, 255, 217, 163), 0.5) 0%, rgba(var(--awc-h, 255, 217, 163), 0.16) 40%, transparent 70%);
 }
 .awc-blink .awc-lit { animation: awc-blink var(--awc-tw, 9s) linear infinite; }
 /* By day the string is there, unlit */
@@ -237,14 +254,16 @@ const CSS = `
 
 /* The sleigh: pale against the sky, and a dark shape where it crosses the moon */
 .awc-sleigh { position: absolute; top: 0; left: 0; color: #c9d3ea; will-change: transform, opacity; }
-.awc-sleigh-body { position: relative; line-height: 0; opacity: 0.55; }
+.awc-sleigh-body { position: relative; line-height: 0; }
+.awc-pale { opacity: 0.55; }
+.awc-hat { opacity: 0.95; }
 .awc-sleigh-svg { display: block; width: 100%; height: auto; overflow: visible; }
 .animated-weather-card.theme-colors .awc-sleigh { color: var(--primary-text-color, currentColor); }
 /* The moon's own box, with its phase's mask: the dark copy shows only on the lit part */
 .awc-moon-clip { position: absolute; overflow: hidden; border-radius: 50%; -webkit-mask: var(--awc-moon-mask, none) center / 100% 100% no-repeat; mask: var(--awc-moon-mask, none) center / 100% 100% no-repeat; }
 .awc-moon-clip > div { position: absolute; }
 .awc-sleigh-shade { color: #161c30; }
-.awc-sleigh-shade .awc-sleigh-body { opacity: 0.82; }
+.awc-sleigh-shade .awc-pale { opacity: 0.82; }
 /* The gallop: legs out, then gathered, each animal a beat behind the one ahead, and rising and falling as it runs */
 .awc-legs-a { animation: awc-stride-a 0.54s steps(1) infinite; animation-delay: var(--awc-late, 0s); }
 .awc-legs-b { opacity: 0; animation: awc-stride-b 0.54s steps(1) infinite; animation-delay: var(--awc-late, 0s); }
@@ -477,12 +496,13 @@ class Overlay implements SeasonsOverlay {
             if (ground) el?.setAttribute('data-ground', ground);
             else el?.removeAttribute('data-ground');
         }
-        const made = `${width}|${strung}|${snow}`;
+        const colours = config?.seasonal_lights_style === 'multi';
+        const made = `${width}|${strung}|${snow}|${colours}`;
         if (made === this.strung) return;
         this.strung = made;
         lights.textContent = '';
         if (!width) return;
-        lights.innerHTML = (strung ? stringLights(width, snow) : '') + (snow ? snowDrift(width) : '');
+        lights.innerHTML = (strung ? stringLights(width, snow, colours) : '') + (snow ? snowDrift(width) : '');
         this.veilStars();
     }
 
@@ -1004,9 +1024,9 @@ class Overlay implements SeasonsOverlay {
 /**
  * A string of lights across a width: the wire in swags of their own widths, hung just inside the card's corners, a
  * bulb about every 21 px, each hanging a little off true. With `snow`, a cap on each socket and a crescent of snow
- * lying in each swag
+ * lying in each swag. With `colours`, each bulb takes one of LIGHT_COLORS, never the same as the one before it
  */
-export function stringLights(width: number, snow = false): string {
+export function stringLights(width: number, snow = false, colours = false): string {
     const k = lightsScale(width);
     const inset = END_INSET_PX * k;
     const usable = Math.max(SWAG_MIN_PX, width - inset * 2);
@@ -1022,6 +1042,7 @@ export function stringLights(width: number, snow = false): string {
     let x = inset;
     let html = '';
     let n = 0;
+    let last = -1;
     widths.forEach(raw => {
         const w = raw * fit;
         const sag = Math.min(SAG_MAX_PX, Math.max(SAG_MIN_PX, (w / k) * SAG_SHARE)) * k;
@@ -1047,7 +1068,16 @@ export function stringLights(width: number, snow = false): string {
             const tilt = (seeded(n + 11) - 0.5) * 18;
             const blink = seeded(n * 5 + 3) < BLINK_SHARE;
             const f = seeded(n * 7 + 5);
-            inner += `<span class="awc-bulb${blink ? ' awc-blink' : ''}" style="left:${bx.toFixed(1)}px;top:${drop(bx / w).toFixed(1)}px;--awc-tilt:${tilt.toFixed(1)}deg;`
+            let colour = '';
+            if (colours) {
+                // One of the others, so no two neighbours match and no pattern repeats
+                let pick = Math.floor(seeded(n * 23 + 9) * LIGHT_COLORS.length);
+                if (pick === last) pick = (pick + 1 + Math.floor(seeded(n * 29 + 6) * (LIGHT_COLORS.length - 1))) % LIGHT_COLORS.length;
+                last = pick;
+                const [glass, heart, halo] = LIGHT_COLORS[pick];
+                colour = `--awc-c:${glass};--awc-t:${heart};--awc-h:${halo};`;
+            }
+            inner += `<span class="awc-bulb${blink ? ' awc-blink' : ''}" style="left:${bx.toFixed(1)}px;top:${drop(bx / w).toFixed(1)}px;--awc-tilt:${tilt.toFixed(1)}deg;${colour}`
                 + `--awc-amp:${(0.7 + seeded(n * 13 + 1) * 0.45).toFixed(2)};--awc-gs:${(5.8 + seeded(n * 17 + 2) * 1.6).toFixed(1)}s;--awc-gd:${((seeded(n * 19 + 4) - 0.5) * 0.5).toFixed(2)}s;`
                 + `--awc-tw:${(blink ? 6 + f * 8 : 5 + f * 4).toFixed(1)}s;--awc-twd:${(-f * 9).toFixed(1)}s"><i class="awc-glass"></i><i class="awc-lit"></i>${snow ? '<i class="awc-cap awc-snow"></i>' : ''}</span>`;
             n++;

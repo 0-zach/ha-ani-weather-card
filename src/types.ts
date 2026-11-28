@@ -253,6 +253,8 @@ export interface AnimatedWeatherCardConfig {
     seasonal?: 'off' | 'auto' | 'christmas' | 'new_year' | boolean;
     /** The season's lights along the card's top edge (default true, with `seasonal`) */
     seasonal_lights?: boolean;
+    /** The lights: warm (default), one warm white, or multi, a string of colours */
+    seasonal_lights_style?: 'warm' | 'multi';
     /** What crosses the season's night sky: the sleigh (default true, with `seasonal`) */
     seasonal_flyovers?: boolean;
     /** What lights the season's night sky: Christmas Eve's star and the fireworks (default true, with `seasonal`) */

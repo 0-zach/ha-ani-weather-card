@@ -35,7 +35,7 @@ export const DEFAULTS: Readonly<Record<string, unknown>> = {
     forecast_metric: 'temp', show_chips: true, forecast_graph: 'line',
     show_attributes: true, show_attribute_labels: true, show_attribute_icons: true, show_indoor: true, indoor_style: 'label',
     show_flight_labels: true, flight_label: 'flight', plane_speed: 1, planes_on_load: false,
-    seasonal: 'off', seasonal_lights: true, seasonal_flyovers: true, seasonal_sky: true, seasonal_snow: true,
+    seasonal: 'off', seasonal_lights: true, seasonal_lights_style: 'warm', seasonal_flyovers: true, seasonal_sky: true, seasonal_snow: true,
     animate: true, spill_particles: true, disable_lightning_shake: false, auto_pause: false, dev_mode: false,
     enable_day_night_cycle: false, sunrise_hour: 6, sunset_hour: 20,
     night: 'auto', night_red: true, night_lux: 5, wake_time: '07:00',
@@ -196,7 +196,7 @@ export const ROWS: Readonly<Record<string, RowSpec>> = {
 
     // Seasons: off unless the card asks, and what each season shows only once it does
     seasonal: { tier: 'all', keys: ['seasonal'], changed: c => seasonalOf(c.seasonal) !== 'off' },
-    seasonal_lights: { tier: 'all', keys: ['seasonal_lights'], when: seasonalOn },
+    seasonal_lights: { tier: 'all', keys: ['seasonal_lights', 'seasonal_lights_style'], when: seasonalOn },
     seasonal_flyovers: { tier: 'all', keys: ['seasonal_flyovers'], when: seasonalOn },
     seasonal_sky: { tier: 'all', keys: ['seasonal_sky'], when: seasonalOn },
     seasonal_snow: { tier: 'all', keys: ['seasonal_snow'], when: seasonalOn },

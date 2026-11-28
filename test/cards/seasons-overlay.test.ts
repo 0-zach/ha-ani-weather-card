@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { attachSeasons, lightsScale, snowDrift, stringLights, DRIFT_PX, LIGHTS_REACH_PX, LIGHT_COLOR, MAX_SHELLS, SWAG_MAX_PX, SWAG_MIN_PX } from '../../src/seasons-overlay';
+import { attachSeasons, LIGHT_COLORS, lightsScale, snowDrift, stringLights, DRIFT_PX, LIGHTS_REACH_PX, LIGHT_COLOR, MAX_SHELLS, SWAG_MAX_PX, SWAG_MIN_PX } from '../../src/seasons-overlay';
 import type { SeasonsHost, SeasonsOverlay } from '../../src/seasons';
 
 let paused = false;
@@ -67,6 +67,25 @@ describe('the seasons\' drawings', () => {
         // Unlit by day, and still on a still card
         expect(css).toContain('.animated-weather-card[data-phase="day"] .awc-lit { display: none; }');
         expect(css).toMatch(/\.awc-seasons\[data-still\] \.awc-swag, [^{]*\{ animation: none; \}/);
+    });
+
+    it('strings colours instead with seasonal_lights_style: multi, no two neighbours alike, and warm white otherwise', () => {
+        const warm = stringLights(353);
+        expect(warm).not.toContain('--awc-c:');
+        const html = stringLights(353, false, true);
+        const picked = [...html.matchAll(/--awc-c:(#[0-9a-f]{6});--awc-t:(#[0-9a-f]{6});--awc-h:([\d, ]+);/g)];
+        expect(picked).toHaveLength(html.match(/class="awc-bulb/g)!.length);
+        const known = LIGHT_COLORS.map(c => c[0]);
+        for (const [, glass] of picked) expect(known).toContain(glass);
+        expect(new Set(picked.map(m => m[1])).size).toBe(LIGHT_COLORS.length);
+        for (let i = 1; i < picked.length; i++) expect(picked[i][1], `bulb ${i}`).not.toBe(picked[i - 1][1]);
+        // The same wire and the same bulbs in the same places: only their colour differs
+        expect(html.replace(/--awc-c:[^"]*?--awc-h:[\d, ]+;/g, '')).toBe(warm);
+        // The card asks for them by the option, and strings them again when it changes
+        const element = start({ seasonal: 'christmas', seasonal_lights_style: 'multi' }, ['christmas']);
+        expect(element.querySelector<HTMLElement>('.awc-bulb')!.style.getPropertyValue('--awc-c')).not.toBe('');
+        overlay!.destroy();
+        expect(start({ seasonal: 'christmas' }, ['christmas']).querySelector<HTMLElement>('.awc-bulb')!.style.getPropertyValue('--awc-c')).toBe('');
     });
 
     it('hangs them in the card\'s decorative layer at Christmas, and takes them down when the season ends', () => {
@@ -168,6 +187,13 @@ describe('the seasons\' drawings', () => {
         expect(sleigh.querySelectorAll('.awc-legs-b')).toHaveLength(3);
         expect(new Set([...sleigh.querySelectorAll<SVGElement>('.awc-deer')].map(d => d.style.getPropertyValue('--awc-late'))).size).toBe(3);
         expect(sleigh.querySelector('use')).toBeNull();
+        // The driver wears his hat, red with a white band and bobble, brighter than the silhouette under it
+        const hat = sleigh.querySelector('.awc-sled .awc-hat')!;
+        expect(hat.querySelector('path')!.getAttribute('fill')).toBe('#e2463c');
+        expect(hat.querySelector('circle')!.getAttribute('fill')).toBe('#fff');
+        const css = element.querySelector('style')!.textContent!;
+        expect(css).toContain('.awc-pale { opacity: 0.55; }');
+        expect(css).toContain('.awc-hat { opacity: 0.95; }');
         // Nothing in the drawing is a hairline at a phone's size
         for (const m of sleigh.innerHTML.matchAll(/stroke-width="([\d.]+)"/g)) expect(Number(m[1])).toBeGreaterThanOrEqual(1.1);
     });

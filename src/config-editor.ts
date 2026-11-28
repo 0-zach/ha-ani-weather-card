@@ -306,7 +306,7 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
           ].join(''), 3)}
           ${drawer('seasons', 'Seasons', [
             row('seasonal', select('seasonal', 'Seasonal effects', 'Off unless you turn them on. Follow the calendar shows each season on its own days: Christmas from 1 December to 6 January, and the new year around midnight')),
-            row('seasonal_lights', sw('seasonal_lights', 'Fairy lights', c.seasonal_lights !== false, 'A string along the card\'s top edge, lit from dusk to dawn')),
+            row('seasonal_lights', select('seasonal_lights', 'Fairy lights', 'A string along the card\'s top edge, lit from dusk to dawn')),
             row('seasonal_snow', sw('seasonal_snow', 'Settled snow', c.seasonal_snow !== false, 'While it really snows, snow gathers on the lights and along the card\'s foot, and melts after')),
             row('seasonal_flyovers', sw('seasonal_flyovers', 'The sleigh', c.seasonal_flyovers !== false, 'Crosses a night sky now and then, and more often on Christmas Eve')),
             row('seasonal_sky', sw('seasonal_sky', 'The star and fireworks', c.seasonal_sky !== false, 'A bright star in a clear sky on Christmas Eve, and fireworks far off as the new year starts')),
@@ -596,7 +596,15 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             { value: 'christmas', label: 'Christmas, whatever the date' },
             { value: 'new_year', label: 'New Year, whatever the date' },
         ], seasonalOf(c1.seasonal), value => this._set({ seasonal: value === 'off' ? undefined : value as 'auto' | Season }));
-        for (const key of ['seasonal_lights', 'seasonal_snow', 'seasonal_flyovers', 'seasonal_sky'] as const) {
+        // One choice for the lights: off keeps the colour they had, for when they come back
+        this._bindSelect('seasonal_lights', [
+            { value: 'warm', label: 'Warm white' },
+            { value: 'multi', label: 'Colors' },
+            { value: 'none', label: 'None' },
+        ], c1.seasonal_lights === false ? 'none' : c1.seasonal_lights_style === 'multi' ? 'multi' : 'warm', value => {
+            this._set(value === 'none' ? { seasonal_lights: false } : { seasonal_lights: undefined, seasonal_lights_style: value === 'multi' ? 'multi' : undefined });
+        });
+        for (const key of ['seasonal_snow', 'seasonal_flyovers', 'seasonal_sky'] as const) {
             on(`#${key}`, 'change', el => this._set({ [key]: el.checked ? undefined : false }));
         }
 
