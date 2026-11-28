@@ -99,6 +99,8 @@ export interface SeasonsOverlay {
     pause(): void;
     resume(): void;
     destroy(): void;
+    /** Fly the season's fly-over, or fire its volley, now: the dev card's button (not in the first seasons bundles) */
+    show?(): void;
 }
 
 export interface SeasonsViews {

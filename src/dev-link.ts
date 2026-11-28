@@ -21,6 +21,8 @@ export interface DevCard extends HTMLElement {
     devConfig(): DevConfig | undefined;
     /** The weather and forecast cards: a plane over the card, and a manual pause */
     flyOver?(flights: import('./flight-tracker').FlightInfo[]): void;
+    /** The weather card: what its season flies or fires, now */
+    flySeason?(): void;
     setAnimationsPaused?(paused: boolean): void;
     wasManuallyPaused?: boolean;
 }
@@ -31,6 +33,8 @@ export interface DevWorld extends DevClock {
     wants(config: DevConfig): boolean;
     /** Home Assistant as the world shows it to a card with these options */
     lens(hass: HomeAssistant, config: DevConfig): HomeAssistant;
+    /** The season the world shows on a card with these options, whatever the date and the card's own `seasonal`; none for the card's own */
+    season?(config: DevConfig): string | undefined;
 }
 
 /** The dev card itself, the element Home Assistant makes: its options and Home Assistant as they arrive */
@@ -83,6 +87,16 @@ export function devMarked(config: DevConfig | undefined): boolean {
         return world.wants(config);
     } catch {
         return !!config.dev_mode;
+    }
+}
+
+/** The season the dev card shows on a card, whatever the date and the card's own `seasonal`; none leaves the card's own */
+export function devSeason(config: DevConfig | undefined): string | undefined {
+    if (!config) return undefined;
+    try {
+        return window.AnimatedWeatherCardDev?.season?.(config);
+    } catch {
+        return undefined;
     }
 }
 

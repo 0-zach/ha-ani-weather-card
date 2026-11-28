@@ -69,7 +69,7 @@ import { HOUR_EVENT, type HourLink } from './hour-link';
 import { clearStarsFromWords, drawNight, showStars, starCount, wordBoxes } from './stars-animation';
 import { cardNow, cardDate } from './clock';
 import { dateParts, seasonalOf, seasonsOn, type SeasonsOverlay } from './seasons';
-import { AnimatedWeatherDevCard, DEV_ENTITY, DEV_EVENT, devBase, devCards, devMarked, devOffset, devSee, loadDevWorld, type DevCard, type DevConfig } from './dev-link';
+import { AnimatedWeatherDevCard, DEV_ENTITY, DEV_EVENT, devBase, devCards, devMarked, devOffset, devSeason, devSee, loadDevWorld, type DevCard, type DevConfig } from './dev-link';
 
 registerSkyProperties();
 
@@ -254,6 +254,8 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
     private devChanged = (): void => {
         this.markDev();
         if (this.homeHass && this.isConnected) this.hass = this.homeHass;
+        // The dev card's season, picked or let go
+        if (this.isConnected && this.surface === 'card' && (this.seasonTimer || devSeason(this.config))) this.syncSeasons();
         const offset = devOffset();
         if (offset === this.devClock) return;
         this.devClock = offset;
@@ -1712,7 +1714,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
      * Called when the weather starts, each minute after, and when the dev card moves the clock.
      */
     private syncSeasons(): void {
-        const mode = this.surface === 'card' ? seasonalOf(this.config?.seasonal) : 'off';
+        const mode = this.surface === 'card' ? seasonalOf(this.seasonConfig()?.seasonal) : 'off';
         if (mode === 'off' || !this.isConnected) { this.stopSeasons(); return; }
         this.seasonTimer ??= setInterval(() => this.syncSeasons(), 60_000);
         const on = seasonsOn(mode, this.seasonDate());
@@ -1730,7 +1732,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         }
         this.seasons ??= views.attach({
             element: this,
-            config: () => this.config,
+            config: () => this.seasonConfig(),
             date: () => this.seasonDate(),
             night: () => this.isNightForPlanes(),
             still: () => this.config?.animate === false || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
@@ -1738,6 +1740,17 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
             wind: () => this.currentWindSpeedValue,
         });
         this.seasons.update(on);
+    }
+
+    /** The card's options as its season reads them: with the dev card's season in place of the card's own, where it shows one */
+    private seasonConfig(): AnimatedWeatherCardConfig | undefined {
+        const season = seasonalOf(devSeason(this.config));
+        return season === 'off' || !this.config ? this.config : { ...this.config, seasonal: season };
+    }
+
+    /** The dev card's button: what the season flies or fires, now */
+    flySeason(): void {
+        this.seasons?.show?.();
     }
 
     /** The calendar where the card is: the place's time zone, else Home Assistant's as the profile has it, else the device's */

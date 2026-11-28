@@ -382,6 +382,33 @@ describe('the seasons\' drawings', () => {
         }
     });
 
+    it('flies or fires its season at once when asked, as the dev card\'s button does', () => {
+        vi.useFakeTimers();
+        const sleigh = start({ seasonal: 'christmas' }, ['christmas']);
+        overlay!.show!();
+        expect(sleigh.querySelectorAll('.awc-sleigh')).toHaveLength(1);
+        overlay!.destroy();
+        sleigh.remove();
+        const witch = start({ seasonal: 'halloween' }, ['halloween']);
+        overlay!.show!();
+        expect(witch.querySelector('.awc-sleigh .awc-cape')).not.toBeNull();
+        // Again while she's up: the bats can't share her sky, so nothing more
+        overlay!.show!();
+        expect(witch.querySelectorAll('.awc-sleigh')).toHaveLength(1);
+        expect(witch.querySelector('.awc-bat')).toBeNull();
+        overlay!.destroy();
+        witch.remove();
+        const sky = start({ seasonal: 'new_year' }, ['new_year']);
+        overlay!.show!();
+        expect(Number(sky.querySelector<HTMLCanvasElement>('.awc-fireworks')!.dataset.shells)).toBeGreaterThan(0);
+        overlay!.destroy();
+        sky.remove();
+        // Under a sky that couldn't show it, nothing
+        const day = start({ seasonal: 'christmas' }, ['christmas'], { night: false });
+        overlay!.show!();
+        expect(day.querySelector('.awc-sleigh')).toBeNull();
+    });
+
     it('holds its timers while the card is paused, and picks up again after', () => {
         vi.useFakeTimers();
         const element = start({ seasonal: 'christmas' }, ['christmas']);

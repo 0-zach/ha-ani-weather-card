@@ -124,6 +124,8 @@ h3 { margin: 0 0 8px; font-size: 12px; line-height: 16px; font-weight: 600; colo
 }
 .readings[open] summary::after { transform: translateY(1px) rotate(-135deg); }
 .r-hint { flex: 1; width: 0; font-size: 12px; line-height: 16px; color: var(--dc-quiet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.season-note { display: block; width: auto; margin: 8px 0 0; overflow: visible; white-space: normal; }
+.btn[hidden] { display: none; }
 .r-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 6px 18px; margin-top: 10px; }
 .reading { display: flex; align-items: center; gap: 6px; min-height: 32px; }
 .r-label { flex: 1; font-size: 13px; line-height: 18px; min-width: 0; }

@@ -1085,6 +1085,7 @@ The dev card drives every Animated Weather card on its dashboard: they read its 
 - **Readings:** they fill the weather entity and every sensor a card names (temperature, humidity, wind and gusts, pressure, cloud cover, visibility, UV, rain, the moon), in your units. The rain rate is also the forecast's hour under way, and with the cloud cover, visibility and gusts it sets how much weather a card in auto mode shows.
 - **Forecast:** hours and days, days only, or none.
 - **Notes:** sample notes, or your own AI Task. Either way they stay apart from the notes your other screens show.
+- **Season** shows Christmas, the New Year or Halloween on every card it drives, whatever the date and whatever the card's own `seasonal` says, and adds a button that flies the sleigh or the witch, or fires a volley, at once. **Calendar** leaves each card its own.
 - **Live** gives the cards your own weather back. **Fly a plane** and **Pause all** work on both.
 
 Every card on its simulated weather says **Simulated** in its corner, so none is taken for your real weather; on Live, the cards are yours and unmarked. Take the dev card off the dashboard and the cards are back on your weather. What it's set to stays in this browser. It's in YAML only, not the card picker, whose live preview would take over the dashboard behind it.

@@ -476,6 +476,16 @@ class Overlay implements SeasonsOverlay {
         this.clear();
     }
 
+    /**
+     * What the season flies or fires, now, for the dev card's button: the sleigh, the witch (or the bats, while she's
+     * up), a volley. Under the same sky as ever: a night one that could show it
+     */
+    show(): void {
+        if (this.seasons.includes('christmas')) this.fly(SLEIGH);
+        else if (this.seasons.includes('halloween') && !this.fly(WITCH)) this.flyBats();
+        if (this.seasons.includes('new_year')) this.volley();
+    }
+
     /** Say something of both roots, the sky's and the lights' */
     private flag(name: string, on: boolean): void {
         this.root?.toggleAttribute(name, on);
