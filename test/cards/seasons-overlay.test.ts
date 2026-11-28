@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { attachSeasons, stringLights, LIGHTS_REACH_PX, SWAG_PX, BULB_COLORS } from '../../src/seasons-overlay';
+import { attachSeasons, snowDrift, stringLights, DRIFT_PX, LIGHTS_REACH_PX, SWAG_PX, BULB_COLORS } from '../../src/seasons-overlay';
 import type { SeasonsHost, SeasonsOverlay } from '../../src/seasons';
 
 let paused = false;
@@ -128,6 +128,78 @@ describe('the seasons\' drawings', () => {
         expect(h.element.querySelector('.awc-sleigh')).toBeNull();
         expect(h.element.querySelector('.awc-spark')).toBeNull();
         expect(h.element.querySelector('style')!.textContent).toContain('[data-qn-night] .awc-seasons { display: none; }');
+    });
+
+    it('settles snow on the wire and along the card\'s foot while it snows, and lets it melt when it stops', async () => {
+        const element = start({ seasonal: 'christmas' }, ['christmas'], { sky: 'snowy' });
+        const root = element.querySelector('.awc-seasons')!;
+        expect(root.hasAttribute('data-snowing')).toBe(true);
+        expect(element.querySelector('.awc-wire path.awc-settled')).not.toBeNull();
+        expect(element.querySelector('svg.awc-drift.awc-settled')).not.toBeNull();
+        // The snow stops: the card changes its condition in place, and the overlay follows without being told
+        const card = element.querySelector('.animated-weather-card')!;
+        card.classList.replace('snowy', 'cloudy');
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(root.hasAttribute('data-snowing')).toBe(false);
+        // What settled is still drawn, so it can fade
+        expect(element.querySelector('svg.awc-drift')).not.toBeNull();
+        card.classList.replace('cloudy', 'snowy-rainy');
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(root.hasAttribute('data-snowing')).toBe(true);
+    });
+
+    it('keeps the drift inside the card\'s padding, one unbroken line, the same each time', () => {
+        // Under the last line of text there are at least 16 px
+        expect(DRIFT_PX).toBeLessThan(16);
+        const drift = snowDrift(353);
+        expect(drift).toContain(`height="${DRIFT_PX}"`);
+        for (const m of drift.matchAll(/[QV ]([\d.]+)(?=[Q"Vz ])/g)) expect(Number(m[1])).toBeLessThanOrEqual(353);
+        expect(snowDrift(353)).toBe(drift);
+    });
+
+    it('settles no snow with seasonal_snow off, on the strip, or under a sky that doesn\'t snow; sleet doesn\'t settle', () => {
+        expect(start({ seasonal_snow: false }, ['christmas'], { sky: 'snowy' }).querySelector('.awc-settled')).toBeNull();
+        overlay!.destroy();
+        expect(start({ compact: true }, ['christmas'], { sky: 'snowy' }).querySelector('.awc-settled')).toBeNull();
+        overlay!.destroy();
+        for (const sky of ['clear-night', 'rainy', 'sleety']) {
+            const element = start({}, ['christmas'], { sky });
+            expect(element.querySelector('.awc-seasons')!.hasAttribute('data-snowing'), sky).toBe(false);
+            overlay!.destroy();
+            element.remove();
+        }
+        // Without the lights, the drift alone
+        const element = start({ seasonal_lights: false }, ['christmas'], { sky: 'snowy' });
+        expect(element.querySelector('.awc-wire')).toBeNull();
+        expect(element.querySelector('svg.awc-drift')).not.toBeNull();
+    });
+
+    it('lights one bright star in a clear night sky on Christmas Eve, and on no other night of the season', () => {
+        vi.useFakeTimers();
+        const eve = (date: object, config: object = {}, options: object = {}) => {
+            const h = host({ seasonal: 'auto', ...config }, options);
+            h.date = () => ({ month: 12, day: 24, hour: 22, minute: 0, ...date });
+            el = h.element;
+            overlay = attachSeasons(h);
+            overlay.update(['christmas']);
+            vi.advanceTimersByTime(50);
+            const on = !!h.element.querySelector('.awc-star[data-on]');
+            overlay.destroy();
+            h.element.remove();
+            return on;
+        };
+        expect(eve({})).toBe(true);
+        expect(eve({ day: 25, hour: 3 })).toBe(true);
+        expect(eve({ day: 23 })).toBe(false);
+        expect(eve({ day: 25, hour: 7 })).toBe(false);
+        // A season set by name shows it on any clear night, to try it out
+        expect(eve({ day: 10 }, { seasonal: 'christmas' })).toBe(true);
+        // Only a clear night sky has stars to outshine
+        expect(eve({}, {}, { sky: 'cloudy' })).toBe(false);
+        expect(eve({}, {}, { night: false })).toBe(false);
+        expect(eve({}, { color_palette: 'theme' })).toBe(false);
+        expect(eve({}, { compact: true })).toBe(false);
+        expect(eve({}, { seasonal_sky: false })).toBe(false);
     });
 
     it('holds its timers while the card is paused, and picks up again after', () => {

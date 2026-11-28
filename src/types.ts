@@ -255,8 +255,10 @@ export interface AnimatedWeatherCardConfig {
     seasonal_lights?: boolean;
     /** What crosses the season's night sky: the sleigh (default true, with `seasonal`) */
     seasonal_flyovers?: boolean;
-    /** What lights the season's night sky: the fireworks (default true, with `seasonal`) */
+    /** What lights the season's night sky: Christmas Eve's star and the fireworks (default true, with `seasonal`) */
     seasonal_sky?: boolean;
+    /** While it snows, snow settles on the lights and along the card's foot (default true, with `seasonal`) */
+    seasonal_snow?: boolean;
     /** Write a note under the conditions with Home Assistant's AI Task, from the forecast */
     show_note?: boolean;
     /** The note's voice: snarky (default), calm, friendly or dry */

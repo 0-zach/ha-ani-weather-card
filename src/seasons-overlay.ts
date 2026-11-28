@@ -20,6 +20,18 @@ const BULBS_PER_SWAG = 3;
 /** Red, amber, green and blue, as a string of them comes */
 export const BULB_COLORS = ['#ff6a5c', '#ffc65a', '#62d98c', '#6cb6ff'] as const;
 
+/** While snow really falls, it settles on the lights' wire and in a drift along the card's foot, no taller than this */
+export const DRIFT_PX = 6;
+/** Seconds for it to gather, and to melt once the snow stops */
+const GATHER_SEC = 180;
+const MELT_SEC = 90;
+/** The conditions that snow */
+const SNOW_SKIES = ['snowy', 'snowy-rainy', 'snowy-stormy'];
+
+/** Christmas Eve's star: how far across and down the card it sits, clear of the moon's corner, and its rays' reach */
+const STAR_AT = { x: 0.62, y: 0.26 };
+const STAR_RAY_PX = 15;
+
 /** The sleigh's drawing is this wide for its height, and takes this share of the card's width, within these px */
 const SLEIGH_VIEW = { w: 120, h: 24 };
 const SLEIGH_SHARE = 0.3;
@@ -77,7 +89,7 @@ const NOSE = { left: (98 + 17.7) / SLEIGH_VIEW.w, top: (4.5 + 4.3) / SLEIGH_VIEW
 
 const CSS = `
 .awc-seasons, .awc-season-sky, .awc-season-lights { position: absolute; inset: 0; pointer-events: none; }
-.awc-seasons { overflow: hidden; overflow: clip; border-radius: inherit; }
+.awc-seasons { overflow: hidden; overflow: clip; border-radius: var(--ha-card-border-radius, 12px); }
 .awc-season-sky { z-index: 6; }
 .awc-season-lights { z-index: 30; }
 /* A bedside clock's night shows the time and nothing else */
@@ -85,7 +97,7 @@ const CSS = `
 
 .awc-wire { position: absolute; top: 0; left: 0; overflow: visible; }
 .awc-wire path { fill: none; stroke: rgba(14, 18, 28, 0.55); stroke-width: 1; }
-.animated-weather-card.theme-colors .awc-wire path { stroke: var(--secondary-text-color, rgba(120, 120, 120, 0.7)); }
+.animated-weather-card.theme-colors .awc-wire path:not(.awc-settled) { stroke: var(--secondary-text-color, rgba(120, 120, 120, 0.7)); }
 .awc-bulb {
   position: absolute; width: ${BULB_W}px; height: ${BULB_H}px; margin-left: ${-BULB_W / 2}px;
   transform-origin: 50% -1px;
@@ -110,6 +122,25 @@ const CSS = `
 @keyframes awc-twinkle { from { opacity: 0.2; } to { opacity: 0.62; } }
 @keyframes awc-sway { from { transform: rotate(calc(var(--awc-sway, 2deg) * -1)); } to { transform: rotate(var(--awc-sway, 2deg)); } }
 
+/* Settled snow: on the wire, and a drift along the card's foot. It gathers while it snows and melts after */
+.awc-settled { opacity: 0; transition: opacity ${MELT_SEC}s linear, transform ${MELT_SEC}s linear; }
+.awc-seasons[data-snowing] .awc-settled { opacity: 0.94; transition-duration: ${GATHER_SEC}s; }
+.awc-seasons[data-still] .awc-settled { transition: none; }
+.awc-wire path.awc-settled { stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 9 5 15 4 6 7 12 3; }
+.awc-drift { position: absolute; left: 0; bottom: 0; display: block; fill: #fff; transform-origin: 50% 100%; transform: scaleY(0.2); }
+.awc-seasons[data-snowing] .awc-drift { transform: none; }
+
+/* Christmas Eve's star: a bright point with four soft rays, brighter than any star around it */
+.awc-star { position: absolute; width: 0; height: 0; opacity: 0; transition: opacity 2.4s ease; }
+.awc-star[data-on] { opacity: 1; }
+.awc-star-light { position: absolute; left: 0; top: 0; animation: awc-shimmer 3.2s ease-in-out infinite alternate; }
+.awc-seasons[data-still] .awc-star-light { animation: none; }
+.awc-star-light b { position: absolute; left: -1.5px; top: -1.5px; width: 3px; height: 3px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px 2px rgba(255, 246, 214, 0.75); }
+.awc-star-light i { position: absolute; background: linear-gradient(var(--awc-ray), transparent, rgba(255, 248, 224, 0.9), transparent); }
+.awc-star-light i:first-of-type { --awc-ray: 90deg; left: ${-STAR_RAY_PX * 0.7}px; top: -0.5px; width: ${STAR_RAY_PX * 1.4}px; height: 1px; }
+.awc-star-light i:last-of-type { --awc-ray: 180deg; left: -0.5px; top: ${-STAR_RAY_PX}px; width: 1px; height: ${STAR_RAY_PX * 2}px; }
+@keyframes awc-shimmer { from { opacity: 0.72; } to { opacity: 1; } }
+
 .awc-sleigh { position: absolute; top: 0; left: 0; color: var(--weather-text-color, #fff); will-change: transform, opacity; }
 .awc-sleigh-body { position: relative; line-height: 0; opacity: 0.6; }
 .awc-sleigh-svg { display: block; width: 100%; height: auto; }
@@ -129,9 +160,12 @@ class Overlay implements SeasonsOverlay {
     private root?: HTMLElement;
     private sky?: HTMLElement;
     private lights?: HTMLElement;
-    /** The width the lights were strung for */
-    private strung = -1;
+    /** What the lights and the drift were made for: the width, and which of them */
+    private strung = '';
     private observer?: ResizeObserver;
+    /** Watches the card's condition, so snow starts to settle as it starts to fall */
+    private watcher?: MutationObserver;
+    private star?: HTMLElement;
     private flyTimer?: number;
     private burstTimer?: number;
     private flown = false;
@@ -147,6 +181,7 @@ class Overlay implements SeasonsOverlay {
         if (!this.mount()) return;
         this.root!.toggleAttribute('data-still', this.host.still());
         this.syncLights();
+        this.syncSky();
         this.syncSleigh();
         this.syncFireworks();
     }
@@ -189,10 +224,15 @@ class Overlay implements SeasonsOverlay {
         this.root = root;
         this.sky = sky;
         this.lights = lights;
-        this.strung = -1;
+        this.strung = '';
         if (typeof ResizeObserver !== 'undefined') {
-            this.observer = new ResizeObserver(() => this.syncLights());
+            this.observer = new ResizeObserver(() => { this.syncLights(); this.syncSky(); });
             this.observer.observe(root);
+        }
+        const card = this.card();
+        if (card && typeof MutationObserver !== 'undefined') {
+            this.watcher = new MutationObserver(() => { this.syncLights(); this.syncSky(); });
+            this.watcher.observe(card, { attributes: true, attributeFilter: ['class'] });
         }
         return true;
     }
@@ -201,11 +241,14 @@ class Overlay implements SeasonsOverlay {
         this.stopTimers();
         this.observer?.disconnect();
         this.observer = undefined;
+        this.watcher?.disconnect();
+        this.watcher = undefined;
+        this.star = undefined;
         this.timelines.forEach(tl => tl.kill());
         this.timelines.clear();
         this.root?.remove();
         this.root = this.sky = this.lights = undefined;
-        this.strung = -1;
+        this.strung = '';
         this.flown = false;
         this.sleighDue = undefined;
     }
@@ -233,18 +276,64 @@ class Overlay implements SeasonsOverlay {
 
     // The lights
 
+    /** The lights, and the snow that settles on them and along the card's foot while it really snows */
     private syncLights(): void {
         const lights = this.lights;
-        if (!lights) return;
-        const on = this.seasons.includes('christmas') && this.host.config()?.seasonal_lights !== false && !this.compact();
-        const width = on ? Math.round(lights.clientWidth || this.host.element.clientWidth) : 0;
+        const card = this.card();
+        if (!lights || !card) return;
+        const config = this.host.config();
+        const christmas = this.seasons.includes('christmas') && !this.compact();
+        const strung = christmas && config?.seasonal_lights !== false;
+        const snow = christmas && config?.seasonal_snow !== false;
+        const width = strung || snow ? Math.round(lights.clientWidth || this.host.element.clientWidth) : 0;
         // The wind sways them: barely on a still evening, a few degrees in a gale
         lights.style.setProperty('--awc-sway', `${Math.min(7, Math.max(1, this.host.wind() / 6)).toFixed(1)}deg`);
-        if (width === this.strung) return;
-        this.strung = width;
+        this.root?.toggleAttribute('data-snowing', snow && SNOW_SKIES.some(c => card.classList.contains(c)));
+        const made = `${width}|${strung}|${snow}`;
+        if (made === this.strung) return;
+        this.strung = made;
         lights.textContent = '';
         if (!width) return;
-        lights.innerHTML = stringLights(width);
+        lights.innerHTML = (strung ? stringLights(width, snow) : '') + (snow ? snowDrift(width) : '');
+    }
+
+    // Christmas Eve's star
+
+    /** One bright star in a clear sky on Christmas Eve's night, in open sky between the words and the moon */
+    private syncSky(): void {
+        const sky = this.sky;
+        const card = this.card();
+        if (!sky || !card) return;
+        const config = this.host.config();
+        const eve = christmasNight(this.host.date()) || seasonalOf(config?.seasonal) === 'christmas';
+        const on = this.seasons.includes('christmas') && eve && config?.seasonal_sky !== false && !this.compact()
+            // A theme's plain background has no night sky, and only a clear one shows its stars
+            && config?.color_palette !== 'theme' && this.host.night() && !this.quiet() && card.classList.contains('clear-night');
+        if (!on) {
+            this.star?.removeAttribute('data-on');
+            return;
+        }
+        if (!this.star?.isConnected) {
+            const star = document.createElement('div');
+            star.className = 'awc-star';
+            star.innerHTML = '<span class="awc-star-light"><i></i><i></i><b></b></span>';
+            sky.appendChild(star);
+            this.star = star;
+        }
+        const w = sky.offsetWidth || this.host.element.offsetWidth || 400;
+        const h = sky.offsetHeight || this.host.element.offsetHeight || 200;
+        const y = Math.max(LIGHTS_REACH_PX + STAR_RAY_PX + 4, Math.min(h * STAR_AT.y, 90));
+        // Clear of the hero's lines at its height, and of the moon's corner: with no room between them, no star
+        const textEnd = this.textEndX(sky, y - STAR_RAY_PX, y + STAR_RAY_PX);
+        const moon = this.moonDisc(sky);
+        const x = Math.max(w * STAR_AT.x, textEnd + STAR_RAY_PX);
+        const room = moon ? x < moon.x - moon.r - STAR_RAY_PX * 1.5 : x < w - STAR_RAY_PX * 2;
+        this.star.style.left = `${x.toFixed(1)}px`;
+        this.star.style.top = `${y.toFixed(1)}px`;
+        // Shown a frame after it's placed, so it fades in
+        const star = this.star;
+        if (!room) star.removeAttribute('data-on');
+        else if (!star.hasAttribute('data-on')) requestAnimationFrame(() => { if (star.isConnected) star.setAttribute('data-on', ''); });
     }
 
     // The sleigh
@@ -453,9 +542,9 @@ class Overlay implements SeasonsOverlay {
 
 /**
  * A string of lights across a width: the wire in swags from the card's top edge, three bulbs to a swag, each with
- * its colour and its own slow twinkle
+ * its colour and its own slow twinkle; with `snow`, the snow that settles along the wire
  */
-export function stringLights(width: number): string {
+export function stringLights(width: number, snow = false): string {
     const swags = Math.max(2, Math.round(width / SWAG_PX));
     const span = width / swags;
     let wire = 'M0 0';
@@ -477,7 +566,25 @@ export function stringLights(width: number): string {
             n++;
         }
     }
-    return `<svg class="awc-wire" width="${width}" height="${SAG_PX + 2}" viewBox="0 0 ${width} ${SAG_PX + 2}" aria-hidden="true"><path d="${wire}"/></svg>${bulbs}`;
+    return `<svg class="awc-wire" width="${width}" height="${SAG_PX + 2}" viewBox="0 0 ${width} ${SAG_PX + 2}" aria-hidden="true"><path d="${wire}"/>${snow ? `<path class="awc-settled" transform="translate(0 -0.6)" d="${wire}"/>` : ''}</svg>${bulbs}`;
+}
+
+/**
+ * A drift along the card's foot: low uneven mounds, never taller than DRIFT_PX, which is inside the card's padding
+ * under its last line of text
+ */
+export function snowDrift(width: number): string {
+    const mounds = Math.max(3, Math.round(width / 46));
+    const span = width / mounds;
+    // How far below the drift's top each rise and dip sits: the same drift each time, from each one's place
+    const top = (m: number) => (DRIFT_PX - 1.5) * Math.abs((Math.sin((m + 1) * 78.233) * 43758.5453) % 1);
+    // One unbroken line over the rises and dips, smoothed through the points halfway between them
+    let d = `M0 ${DRIFT_PX}V${top(0).toFixed(1)}`;
+    for (let m = 1; m <= mounds; m++) {
+        const x = m * span;
+        d += `Q${(x - span / 2).toFixed(1)} ${top(m).toFixed(1)} ${x.toFixed(1)} ${((top(m) + top(m + 1)) / 2).toFixed(1)}`;
+    }
+    return `<svg class="awc-drift awc-settled" width="${width}" height="${DRIFT_PX}" viewBox="0 0 ${width} ${DRIFT_PX}" aria-hidden="true"><path d="${d}V${DRIFT_PX}z"/></svg>`;
 }
 
 export function attachSeasons(host: SeasonsHost): SeasonsOverlay {
