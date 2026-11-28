@@ -7,20 +7,32 @@
 // beside the words, never over them. They need a night sky that could show them; the still sky (reduced motion,
 // animate: false) keeps the lights, lit and still, and nothing else.
 
-import { christmasNight, pastMidnight, seasonalOf, type Season, type SeasonsHost, type SeasonsOverlay } from './seasons';
+import { christmasNight, halloweenNight, pastMidnight, seasonalOf, type Season, type SeasonsHost, type SeasonsOverlay } from './seasons';
 import type { GSAPTimeline } from './types';
 
+/**
+ * A bulb's colours: its glass, the paler light inside it, the red, green and blue of its halo, and its heart where
+ * that isn't the paler light itself. A coloured bulb's heart is its own colour, never white, or every hue washes out
+ */
+export type BulbColor = readonly [glass: string, light: string, halo: string, heart?: string];
+/**
+ * At Halloween the string is lanterns: a deep orange with an amber heart, or with `multi`, two orange to each violet.
+ * A palette is a cycle, taken in order
+ */
+export const LANTERN: readonly BulbColor[] = [['#ff8a2a', '#ffc98a', '255, 138, 42', '#fff3df']];
+export const LANTERN_COLORS: readonly BulbColor[] = [LANTERN[0], LANTERN[0], ['#9a6cff', '#dccbff', '154, 108, 255']];
 /** The lights are one warm white, as a string of fairy lights is */
 export const LIGHT_COLOR = '#ffd9a3';
 /**
- * With `seasonal_lights_style: multi`, a string of colours instead: each bulb's glass, the paler heart of its light,
- * and the red, green and blue of its halo. Soft ones, so the row stays quieter than the temperature
+ * With `seasonal_lights_style: multi`, a string of colours instead, in the order a string of them comes: red, amber,
+ * green, blue. Soft ones, so the row stays quieter than the temperature; the blue leans to cyan, or it's lost in a
+ * night sky
  */
-export const LIGHT_COLORS: readonly (readonly [string, string, string])[] = [
+export const LIGHT_COLORS: readonly BulbColor[] = [
     ['#ff8573', '#ffe1da', '255, 133, 115'],
     ['#ffcf7a', '#fff1d6', '255, 207, 122'],
     ['#7fd9a6', '#e0f7ea', '127, 217, 166'],
-    ['#8fbfff', '#e3efff', '143, 191, 255'],
+    ['#7fd0e6', '#dff4fa', '127, 208, 230'],
 ];
 /** A swag of the wire is between these wide, each its own width, and hangs about a fifteenth of that */
 export const SWAG_MIN_PX = 52;
@@ -39,6 +51,11 @@ const BULB_H = 6.8;
 export const SWAY_FROM_KMH = 4;
 export const SWAY_DEG_PER_KMH = 1.2;
 export const SWAY_MAX_DEG = 18;
+/** A lantern is a rounder globe, further from the next, and one in three flickers as a candle does */
+const GLOBE_W = 4.6;
+const GLOBE_H = 7.4;
+const LANTERN_GAP_PX = 26;
+const CANDLE_SHARE = 0.35;
 /** One bulb in five flickers now and then; the rest burn steadily */
 const BLINK_SHARE = 0.2;
 /** How far the lights reach down from the card's edge on a phone's card: inside its least padding (16 px) */
@@ -141,6 +158,67 @@ function sleighSvg(): string {
 const NOSE = { left: 121.6 / SLEIGH_VIEW.w, top: 9.4 / SLEIGH_VIEW.h };
 const TAIL = { left: 1.5 / SLEIGH_VIEW.w, top: 28.4 / SLEIGH_VIEW.h };
 
+/** The witch's drawing: 72 × 34, from 6 above its origin, where her hat's tip is */
+const WITCH_VIEW = { w: 72, h: 34 };
+const LINE = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
+/** Her cape streaming along her back, lifted and fallen: it flutters between the two */
+const CAPE_UP = '<path class="awc-legs-a awc-cape" d="M41 7.6C34 4.6 25 5 17 9.6 21.6 9.8 24 11 25.2 13.4 27.6 11.8 30 11.8 31.8 13.4 33 11.6 34.8 11 36.6 11.6L38 12.4Z"/>';
+const CAPE_DOWN = '<path class="awc-legs-b awc-cape" d="M41 7.6C35 6.4 27 8.6 20 14.6 24 13.6 26.6 14.4 28 16.6 29.8 14.6 32 14.2 33.8 15.4 34.6 13.6 36 12.6 37.6 12.6L38.4 12.4Z"/>';
+
+/**
+ * A witch on her broom, facing right and leaning into her flight: the stick and its bristles, her cape, her body,
+ * arm, leg and boot, her head and nose, and her hat with its bent tip. She swoops as she goes (.awc-swoop), her
+ * nose following her way up and down (.awc-pitch)
+ */
+function witchSvg(): string {
+    return `<svg class="awc-sleigh-svg" viewBox="0 -6 ${WITCH_VIEW.w} ${WITCH_VIEW.h}" fill="currentColor" aria-hidden="true"><g class="awc-swoop"><g class="awc-pitch"><g class="awc-pale">`
+        + `<path ${LINE} stroke-width="1.3" d="M13 20.4 68 15.6"/><path d="M15.5 18.6 3 14.6C.4 17.4.2 22.4 2.6 26.2L15.8 22.2Z"/>`
+        + CAPE_UP + CAPE_DOWN
+        + '<path d="M33.6 18.8C33.8 14.6 36.4 10.4 40.6 8L44.6 9.6C45.4 12.8 44.2 16 41.8 18.4Z"/>'
+        + `<path ${LINE} stroke-width="1.7" d="M43.4 11.2 49 13.6 52 16.8"/><path ${LINE} stroke-width="2" d="M36.4 18.2 44 19.6 38.4 23.4"/><path d="M39.6 22.4 36.6 26.6 34.8 25.6 37.4 22Z"/>`
+        + '<circle cx="45.6" cy="6" r="2.5"/><path d="M47.4 4.6 51 6.4 47.6 7.6Z"/>'
+        + `<path ${LINE} stroke-width="1.5" d="M40.6 5.4 50.8 2.6"/><path d="M42.4 4.8C42.4 1 41.4-2.4 38.2-5.6 43-5 47-1.6 48.8 2.8Z"/>`
+        + '</g></g></g></svg>';
+}
+
+/** What crosses the season's night sky: its drawing, its size on the card, how fast it goes, and what it leaves behind */
+interface Flyer {
+    svg: () => string;
+    view: { w: number; h: number };
+    share: number; min: number; max: number;
+    /** Its pace, as a share of the sleigh's for its length */
+    pace: number;
+    nose?: { left: number; top: number };
+    tail: { left: number; top: number };
+    /** What it leaves behind: the sparks' colour, how many, how long each lasts in seconds, how far back it's left, how bright it starts */
+    dust: { colour: string; count: number; life: number; back: number; light: number; size: [number, number] };
+}
+const SLEIGH: Flyer = { svg: sleighSvg, view: SLEIGH_VIEW, share: SLEIGH_SHARE, min: SLEIGH_MIN_PX, max: SLEIGH_MAX_PX, pace: 1, nose: NOSE, tail: TAIL, dust: { colour: '#fff3dc', count: 3, life: 1.1, back: 35, light: 0.7, size: [1, 1.8] } };
+/** The witch is small and quick, and her broom's bristles shed a few violet sparks */
+const WITCH: Flyer = { svg: witchSvg, view: WITCH_VIEW, share: 0.2, min: 64, max: 132, pace: 2.6, tail: { left: 2 / WITCH_VIEW.w, top: 26 / WITCH_VIEW.h }, dust: { colour: '#d9c8ff', count: 4, life: 0.7, back: 30, light: 0.9, size: [1, 1.6] } };
+
+/** A bat, 16 × 9, its wings up and down: it flaps between the two */
+const BAT = '<svg viewBox="0 0 16 9" fill="currentColor" aria-hidden="true">'
+    + '<path class="awc-wing-a" d="M8 3.4C7.4 2.9 6.9 2.9 6.6 1.6L6.2 3C4.8 1.4 2.8.5.4.6 1.6 1.8 1.9 3 1.5 4.3 2.6 3.7 3.6 3.8 4.3 4.7 5 4.2 5.8 4.4 6.3 5.2L8 7.4 9.7 5.2C10.2 4.4 11 4.2 11.7 4.7 12.4 3.8 13.4 3.7 14.5 4.3 14.1 3 14.4 1.8 15.6.6 13.2.5 11.2 1.4 9.8 3L9.4 1.6C9.1 2.9 8.6 2.9 8 3.4Z"/>'
+    + '<path class="awc-wing-b" d="M8 2.6C7.4 2.1 6.9 2.1 6.6.8L6.2 2.4C5 2.6 3.6 3.2 2.4 4.6 2 4.1 1.2 4 .5 4.4 1.2 5 1.5 5.7 1.4 6.4 2.6 5.8 3.8 5.6 5 5.9 5.4 5.3 6.2 5.2 6.8 5.7L8 6.8 9.2 5.7C9.8 5.2 10.6 5.3 11 5.9 12.2 5.6 13.4 5.8 14.6 6.4 14.5 5.7 14.8 5 15.5 4.4 14.8 4 14 4.1 13.6 4.6 12.4 3.2 11 2.6 9.8 2.4L9.4.8C9.1 2.1 8.6 2.1 8 2.6Z"/></svg>';
+/** A flock is this many, each this wide in px on a phone's card */
+const FLOCK: [number, number] = [3, 5];
+const BAT_PX: [number, number] = [7, 15];
+/** One under this wide is far off: fainter and slower */
+const BAT_FAR_PX = 10;
+/** A bat is up for this long, in seconds, a little over a second of it coming in and as long going out */
+const BAT_SEC: [number, number] = [5, 7];
+const BAT_EDGE_SEC = 1.2;
+/** Seconds between flocks: at dusk, through the night, and with the season set by name (and before the first then) */
+const BATS_DUSK: [number, number] = [60, 150];
+const BATS_NIGHT: [number, number] = [240, 480];
+const BATS_NAMED: [number, number] = [25, 50];
+const BATS_FIRST: [number, number] = [5, 12];
+/** No flock sets out this close to the witch's pass */
+const BATS_CLEAR_MS = 12000;
+/** And the witch waits this long at a time for a flock that's still up */
+const BATS_WAIT_MS = 3000;
+
 const CSS = `
 .awc-seasons, .awc-season-sky, .awc-season-lights { position: absolute; inset: 0; pointer-events: none; }
 .awc-seasons { overflow: hidden; overflow: clip; border-radius: var(--ha-card-border-radius, 12px); }
@@ -171,10 +249,11 @@ const CSS = `
 .awc-bulb::before { content: ''; position: absolute; left: 50%; top: 0; width: calc(2.2px * var(--awc-k, 1)); height: calc(2.4px * var(--awc-k, 1)); margin-left: calc(-1.1px * var(--awc-k, 1)); border-radius: 0.5px; background: #0b0f18; }
 .awc-glass, .awc-lit { position: absolute; left: 0; right: 0; top: calc(2.2px * var(--awc-k, 1)); bottom: 0; border-radius: 50% 50% 50% 50% / 32% 32% 68% 68%; }
 .awc-glass { background: #6b5f50; }
-/* By day the glass is clear */
+/* By day the glass is clear, and a coloured bulb's shows its colour */
 .animated-weather-card[data-phase="day"] .awc-glass { background: linear-gradient(105deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.2) 60%); }
+.animated-weather-card[data-phase="day"] .awc-bulb.awc-dyed .awc-glass { background: linear-gradient(105deg, rgba(255, 255, 255, 0.5), rgba(var(--awc-h), 0.45) 60%); }
 .awc-lit {
-  background: radial-gradient(circle at 50% 62%, #fff 0%, var(--awc-t, #fff1d6) 38%, var(--awc-c, ${LIGHT_COLOR}) 80%);
+  background: radial-gradient(circle at 50% 62%, var(--awc-w, #fff) 0%, var(--awc-t, #fff1d6) 38%, var(--awc-c, ${LIGHT_COLOR}) 80%);
   animation: awc-glow var(--awc-tw, 7s) ease-in-out infinite alternate; animation-delay: var(--awc-twd, 0s);
 }
 /* Its light on the sky around it: small, and gone before the first line of text */
@@ -183,6 +262,15 @@ const CSS = `
   background: radial-gradient(circle, rgba(var(--awc-h, 255, 217, 163), 0.5) 0%, rgba(var(--awc-h, 255, 217, 163), 0.16) 40%, transparent 70%);
 }
 .awc-blink .awc-lit { animation: awc-blink var(--awc-tw, 9s) linear infinite; }
+/* A lantern: a globe, and where it flickers, a candle's shallow flicker */
+.awc-globe { width: calc(${GLOBE_W}px * var(--awc-k, 1)); height: calc(${GLOBE_H}px * var(--awc-k, 1)); margin-left: calc(${-GLOBE_W / 2}px * var(--awc-k, 1)); }
+.awc-globe .awc-glass, .awc-globe .awc-lit { border-radius: 50%; }
+.awc-globe.awc-blink .awc-lit { animation: awc-candle var(--awc-tw, 3s) ease-in-out infinite; }
+@keyframes awc-candle { 0%, 100% { opacity: 1; } 30% { opacity: 0.82; } 45% { opacity: 0.95; } 60% { opacity: 0.75; } 80% { opacity: 0.9; } }
+/* Against a dusk or a dawn sky's own warm light the halo is fainter, or it turns the blue brown */
+.animated-weather-card[data-phase="dusk"] .awc-lit::before, .animated-weather-card[data-phase="dawn"] .awc-lit::before {
+  background: radial-gradient(circle, rgba(var(--awc-h, 255, 217, 163), 0.32) 0%, rgba(var(--awc-h, 255, 217, 163), 0.1) 40%, transparent 70%);
+}
 /* By day the string is there, unlit */
 .animated-weather-card[data-phase="day"] .awc-lit { display: none; }
 /* On a theme's light card the light is fainter and the glass has an edge */
@@ -273,12 +361,31 @@ const CSS = `
 @keyframes awc-stride-b { 0% { opacity: 0; } 57%, 100% { opacity: 1; } }
 @keyframes awc-bob { from { transform: translateY(-0.8px); } to { transform: translateY(0.8px); } }
 @keyframes awc-sled { from { transform: translateY(-0.5px) rotate(-1.2deg); } to { transform: translateY(0.5px) rotate(1.2deg); } }
+/* The witch's cape snaps in the wind of her flight, and she swoops: up and down, her nose following a quarter turn behind */
+.awc-cape { animation-duration: 0.46s; }
+.awc-swoop { animation: awc-swoop 1.2s ease-in-out infinite alternate; }
+.awc-pitch { transform-box: fill-box; transform-origin: 50% 60%; animation: awc-pitch 1.2s ease-in-out infinite alternate; animation-delay: -0.6s; }
+@keyframes awc-swoop { from { transform: translateY(-5px); } to { transform: translateY(5px); } }
+@keyframes awc-pitch { from { transform: rotate(5deg); } to { transform: rotate(-5deg); } }
+/* Bats: dark against a dusk sky, pale and faint at night, their wings beating */
+.awc-bat { position: absolute; top: 0; left: 0; color: #c9d3ea; will-change: transform, opacity; }
+.awc-bat svg { display: block; width: 100%; height: auto; overflow: visible; opacity: 0.5; }
+.animated-weather-card[data-phase="dusk"] .awc-bat { color: #15121f; }
+.animated-weather-card[data-phase="dusk"] .awc-bat svg { opacity: 0.8; }
+.animated-weather-card.theme-colors .awc-bat { color: var(--primary-text-color, currentColor); }
+.awc-bat[data-far] svg { opacity: 0.3; }
+.animated-weather-card[data-phase="dusk"] .awc-bat[data-far] svg { opacity: 0.5; }
+.awc-wing-a { animation: awc-stride-a var(--awc-flap, 0.14s) steps(1) infinite; animation-delay: var(--awc-late, 0s); }
+.awc-wing-b { opacity: 0; animation: awc-stride-b var(--awc-flap, 0.14s) steps(1) infinite; animation-delay: var(--awc-late, 0s); }
+/* Now and then it glides, wings up */
+.awc-glide .awc-wing-a { opacity: 1; animation: none; }
+.awc-glide .awc-wing-b { opacity: 0; animation: none; }
 /* The lead reindeer's nose, lit as a plane's beacon is */
 .awc-nose { position: absolute; width: 2.5px; height: 2.5px; margin: -1.25px 0 0 -1.25px; border-radius: 50%; background: #ff5a4a; box-shadow: 0 0 5px 1.5px rgba(255, 90, 74, 0.6); animation: awc-nose 1.6s ease-in-out infinite alternate; }
 @keyframes awc-nose { from { opacity: 0.75; } to { opacity: 1; } }
 /* What the runner leaves behind it: a few sparks left in the sky as it goes on, going out */
-.awc-dust { position: absolute; width: 1.5px; height: 1.5px; margin: -0.75px 0 0 -0.75px; border-radius: 50%; background: #fff3dc; opacity: 0; animation: awc-dust 1.1s linear infinite; }
-@keyframes awc-dust { from { opacity: 0.7; transform: none; } to { opacity: 0; transform: translate(calc(var(--awc-back, -1) * 35px), 7px); } }
+.awc-dust { position: absolute; width: 1.5px; height: 1.5px; margin: -0.75px 0 0 -0.75px; border-radius: 50%; background: var(--awc-dust, #fff3dc); opacity: 0; animation: awc-dust 1.1s linear infinite; }
+@keyframes awc-dust { from { opacity: var(--awc-dust-o, 0.7); transform: none; } to { opacity: 0; transform: translate(var(--awc-back, -35px), 7px); } }
 
 /* The fireworks are drawn on one canvas, over the open sky beside the words */
 .awc-fireworks { position: absolute; display: block; }
@@ -325,6 +432,8 @@ class Overlay implements SeasonsOverlay {
     private star?: HTMLElement;
     private veilTimer?: number;
     private flyTimer?: number;
+    private batTimer?: number;
+    private flocked = false;
     private volleyTimer?: number;
     private shellTimers = new Set<number>();
     private flown = false;
@@ -348,6 +457,7 @@ class Overlay implements SeasonsOverlay {
         this.syncLights();
         this.syncSky();
         this.syncSleigh();
+        this.syncBats();
         this.syncFireworks();
     }
 
@@ -436,17 +546,19 @@ class Overlay implements SeasonsOverlay {
         this.shells = [];
         this.strung = '';
         this.flown = false;
+        this.flocked = false;
         this.sleighDue = undefined;
     }
 
     private stopTimers(): void {
         clearTimeout(this.flyTimer);
+        clearTimeout(this.batTimer);
         clearTimeout(this.volleyTimer);
         this.shellTimers.forEach(t => clearTimeout(t));
         this.shellTimers.clear();
         cancelAnimationFrame(this.frame);
         this.frame = 0;
-        this.flyTimer = this.volleyTimer = undefined;
+        this.flyTimer = this.batTimer = this.volleyTimer = undefined;
     }
 
     private compact(): boolean {
@@ -480,7 +592,8 @@ class Overlay implements SeasonsOverlay {
         if (!lights || !card || !root) return;
         const config = this.host.config();
         const christmas = this.seasons.includes('christmas') && !this.compact();
-        const strung = christmas && config?.seasonal_lights !== false;
+        const halloween = this.seasons.includes('halloween') && !this.compact();
+        const strung = (christmas || halloween) && config?.seasonal_lights !== false;
         const snow = christmas && config?.seasonal_snow !== false;
         const width = strung || snow ? Math.round(lights.clientWidth || this.host.element.clientWidth) : 0;
         // A gust swings them: nothing in still air, a few degrees in a breeze, well over in a gale
@@ -496,13 +609,15 @@ class Overlay implements SeasonsOverlay {
             if (ground) el?.setAttribute('data-ground', ground);
             else el?.removeAttribute('data-ground');
         }
-        const colours = config?.seasonal_lights_style === 'multi';
-        const made = `${width}|${strung}|${snow}|${colours}`;
+        // Warm white at Christmas and lantern orange at Halloween, or each season's colours
+        const multi = config?.seasonal_lights_style === 'multi';
+        const palette = christmas ? (multi ? LIGHT_COLORS : undefined) : multi ? LANTERN_COLORS : LANTERN;
+        const made = `${width}|${strung}|${snow}|${palette?.length ?? 0}|${christmas}`;
         if (made === this.strung) return;
         this.strung = made;
         lights.textContent = '';
         if (!width) return;
-        lights.innerHTML = (strung ? stringLights(width, snow, colours) : '') + (snow ? snowDrift(width) : '');
+        lights.innerHTML = (strung ? stringLights(width, snow, palette, !christmas) : '') + (snow ? snowDrift(width) : '');
         this.veilStars();
     }
 
@@ -586,8 +701,9 @@ class Overlay implements SeasonsOverlay {
     // The sleigh
 
     private syncSleigh(): void {
-        const want = this.seasons.includes('christmas') && this.host.config()?.seasonal_flyovers !== false && !this.host.still();
-        if (!want || this.host.paused()) {
+        const flyer = this.seasons.includes('christmas') ? SLEIGH : this.seasons.includes('halloween') ? WITCH : undefined;
+        const want = !!flyer && this.host.config()?.seasonal_flyovers !== false && !this.host.still();
+        if (!flyer || !want || this.host.paused()) {
             clearTimeout(this.flyTimer);
             this.flyTimer = undefined;
             if (!want) this.sleighDue = undefined;
@@ -596,16 +712,23 @@ class Overlay implements SeasonsOverlay {
         if (this.flyTimer !== undefined) return;
         if (this.sleighDue === undefined) {
             // Its own night, or the season set by name, which is also how it's tried out
-            const often = christmasNight(this.host.date()) || seasonalOf(this.host.config()?.seasonal) === 'christmas';
+            const named = seasonalOf(this.host.config()?.seasonal);
+            const often = flyer === SLEIGH ? christmasNight(this.host.date()) || named === 'christmas' : halloweenNight(this.host.date()) || named === 'halloween';
             const wait = this.flown ? (often ? PASS_EVE : PASS_SEASON) : (often ? FIRST_EVE : FIRST_SEASON);
             this.sleighDue = performance.now() + between(wait) * 1000;
         }
         // One that came due while the card was paused flies a moment after it's seen again
         this.flyTimer = window.setTimeout(() => {
             this.flyTimer = undefined;
+            // A flock still up has the sky: she waits for it to leave
+            if (this.sky?.querySelector('.awc-bat')) {
+                this.sleighDue = performance.now() + BATS_WAIT_MS;
+                this.syncSleigh();
+                return;
+            }
             this.sleighDue = undefined;
             this.flown = true;
-            this.flySleigh();
+            this.fly(flyer);
             this.syncSleigh();
         }, Math.max(RESUME_WAIT_MS, this.sleighDue - performance.now()));
     }
@@ -614,15 +737,15 @@ class Overlay implements SeasonsOverlay {
      * One pass along a straight line through the moon, a little higher towards the words. It never crosses them: at
      * that end it's far away, small and faint, so it comes out of the distance or goes off into it
      */
-    private flySleigh(): boolean {
+    private fly(flyer: Flyer): boolean {
         const gsap = window.AnimatedWeatherCardGsap;
         const sky = this.sky;
         if (!gsap || !sky || this.host.paused() || this.host.still() || !this.openNight()) return false;
         if (sky.querySelector('.awc-sleigh')) return false;
         const { w, h } = this.size();
         const strip = this.compact();
-        const width = Math.min(SLEIGH_MAX_PX, Math.max(SLEIGH_MIN_PX, w * SLEIGH_SHARE)) * (strip ? 0.7 : 1);
-        const height = width * SLEIGH_VIEW.h / SLEIGH_VIEW.w;
+        const width = Math.min(flyer.max, Math.max(flyer.min, w * flyer.share)) * (strip ? 0.7 : 1);
+        const height = width * flyer.view.h / flyer.view.w;
         // 1 flies right, out of the distance; -1 flies left, into it
         const direction = Math.random() < 0.5 ? 1 : -1;
 
@@ -632,17 +755,17 @@ class Overlay implements SeasonsOverlay {
             el.style.width = `${width}px`;
             const inner = document.createElement('div');
             inner.className = 'awc-sleigh-body';
-            inner.innerHTML = sleighSvg() + (shade ? '' : `<span class="awc-nose" style="left:${(NOSE.left * 100).toFixed(1)}%;top:${(NOSE.top * 100).toFixed(1)}%"></span>`);
+            inner.innerHTML = flyer.svg() + (shade || !flyer.nose ? '' : `<span class="awc-nose" style="left:${(flyer.nose.left * 100).toFixed(1)}%;top:${(flyer.nose.top * 100).toFixed(1)}%"></span>`);
             el.appendChild(inner);
             return { el, inner };
         };
         const { el: sleigh, inner: body } = draw(false);
         // What the runner leaves behind it, on the side it came from
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < flyer.dust.count; i++) {
             const dust = document.createElement('i');
             dust.className = 'awc-dust';
-            const size = (1 + Math.random() * 0.8).toFixed(1);
-            dust.style.cssText = `left:${((direction === 1 ? TAIL.left : 1 - TAIL.left) * 100).toFixed(1)}%;top:${(TAIL.top * 100).toFixed(1)}%;width:${size}px;height:${size}px;--awc-back:${-direction};animation-delay:${(-Math.random() * 1.1).toFixed(2)}s`;
+            const size = between(flyer.dust.size).toFixed(1);
+            dust.style.cssText = `left:${((direction === 1 ? flyer.tail.left : 1 - flyer.tail.left) * 100).toFixed(1)}%;top:${(flyer.tail.top * 100).toFixed(1)}%;width:${size}px;height:${size}px;--awc-back:${-direction * flyer.dust.back}px;--awc-dust:${flyer.dust.colour};--awc-dust-o:${flyer.dust.light};animation-duration:${flyer.dust.life}s;animation-delay:${(-Math.random() * flyer.dust.life).toFixed(2)}s`;
             sleigh.appendChild(dust);
         }
         // Across the moon it's a dark shape on the bright disc: a second sleigh, dark, shown only inside the moon
@@ -681,7 +804,7 @@ class Overlay implements SeasonsOverlay {
         const far = place(farX);
         const from = direction === 1 ? far : near;
         const to = direction === 1 ? near : far;
-        const sec = Math.min(SLEIGH_SEC[1], Math.max(SLEIGH_SEC[0], Math.abs(nearX - farX) / (SLEIGH_SPEED * width / 127)));
+        const sec = Math.min(SLEIGH_SEC[1], Math.max(SLEIGH_SEC[0], Math.abs(nearX - farX) / (SLEIGH_SPEED * flyer.pace * width / 127)));
         const recede = textEnd > 0;
         const farSec = sec * SLEIGH_FAR_SHARE;
         const pitch = Math.atan(slope) * 180 / Math.PI;
@@ -761,6 +884,147 @@ class Overlay implements SeasonsOverlay {
             end = Math.max(end, r.right - origin.left + TEXT_CLEARANCE_PX);
         });
         return end;
+    }
+
+    // The bats
+
+    private syncBats(): void {
+        const want = this.seasons.includes('halloween') && this.host.config()?.seasonal_flyovers !== false && !this.host.still();
+        if (!want || this.host.paused()) {
+            clearTimeout(this.batTimer);
+            this.batTimer = undefined;
+            return;
+        }
+        if (this.batTimer !== undefined) return;
+        // They're out at dusk; through the night, now and then. The season set by name is how they're tried out
+        const named = seasonalOf(this.host.config()?.seasonal) === 'halloween';
+        const wait = named ? (this.flocked ? BATS_NAMED : BATS_FIRST) : this.card()?.dataset.phase === 'dusk' ? BATS_DUSK : BATS_NIGHT;
+        this.batTimer = window.setTimeout(() => {
+            this.batTimer = undefined;
+            this.flocked = true;
+            this.flyBats();
+            this.syncBats();
+        }, between(wait) * 1000);
+    }
+
+    /**
+     * A small flock flits in from the card's edge, darts about the open sky beside the words and leaves the way it
+     * came: each bat from point to point, in its own time, its wings beating
+     */
+    private flyBats(): boolean {
+        const gsap = window.AnimatedWeatherCardGsap;
+        const sky = this.sky;
+        const card = this.card();
+        if (!gsap || !sky || !card || this.host.paused() || this.host.still() || this.quiet()) return false;
+        // A dusk sky or a night one, and one they could be seen in
+        if (!(this.host.night() || card.dataset.phase === 'dusk') || !OPEN_SKIES.some(c => card.classList.contains(c))) return false;
+        // One flock at a time, and never with the witch: they stay in while she's up or about to be
+        if (sky.querySelector('.awc-bat, .awc-sleigh') || (this.sleighDue !== undefined && this.sleighDue - performance.now() < BATS_CLEAR_MS)) return false;
+        const { w, h } = this.size();
+        const strip = this.compact();
+        const k = lightsScale(w);
+        const open = this.openSky(sky, strip ? 4 : LIGHTS_REACH_PX * k + 4, strip ? h - 6 : h * 0.5, w);
+        const left = Math.max(open.left, w * 0.3);
+        const right = w - 12;
+        if (right - left < 70 || open.bottom - open.top < 24) return false;
+        // More of them on a wall
+        const count = Math.round(between(FLOCK) * (k > 1.3 ? 1.6 : 1));
+        const box = { left, right, top: open.top, bottom: open.bottom - 6 };
+        for (let i = 0; i < count; i++) this.flyBat(sky, box, w, k, i * between([0.2, 0.6]));
+        return true;
+    }
+
+    /**
+     * One bat: it never stops. It loops round a point that drifts, a figure of eight twice as fast up and down as
+     * across, jinking aside every second or so, banking into its turns, gliding now and then, and leaves by the
+     * card's top or its right edge. A small one is far off: fainter, slower
+     */
+    private flyBat(sky: HTMLElement, box: { left: number; right: number; top: number; bottom: number }, w: number, k: number, wait: number): void {
+        const gsap = window.AnimatedWeatherCardGsap;
+        const bat = document.createElement('div');
+        bat.className = 'awc-bat';
+        const size = between(BAT_PX);
+        const far = size < BAT_FAR_PX;
+        bat.style.width = `${(size * k).toFixed(1)}px`;
+        bat.toggleAttribute('data-far', far);
+        bat.style.setProperty('--awc-flap', `${between([0.12, 0.16]).toFixed(2)}s`);
+        bat.style.setProperty('--awc-late', `${(-Math.random() * 0.16).toFixed(2)}s`);
+        bat.innerHTML = BAT;
+        bat.style.opacity = '0';
+        sky.appendChild(bat);
+
+        const life = between(BAT_SEC);
+        const spanX = (box.right - box.left) / 2;
+        const spanY = (box.bottom - box.top) / 2;
+        // Its loop: as wide and as tall as the sky allows, once round every two or three seconds (slower far off)
+        const reachX = Math.min(between([32, 56]) * k, spanX * 0.8);
+        const reachY = Math.min(between([14, 26]) * k, spanY * 0.8);
+        const turn = (Math.PI * 2) / (between([2.2, 3]) / (far ? 0.7 : 1));
+        const startX = Math.random() * 6.28;
+        const startY = Math.random() * 6.28;
+        // The point it loops round: in from the right edge, drifting, and out by the top or the right
+        const home = { x: between([box.left + reachX, Math.max(box.left + reachX, box.right - reachX)]), y: between([box.top + reachY, Math.max(box.top + reachY, box.bottom - reachY)]) };
+        const drift = { x: between([-15, 15]), y: between([-6, 6]) };
+        const entry = { x: w + 30 + reachX, y: home.y };
+        const exit = Math.random() < 0.5 ? { x: home.x, y: -30 - reachY } : { x: w + 30 + reachX, y: home.y };
+        // Its jinks and its glides, at their times
+        const jinks: { at: number; x: number; y: number }[] = [];
+        for (let t = between([0.6, 1.4]); t < life; t += between([0.6, 1.4])) {
+            const a = Math.random() * 6.28;
+            const far10 = between([6, 10]) * k;
+            jinks.push({ at: t, x: Math.cos(a) * far10, y: Math.sin(a) * far10 });
+        }
+        const glides: number[] = [];
+        for (let t = between([1, 2]); t < life; t += between([1, 2])) glides.push(t);
+        const ease = (u: number) => u * u * (3 - 2 * u);
+        let lastX = entry.x;
+        let lastT = 0;
+        let bank = 0;
+
+        const tl = gsap.timeline({
+            onUpdate: () => {
+                const t = tl.progress() * (wait + life) - wait;
+                if (t < 0) return;
+                // Where its loop's centre is: coming in, roaming, going out
+                const inn = ease(Math.min(1, t / BAT_EDGE_SEC));
+                const out = ease(Math.min(1, Math.max(0, (t - (life - BAT_EDGE_SEC)) / BAT_EDGE_SEC)));
+                let cx = entry.x + (home.x + drift.x * t - entry.x) * inn;
+                let cy = entry.y + (home.y + drift.y * t - entry.y) * inn;
+                cx += (exit.x - cx) * out;
+                cy += (exit.y - cy) * out;
+                let x = cx + reachX * Math.sin(turn * t + startX);
+                let y = cy + reachY * Math.sin(turn * 2 * t + startY);
+                for (const jink of jinks) {
+                    const since = t - jink.at;
+                    if (since < 0 || since > 0.36) continue;
+                    // Aside in a moment, and back
+                    const push = since < 0.12 ? 1 - (1 - since / 0.12) ** 2 : 1 - (since - 0.12) / 0.24;
+                    x += jink.x * push;
+                    y += jink.y * push;
+                }
+                // Never over the words; above the lights and past the edge only on its way in or out
+                x = Math.max(box.left, x);
+                if (!out) y = Math.max(box.top, y);
+                // It banks into its turns: by how fast it's going across
+                const dt = t - lastT;
+                if (dt > 0) {
+                    const lean = Math.max(-22, Math.min(22, ((x - lastX) / dt) / (reachX * turn || 1) * 22));
+                    bank += (lean - bank) * Math.min(1, dt / 0.15);
+                }
+                lastX = x;
+                lastT = t;
+                bat.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${bank.toFixed(1)}deg)`;
+                bat.classList.toggle('awc-glide', glides.some(g => t >= g && t < g + 0.3));
+            },
+            onComplete: () => {
+                this.timelines.delete(tl);
+                bat.remove();
+            },
+        });
+        // The tweens are its fades; the timeline is its clock, which the card pauses with every other
+        tl.to(bat, { opacity: 1, duration: 0.3, ease: 'power1.out' }, wait)
+          .to(bat, { opacity: 0, duration: 0.3, ease: 'power1.in' }, wait + life - 0.3);
+        this.timelines.add(tl);
     }
 
     // The fireworks
@@ -1024,9 +1288,10 @@ class Overlay implements SeasonsOverlay {
 /**
  * A string of lights across a width: the wire in swags of their own widths, hung just inside the card's corners, a
  * bulb about every 21 px, each hanging a little off true. With `snow`, a cap on each socket and a crescent of snow
- * lying in each swag. With `colours`, each bulb takes one of LIGHT_COLORS, never the same as the one before it
+ * lying in each swag. With a `palette`, each bulb takes one of its colours, never the same as the one before it where
+ * there's more than one
  */
-export function stringLights(width: number, snow = false, colours = false): string {
+export function stringLights(width: number, snow = false, palette?: readonly BulbColor[], lantern = false): string {
     const k = lightsScale(width);
     const inset = END_INSET_PX * k;
     const usable = Math.max(SWAG_MIN_PX, width - inset * 2);
@@ -1042,7 +1307,9 @@ export function stringLights(width: number, snow = false, colours = false): stri
     let x = inset;
     let html = '';
     let n = 0;
-    let last = -1;
+    // Where in its cycle a coloured string starts
+    const first = palette?.length ? Math.floor(seeded(palette.length * 7) * palette.length) : 0;
+    const gap = (lantern ? LANTERN_GAP_PX : BULB_GAP_PX) * k;
     widths.forEach(raw => {
         const w = raw * fit;
         const sag = Math.min(SAG_MAX_PX, Math.max(SAG_MIN_PX, (w / k) * SAG_SHARE)) * k;
@@ -1062,24 +1329,20 @@ export function stringLights(width: number, snow = false, colours = false): stri
             }
             inner += `<svg class="awc-crescent awc-snow" width="${w.toFixed(1)}" height="${(top + sag).toFixed(1)}" aria-hidden="true"><path d="${under}${over}z"/></svg>`;
         }
-        const count = Math.max(2, Math.round(w / (BULB_GAP_PX * k)));
+        const count = Math.max(2, Math.round(w / gap));
         for (let b = 0; b < count; b++) {
             const bx = (b + 0.5) / count * w + (seeded(n * 3 + 7) - 0.5) * 4 * k;
             const tilt = (seeded(n + 11) - 0.5) * 18;
-            const blink = seeded(n * 5 + 3) < BLINK_SHARE;
+            const blink = seeded(n * 5 + 3) < (lantern ? CANDLE_SHARE : BLINK_SHARE);
             const f = seeded(n * 7 + 5);
             let colour = '';
-            if (colours) {
-                // One of the others, so no two neighbours match and no pattern repeats
-                let pick = Math.floor(seeded(n * 23 + 9) * LIGHT_COLORS.length);
-                if (pick === last) pick = (pick + 1 + Math.floor(seeded(n * 29 + 6) * (LIGHT_COLORS.length - 1))) % LIGHT_COLORS.length;
-                last = pick;
-                const [glass, heart, halo] = LIGHT_COLORS[pick];
-                colour = `--awc-c:${glass};--awc-t:${heart};--awc-h:${halo};`;
+            if (palette?.length) {
+                const [glass, light, halo, heart] = palette[(first + n) % palette.length];
+                colour = `--awc-c:${glass};--awc-t:${light};--awc-h:${halo};--awc-w:${heart ?? light};`;
             }
-            inner += `<span class="awc-bulb${blink ? ' awc-blink' : ''}" style="left:${bx.toFixed(1)}px;top:${drop(bx / w).toFixed(1)}px;--awc-tilt:${tilt.toFixed(1)}deg;${colour}`
+            inner += `<span class="awc-bulb${lantern ? ' awc-globe' : ''}${colour ? ' awc-dyed' : ''}${blink ? ' awc-blink' : ''}" style="left:${bx.toFixed(1)}px;top:${drop(bx / w).toFixed(1)}px;--awc-tilt:${tilt.toFixed(1)}deg;${colour}`
                 + `--awc-amp:${(0.7 + seeded(n * 13 + 1) * 0.45).toFixed(2)};--awc-gs:${(5.8 + seeded(n * 17 + 2) * 1.6).toFixed(1)}s;--awc-gd:${((seeded(n * 19 + 4) - 0.5) * 0.5).toFixed(2)}s;`
-                + `--awc-tw:${(blink ? 6 + f * 8 : 5 + f * 4).toFixed(1)}s;--awc-twd:${(-f * 9).toFixed(1)}s"><i class="awc-glass"></i><i class="awc-lit"></i>${snow ? '<i class="awc-cap awc-snow"></i>' : ''}</span>`;
+                + `--awc-tw:${(blink ? (lantern ? 2.5 + f * 2 : 6 + f * 8) : 5 + f * 4).toFixed(1)}s;--awc-twd:${(-f * 9).toFixed(1)}s"><i class="awc-glass"></i><i class="awc-lit"></i>${snow ? '<i class="awc-cap awc-snow"></i>' : ''}</span>`;
             n++;
         }
         // A gust travels along the string: each swag leans a moment after the one before it

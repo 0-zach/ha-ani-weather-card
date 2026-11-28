@@ -420,6 +420,7 @@ flights_entity: sensor.flightradar24_current_in_area
 The weather card can dress for the season. It's off unless you turn it on, in the editor's Seasons drawer or with `seasonal: auto`, which follows the calendar where the card is:
 
 - **Christmas, 1 December to 6 January.** A string of warm white fairy lights hangs along the card's top edge, unlit by day and lit from dusk to dawn, and a gust of wind runs along it. While it really snows, snow settles on the string and banks up in a thin drift along the card's foot, and melts after it stops. On a night sky, a sleigh and its galloping team cross the moon now and then, its driver in his red hat, and more often on Christmas Eve night, when one bright star stands in a clear sky.
+- **Halloween, 25 to 31 October, and its night to six the next morning.** The string is orange lanterns, some flickering like candles. At dusk a few bats flit about the open sky, and now and then through the night. A witch on her broom crosses the moon, more often on Halloween night.
 - **New Year, five minutes before midnight to twenty past.** Fireworks rise and break in the open sky beside the temperature, their stars trailing, falling and glittering out, dimmer under cloud.
 
 ```yaml
@@ -429,9 +430,9 @@ sun_entity: sun.sun
 seasonal: auto
 ```
 
-Set `seasonal: christmas` or `seasonal: new_year` to show a season whatever the date, which is also how to try one out. Set `seasonal_lights_style: multi` for a string of colours in place of the warm white. `seasonal_lights`, `seasonal_snow`, `seasonal_flyovers` and `seasonal_sky` turn off the lights, the settled snow, the sleigh, and the star with the fireworks, one by one.
+Set `seasonal: christmas`, `seasonal: new_year` or `seasonal: halloween` to show a season whatever the date, which is also how to try one out. Set `seasonal_lights_style: multi` for a string of colours in place of the warm white (at Halloween, orange and violet in place of the orange). `seasonal_lights`, `seasonal_snow`, `seasonal_flyovers` and `seasonal_sky` turn off the lights, the settled snow, the fly-overs (the sleigh, the witch and the bats), and the star with the fireworks, one by one.
 
-The sleigh and the fireworks need a night sky that could show them, so there are none by day, in fog, in a storm or in heavy rain, and the star needs a clear one. On the theme palette there are no fireworks and no star, the compact strip has only the sleigh, where its text leaves it room, and a nightstand shows nothing at night. With `animate: false` or reduced motion the lights are lit and still, snow that's falling is settled at once, and nothing crosses the sky. The forecast card and the sun tracker have no seasons.
+The sleigh, the witch and the fireworks need a night sky that could show them (the bats a dusk or a night one), so there are none by day, in fog, in a storm or in heavy rain, and the star needs a clear one. On the theme palette there are no fireworks and no star, the compact strip has only the sleigh, where its text leaves it room, and a nightstand shows nothing at night. With `animate: false` or reduced motion the lights are lit and still, snow that's falling is settled at once, and nothing crosses the sky. The forecast card and the sun tracker have no seasons.
 
 ### The forecast and the clock
 
@@ -806,10 +807,10 @@ sunset_hour: 19
 | `plane_speed` | `1` | How fast planes cross, from `0.25` (a quarter of their usual pace) to `2`. The editor offers the usual pace, half and a quarter; faster is set in YAML |
 | `planes_on_load` | `false` | Also fly the planes already overhead when the dashboard opens, not only those that arrive |
 | `flight_label` | `flight` | What a plane's tag says: `flight` (the flight number and aircraft type), `route` ("Lisbon → Paris", or the airport codes on a narrow card) or `both` (the route, with the flight under it). A flight with no route keeps its number |
-| `seasonal` | `off` | Seasonal effects: `auto` follows the calendar where the card is (Christmas from 1 December to 6 January, the new year around midnight), and `christmas` or `new_year` shows that season whatever the date |
-| `seasonal_lights` | `true` | With `seasonal`: the fairy lights along the card's top edge at Christmas |
-| `seasonal_flyovers` | `true` | With `seasonal`: the sleigh that crosses a night sky at Christmas |
-| `seasonal_lights_style` | `warm` | The fairy lights: `warm` for one warm white, or `multi` for a string of red, amber, green and blue |
+| `seasonal` | `off` | Seasonal effects: `auto` follows the calendar where the card is (Halloween from 25 to 31 October, Christmas from 1 December to 6 January, the new year around midnight), and `christmas`, `new_year` or `halloween` shows that season whatever the date |
+| `seasonal_lights` | `true` | With `seasonal`: the fairy lights along the card's top edge at Christmas and Halloween |
+| `seasonal_flyovers` | `true` | With `seasonal`: the sleigh that crosses a night sky at Christmas, and Halloween's witch and bats |
+| `seasonal_lights_style` | `warm` | The fairy lights: `warm` for one warm white, or `multi` for a string of red, amber, green and blue. At Halloween, `warm` is lantern orange and `multi` orange and violet |
 | `seasonal_snow` | `true` | With `seasonal`: while it snows at Christmas, snow settles on the lights and along the card's foot |
 | `seasonal_sky` | `true` | With `seasonal`: Christmas Eve's bright star, and the fireworks in the night sky as the new year starts |
 | `color_palette` | `default` | `default` for the sky, or `theme` for your dashboard's colours |

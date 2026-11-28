@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { SEASONS, christmasNight, dateParts, pastMidnight, seasonalOf, seasonsOn, type DateParts } from '../../src/seasons';
+import { SEASONS, christmasNight, dateParts, halloweenNight, pastMidnight, seasonalOf, seasonsOn, type DateParts } from '../../src/seasons';
 
 const at = (month: number, day: number, hour = 12, minute = 0): DateParts => ({ month, day, hour, minute });
 
@@ -35,6 +35,22 @@ describe('the seasons\' calendar', () => {
         expect(seasonsOn('auto', at(1, 1, 0, 5))).toEqual(['christmas', 'new_year']);
         expect(pastMidnight(at(12, 31, 23, 58))).toBe(false);
         expect(pastMidnight(at(1, 1, 0, 1))).toBe(true);
+    });
+
+    it('runs Halloween from 25 October through its night, to six the next morning', () => {
+        const on = (d: DateParts) => seasonsOn('auto', d).includes('halloween');
+        expect(on(at(10, 24, 23, 59))).toBe(false);
+        expect(on(at(10, 25, 0, 0))).toBe(true);
+        expect(on(at(10, 31, 23, 30))).toBe(true);
+        expect(on(at(11, 1, 5, 59))).toBe(true);
+        expect(on(at(11, 1, 6, 0))).toBe(false);
+        expect(on(at(12, 25))).toBe(false);
+        // Only Halloween runs then
+        expect(seasonsOn('auto', at(10, 31, 21))).toEqual(['halloween']);
+        expect(halloweenNight(at(10, 31, 17, 59))).toBe(false);
+        expect(halloweenNight(at(10, 31, 18))).toBe(true);
+        expect(halloweenNight(at(11, 1, 5))).toBe(true);
+        expect(halloweenNight(at(10, 30, 22))).toBe(false);
     });
 
     it('shows a season set by name whatever the date, and only that one', () => {

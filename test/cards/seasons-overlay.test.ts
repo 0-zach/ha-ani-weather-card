@@ -1,12 +1,12 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { attachSeasons, LIGHT_COLORS, lightsScale, snowDrift, stringLights, DRIFT_PX, LIGHTS_REACH_PX, LIGHT_COLOR, MAX_SHELLS, SWAG_MAX_PX, SWAG_MIN_PX } from '../../src/seasons-overlay';
+import { attachSeasons, LANTERN, LANTERN_COLORS, LIGHT_COLORS, lightsScale, snowDrift, stringLights, DRIFT_PX, LIGHTS_REACH_PX, LIGHT_COLOR, MAX_SHELLS, SWAG_MAX_PX, SWAG_MIN_PX } from '../../src/seasons-overlay';
 import type { SeasonsHost, SeasonsOverlay } from '../../src/seasons';
 
 let paused = false;
-function host(config: object = {}, { night = true, still = false, sky = 'clear-night' } = {}) {
+function host(config: object = {}, { night = true, still = false, sky = 'clear-night', phase = 'night' } = {}) {
     paused = false;
     const element = document.createElement('div');
-    element.innerHTML = `<div class="animated-weather-card ${sky}"><div class="animation-layer"></div><div class="main-weather-info"><div>Home</div></div></div>`;
+    element.innerHTML = `<div class="animated-weather-card ${sky}" data-phase="${phase}"><div class="animation-layer"></div><div class="main-weather-info"><div>Home</div></div></div>`;
     Object.defineProperty(element, 'clientWidth', { value: 353 });
     document.body.appendChild(element);
     const h: SeasonsHost = {
@@ -19,7 +19,7 @@ function host(config: object = {}, { night = true, still = false, sky = 'clear-n
 describe('the seasons\' drawings', () => {
     let overlay: SeasonsOverlay | undefined;
     let el: HTMLElement | undefined;
-    const start = (config: object, seasons: ('christmas' | 'new_year')[], options = {}) => {
+    const start = (config: object, seasons: ('christmas' | 'new_year' | 'halloween')[], options = {}) => {
         const h = host(config, options);
         el = h.element;
         overlay = attachSeasons(h);
@@ -72,7 +72,7 @@ describe('the seasons\' drawings', () => {
     it('strings colours instead with seasonal_lights_style: multi, no two neighbours alike, and warm white otherwise', () => {
         const warm = stringLights(353);
         expect(warm).not.toContain('--awc-c:');
-        const html = stringLights(353, false, true);
+        const html = stringLights(353, false, LIGHT_COLORS);
         const picked = [...html.matchAll(/--awc-c:(#[0-9a-f]{6});--awc-t:(#[0-9a-f]{6});--awc-h:([\d, ]+);/g)];
         expect(picked).toHaveLength(html.match(/class="awc-bulb/g)!.length);
         const known = LIGHT_COLORS.map(c => c[0]);
@@ -80,7 +80,12 @@ describe('the seasons\' drawings', () => {
         expect(new Set(picked.map(m => m[1])).size).toBe(LIGHT_COLORS.length);
         for (let i = 1; i < picked.length; i++) expect(picked[i][1], `bulb ${i}`).not.toBe(picked[i - 1][1]);
         // The same wire and the same bulbs in the same places: only their colour differs
-        expect(html.replace(/--awc-c:[^"]*?--awc-h:[\d, ]+;/g, '')).toBe(warm);
+        expect(html.replace(/--awc-c:[^"]*?--awc-w:#[0-9a-f]{6};/g, '').replace(/ awc-dyed/g, '')).toBe(warm);
+        // In the order a string of them comes, and each with a heart of its own colour, never white
+        const order = LIGHT_COLORS.map(c => c[0]);
+        const at = order.indexOf(picked[0][1]);
+        picked.forEach((m, i) => expect(m[1], `bulb ${i}`).toBe(order[(at + i) % order.length]));
+        expect(html).not.toContain('--awc-w:#fff;');
         // The card asks for them by the option, and strings them again when it changes
         const element = start({ seasonal: 'christmas', seasonal_lights_style: 'multi' }, ['christmas']);
         expect(element.querySelector<HTMLElement>('.awc-bulb')!.style.getPropertyValue('--awc-c')).not.toBe('');
@@ -293,6 +298,88 @@ describe('the seasons\' drawings', () => {
         expect(eve({}, { color_palette: 'theme' })).toBe(false);
         expect(eve({}, { compact: true })).toBe(false);
         expect(eve({}, { seasonal_sky: false })).toBe(false);
+    });
+
+    it('strings lanterns at Halloween: orange, or orange, violet and green, and no snow settles on them', () => {
+        const element = start({ seasonal: 'halloween' }, ['halloween'], { sky: 'snowy' });
+        const bulbs = [...element.querySelectorAll<HTMLElement>('.awc-bulb')];
+        expect(bulbs.length).toBeGreaterThan(10);
+        for (const bulb of bulbs) expect(bulb.style.getPropertyValue('--awc-c')).toBe(LANTERN[0][0]);
+        expect(element.querySelector('.awc-snow')).toBeNull();
+        expect(element.querySelector('.awc-seasons')!.hasAttribute('data-snowing')).toBe(false);
+        overlay!.destroy();
+        const many = start({ seasonal: 'halloween', seasonal_lights_style: 'multi' }, ['halloween']);
+        const colours = new Set([...many.querySelectorAll<HTMLElement>('.awc-bulb')].map(b => b.style.getPropertyValue('--awc-c')));
+        expect([...colours].sort()).toEqual([...new Set(LANTERN_COLORS.map(c => c[0]))].sort());
+        // Two orange to each violet, and no green
+        const all = [...many.querySelectorAll<HTMLElement>('.awc-bulb')].map(b => b.style.getPropertyValue('--awc-c'));
+        expect(all.filter(c => c === LANTERN[0][0]).length).toBeGreaterThan(all.length / 2);
+        // Lanterns are globes, further apart than the Christmas bulbs, and some flicker as candles do
+        expect(many.querySelectorAll('.awc-bulb.awc-globe')).toHaveLength(all.length);
+        expect(many.querySelectorAll('.awc-globe.awc-blink').length).toBeGreaterThan(1);
+        expect(all.length).toBeLessThan(stringLights(400).match(/class="awc-bulb/g)!.length);
+        // No star and no fireworks at Halloween
+        expect(many.querySelector('.awc-star')).toBeNull();
+    });
+
+    it('flies a witch on her broom at Halloween, where the sleigh flies at Christmas', () => {
+        vi.useFakeTimers();
+        const element = start({ seasonal: 'halloween' }, ['halloween']);
+        // The stand-in for GSAP never finishes a flight, so a flock that went first is taken out of the sky by hand
+        for (let t = 0; t < 80 && !element.querySelector('.awc-sleigh'); t++) {
+            vi.advanceTimersByTime(500);
+            element.querySelectorAll('.awc-bat').forEach(bat => bat.remove());
+        }
+        const witch = element.querySelector('.awc-sleigh')!;
+        expect(witch).not.toBeNull();
+        expect(witch.querySelector('svg')!.getAttribute('viewBox')).toBe('0 -6 72 34');
+        // Her cape flutters between two shapes; she has no reindeer, no red nose and no hat of Santa's
+        expect(witch.querySelectorAll('.awc-cape')).toHaveLength(2);
+        expect(witch.querySelector('.awc-deer, .awc-nose, .awc-hat')).toBeNull();
+        expect(witch.querySelector<HTMLElement>('.awc-dust')!.style.getPropertyValue('--awc-dust')).toBe('#d9c8ff');
+        for (const m of witch.innerHTML.matchAll(/stroke-width="([\d.]+)"/g)) expect(Number(m[1])).toBeGreaterThanOrEqual(1.1);
+    });
+
+    it('never has the witch and the bats in the sky together', () => {
+        vi.useFakeTimers();
+        const element = start({ seasonal: 'halloween' }, ['halloween']);
+        for (let t = 0; t < 1200; t++) {
+            vi.advanceTimersByTime(500);
+            expect(!!element.querySelector('.awc-bat') && !!element.querySelector('.awc-sleigh'), `at ${t / 2}s`).toBe(false);
+        }
+    });
+
+    it('sends a small flock of bats about the open sky at dusk and at night, and none by day or on a still card', () => {
+        vi.useFakeTimers();
+        for (const options of [{ phase: 'dusk', night: false }, { phase: 'night', night: true }]) {
+            const element = start({ seasonal: 'halloween' }, ['halloween'], options);
+            // The first flock comes within seconds, unless the witch is about to fly: then they wait for the next
+            let bats = element.querySelectorAll('.awc-bat');
+            for (let t = 0; t < 240 && !bats.length; t++) {
+                vi.advanceTimersByTime(500);
+                // The stand-in for GSAP never finishes a pass, so the witch is taken out of the sky by hand
+                element.querySelector('.awc-sleigh')?.remove();
+                bats = element.querySelectorAll('.awc-bat');
+            }
+            expect(bats.length, options.phase).toBeGreaterThanOrEqual(3);
+            expect(bats.length).toBeLessThanOrEqual(5);
+            // Each beats its wings, on its own beat
+            expect(bats[0].querySelector('.awc-wing-a')).not.toBeNull();
+            expect(bats[0].querySelector('.awc-wing-b')).not.toBeNull();
+            // One flock at a time
+            vi.advanceTimersByTime(60_000);
+            expect(element.querySelectorAll('.awc-bat').length).toBeLessThanOrEqual(5);
+            overlay!.destroy();
+            element.remove();
+        }
+        for (const [config, options] of [[{}, { phase: 'day', night: false }], [{}, { still: true }], [{ seasonal_flyovers: false }, {}], [{}, { sky: 'foggy' }]] as [object, object][]) {
+            const element = start({ seasonal: 'halloween', ...config }, ['halloween'], options);
+            vi.advanceTimersByTime(60_000);
+            expect(element.querySelector('.awc-bat'), JSON.stringify(options)).toBeNull();
+            expect(element.querySelector('.awc-sleigh'), JSON.stringify(options)).toBeNull();
+            overlay!.destroy();
+            element.remove();
+        }
     });
 
     it('holds its timers while the card is paused, and picks up again after', () => {

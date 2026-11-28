@@ -8,7 +8,7 @@
 import type { AnimatedWeatherCardConfig } from './types';
 
 /** The seasons the card knows */
-export const SEASONS = ['christmas', 'new_year'] as const;
+export const SEASONS = ['christmas', 'new_year', 'halloween'] as const;
 export type Season = typeof SEASONS[number];
 
 /** `seasonal`: off (the default), auto (the calendar decides), or one season whatever the date */
@@ -49,6 +49,8 @@ const RUNS: Record<Season, (d: DateParts) => boolean> = {
     christmas: d => d.month === 12 || (d.month === 1 && d.day <= 6),
     new_year: d => (d.month === 12 && d.day === 31 && minutes(d) >= 1440 - NEW_YEAR_BEFORE_MIN)
         || (d.month === 1 && d.day === 1 && minutes(d) < NEW_YEAR_AFTER_MIN),
+    // The week to 31 October, and its night through to six the next morning
+    halloween: d => (d.month === 10 && d.day >= 25) || halloweenNight(d),
 };
 
 /** The seasons running: the calendar's with auto, the one named whatever the date, none when off */
@@ -62,6 +64,11 @@ export function seasonsOn(seasonal: unknown, date: DateParts): Season[] {
 /** Christmas Eve's night, from six in the evening to six in the morning: the sleigh's own night */
 export function christmasNight(d: DateParts): boolean {
     return d.month === 12 && ((d.day === 24 && d.hour >= 18) || (d.day === 25 && d.hour < 6));
+}
+
+/** Halloween's night, from six in the evening to six in the morning: the witch's own night */
+export function halloweenNight(d: DateParts): boolean {
+    return (d.month === 10 && d.day === 31 && d.hour >= 18) || (d.month === 11 && d.day === 1 && d.hour < 6);
 }
 
 /** Midnight has struck: the fireworks before it are the early few */
