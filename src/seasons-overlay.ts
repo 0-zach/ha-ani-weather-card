@@ -1,48 +1,73 @@
-// The seasons' drawings (the seasons bundle): fairy lights along the card's top edge, the sleigh crossing a
-// December night, and the new year's fireworks. A card fetches this bundle only while `seasonal` is on and a
-// season is running (seasons.ts), and reaches it through SeasonsHost alone.
+// The seasons' drawings (the seasons bundle): fairy lights along the card's top edge with the snow that settles on
+// them, Christmas Eve's star, the sleigh crossing a December night, and the new year's fireworks. A card fetches this
+// bundle only while `seasonal` is on and a season is running (seasons.ts), and reaches it through SeasonsHost alone.
 //
 // Everything sits in the card's decorative animation layer, behind the words, and keeps inside the card. The lights
-// hang in the card's own padding, above the first line of text. The sleigh and the fireworks need a night sky that
-// could show them; the still sky (reduced motion, animate: false) keeps the lights, lit and still, and nothing else.
+// hang in the card's own padding, above the first line of text; the sleigh and the fireworks keep to the open sky
+// beside the words, never over them. They need a night sky that could show them; the still sky (reduced motion,
+// animate: false) keeps the lights, lit and still, and nothing else.
 
 import { christmasNight, pastMidnight, seasonalOf, type Season, type SeasonsHost, type SeasonsOverlay } from './seasons';
 import type { GSAPTimeline } from './types';
 
-/** A swag of the lights' wire is about this wide, and hangs this far */
-export const SWAG_PX = 64;
-export const SAG_PX = 5;
-/** A bulb's size, and how far the lights reach down from the card's edge: inside the card's least padding (16 px) */
-const BULB_W = 4;
-const BULB_H = 6;
-export const LIGHTS_REACH_PX = SAG_PX + 1 + BULB_H;
-const BULBS_PER_SWAG = 3;
-/** Red, amber, green and blue, as a string of them comes */
-export const BULB_COLORS = ['#ff6a5c', '#ffc65a', '#62d98c', '#6cb6ff'] as const;
+/** The lights are one warm white, as a string of fairy lights is */
+export const LIGHT_COLOR = '#ffd9a3';
+/** A swag of the wire is between these wide, each its own width, and hangs about a fifteenth of that */
+export const SWAG_MIN_PX = 52;
+export const SWAG_MAX_PX = 84;
+const SAG_SHARE = 0.068;
+const SAG_MIN_PX = 3;
+const SAG_MAX_PX = 5;
+/** The wire hangs from just under the card's edge, and starts and ends inside its rounded corners */
+const WIRE_Y = 2.5;
+const END_INSET_PX = 10;
+/** A bulb about every this far along the wire, and its size with its socket */
+const BULB_GAP_PX = 21;
+const BULB_W = 3.6;
+const BULB_H = 6.8;
+/** The wind swings the bulbs from this speed, this many degrees for each km/h more, to this at most */
+export const SWAY_FROM_KMH = 4;
+export const SWAY_DEG_PER_KMH = 1.2;
+export const SWAY_MAX_DEG = 18;
+/** One bulb in five flickers now and then; the rest burn steadily */
+const BLINK_SHARE = 0.2;
+/** How far the lights reach down from the card's edge on a phone's card: inside its least padding (16 px) */
+export const LIGHTS_REACH_PX = 15;
+/** A wide card's string is larger, as its padding is: up to half as large again from 720 px */
+export const lightsScale = (width: number) => Math.min(1.5, Math.max(1, width / 480));
+/** The same number each time for the same place, so a string is the same each time it's strung */
+const seeded = (n: number) => Math.abs((Math.sin(n * 12.9898) * 43758.5453) % 1);
 
-/** While snow really falls, it settles on the lights' wire and in a drift along the card's foot, no taller than this */
+/** While snow really falls, it settles on the lights and in a drift along the card's foot, no taller than this */
 export const DRIFT_PX = 6;
-/** Seconds for it to gather, and to melt once the snow stops */
-const GATHER_SEC = 180;
-const MELT_SEC = 90;
 /** The conditions that snow */
 const SNOW_SKIES = ['snowy', 'snowy-rainy', 'snowy-stormy'];
+/** The card's own stars step out this close to the lights' row, and to Christmas Eve's star */
+const STARS_CLEAR_PX = 20;
 
-/** Christmas Eve's star: how far across and down the card it sits, clear of the moon's corner, and its rays' reach */
-const STAR_AT = { x: 0.62, y: 0.26 };
-const STAR_RAY_PX = 15;
+/** Christmas Eve's star is drawn in a 40 px box, and sits this far across the card, above the temperature */
+const STAR_BOX = 40;
+const STAR_X = 0.53;
+const STAR_Y = 0.19;
+const starSize = (height: number) => Math.min(68, Math.max(34, height * 0.115 + 6));
 
-/** The sleigh's drawing is this wide for its height, and takes this share of the card's width, within these px */
-const SLEIGH_VIEW = { w: 120, h: 24 };
-const SLEIGH_SHARE = 0.3;
-const SLEIGH_MIN_PX = 76;
-const SLEIGH_MAX_PX = 170;
-const SLEIGH_SEC = 17;
-const SLEIGH_FADE_SEC = 1.6;
-/** Behind the hero text it steps back, as a plane does */
-const BEHIND_TEXT_OPACITY = 0.35;
+/** The sleigh's drawing, and the share of the card's width it takes, within these px */
+const SLEIGH_VIEW = { w: 128, h: 30 };
+const SLEIGH_SHARE = 0.28;
+const SLEIGH_MIN_PX = 96;
+const SLEIGH_MAX_PX = 210;
+/** How fast it crosses, in px a second at a phone card's size, and the least and most a pass takes */
+const SLEIGH_SPEED = 32;
+const SLEIGH_SEC: [number, number] = [5, 16];
+/** It flies one straight line, a little higher towards the words: this much up for each px across */
+const SLEIGH_SLOPE = 0.12;
+/** Beside the words it's far away: this small, over this share of the pass, and gone this far short of them */
+const SLEIGH_FAR_SCALE = 0.7;
+const SLEIGH_FAR_SHARE = 0.45;
 const TEXT_CLEARANCE_PX = 16;
-/** Past the card's edge at each end, so it enters and leaves out of sight */
+/** The open sky it needs beside the words, in its own lengths */
+export const SLEIGH_ROOM = 1.05;
+/** Past the card's edge at the other end, so it enters and leaves out of sight */
 const OFFSCREEN_PX = 24;
 /** Seconds between passes: on its own night (or when the season is set by name), through December, and before the first */
 const PASS_EVE: [number, number] = [240, 480];
@@ -57,107 +82,220 @@ const OPEN_SKIES = ['clear-night', 'sunny', 'partly-cloudy', 'cloudy', 'windy', 
 /** Under these the fireworks are dimmer */
 const VEILED_SKIES = ['cloudy', 'snowy', 'light-rain'];
 
-const FIREWORK_COLORS = ['#ffd27a', '#ff8fa3', '#bfe3ff', '#9af0b0', '#fff4dc'] as const;
-/** Seconds between bursts: after midnight, and the early few before it */
-const BURST_AFTER: [number, number] = [0.7, 2.4];
-const BURST_BEFORE: [number, number] = [3, 7];
-const MAX_BURSTS = 4;
+/** The shells' colours (red, green, blue of each): gold, rose, blue and red, saturated enough to read as colour at 1 px */
+const SHELL_COLORS: readonly [number, number, number][] = [[255, 190, 92], [255, 120, 150], [150, 205, 255], [255, 96, 80]];
+const WILLOW: [number, number, number] = [255, 207, 122];
+const WARM_WHITE: [number, number, number] = [255, 250, 240];
+/** At most this many shells in the sky at once */
+export const MAX_SHELLS = 3;
+/** The least open sky the fireworks need beside the words, in px */
+const FIREWORKS_MIN_PX = 90;
 
 const between = ([lo, hi]: [number, number]) => lo + Math.random() * (hi - lo);
 
-/** One reindeer at a gallop, facing right, in an 18 × 14 box */
-const REINDEER = '<g id="awc-deer"><ellipse cx="8" cy="8" rx="5.6" ry="2.4"/><path d="M11.4 7.6 14.4 3.2l3.2.4.2 1.2-2.2.4-1.8 3.5z"/>'
-    + '<path fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" d="M12 9.2l4.4 3.2M10.8 9.6l2.4 3.8M4 9.2.8 12.6M5.2 9.6 3.4 13.4M2.8 7 1.6 5.8"/>'
-    + '<path fill="none" stroke="currentColor" stroke-width=".7" stroke-linecap="round" d="M14.8 3.2 14 .7M14.4 1.9l1.2-.9M15.9 3.3l-.2-2.2M15.8 2l1-.8"/></g>';
+/** One reindeer in a 24 × 15 box, facing right: its body, neck and head in one shape, its tail and its antlers */
+const DEER_BODY = '<path d="M3 9C3 7.2 5 6.4 8 6.6L14 6.8C15.5 6.8 16.6 6.2 17.2 5L18.6 2.4C19 1.6 19.8 1.3 20.6 1.6L23.4 2.8C24 3.1 24 3.9 23.3 4.1L20.8 4.6 19.6 8.4C19 10.4 17.4 11.4 15.4 11.4H7C4.6 11.4 3 10.6 3 9Z"/>'
+    + '<path d="M3.6 7.4 1.4 5.8 2.4 8.6Z"/>'
+    + '<path fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" d="M19.4 1.8C19 .2 17.8-.9 16.2-1.4M18.4-.2 19.6-1.8M17.3-.9 17.2-2.6"/>';
+/** Its legs at full stretch, and gathered under it: a gallop is the two in turn */
+const LEGS = 'fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"';
+const LEGS_OUT = `<path class="awc-legs-a" ${LEGS} d="M16.8 10 21 12.2 23.6 11.4M15.2 10.4 19 13.4 21.6 13.2M5.2 10 1.8 12.6-.6 12.2M6.6 10.4 3.8 13.6 1.4 13.8"/>`;
+const LEGS_IN = `<path class="awc-legs-b" ${LEGS} d="M16.8 10 17.8 13 15.8 14.8M15.2 10.4 15.2 13.4 13 14.6M5.2 10 7.6 12.8 10.2 14M6.6 10.4 9.6 12.4 12 13.2"/>`;
+/** Where each of the three stands in the team, lead last, and how far into its stride it is, in seconds */
+const TEAM: readonly [number, number, number][] = [[42, 7, 0.28], [70, 5, 0.14], [98, 6, 0]];
+/** The sleigh: the sack, the driver leaning to the reins, his hat, the body with its scrolled dash, and the runner */
+const SLED = '<path d="M3 12C1.6 8 3.4 5 6.4 5 7 4 7.6 3.4 8.8 3.2L8.4 5.2C10 6.4 10.4 9 10 12Z"/><path d="M10 12.4C10 8 11.6 5.4 14 5.4 16.6 5.4 18.2 7.6 18.6 12.4Z"/><circle cx="15" cy="4" r="2"/>'
+    + '<path d="M13.2 3.2C13.6.9 15.6 0 17.6 1.2 16.4 1.6 16.4 2.4 17 3.4Z"/><circle cx="12.6" cy="3.4" r=".9"/>'
+    + '<path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M15.6 8.4 21.4 9.6"/>'
+    + '<path d="M1.6 7.2C1.4 5.6 3.2 5 4 6.2L4.6 11.6H22C25.4 11.6 27.4 9.8 28 6.6 28.4 4.6 30.4 3.6 31.8 4.8 33 6 32.2 7.8 30.8 7.4 30.2 12 27.8 16 22.4 16H7C3.8 16 2.2 14.4 2 11Z"/>'
+    + '<path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M1 20.4H26C29.6 20.4 32 18.6 33 15.4M8 16V20.4M22 16V20.4"/>';
 
-/** The sleigh, its driver and four reindeer on the reins, facing right */
+/** The sleigh and its team, facing right. Each animal is its own group, so each gallops on its own beat */
 function sleighSvg(): string {
-    const deer = [[44, 7.5], [62, 5.5], [80, 6.5], [98, 4.5]].map(([x, y]) => `<use href="#awc-deer" x="${x}" y="${y}"/>`).join('');
-    return `<svg class="awc-sleigh-svg" viewBox="0 0 ${SLEIGH_VIEW.w} ${SLEIGH_VIEW.h}" fill="currentColor" aria-hidden="true"><defs>${REINDEER}</defs>`
-        // The sack, the driver and his hat
-        + '<circle cx="9" cy="9.6" r="4.2"/><path d="M13.2 14.5c0-3.6 1.6-6 4.2-6s4 2.2 4 6z"/><circle cx="18" cy="6.6" r="1.9"/><path d="M16.3 5.6c.6-1.9 2.4-2.6 4.6-1.6l-.6 1.2c-1-.4-1.8-.1-2.2.8z"/>'
-        // The sleigh's body and its runner
-        + '<path d="M3 12.5h22c2.6 0 4.4-1.4 5-3.8h1.6c-.2 5-3 8.1-7.6 8.1H9.4C5.6 16.8 3.4 15.4 3 12.5z"/>'
-        + '<path fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" d="M2.5 20.5h24c2.8 0 4.4-1.3 5-3.4M9 17v3.5M22 17v3.5"/>'
-        // The reins, to the lead reindeer
-        + '<path fill="none" stroke="currentColor" stroke-width=".5" opacity=".7" d="M30.5 10.6C52 14.2 82 13.4 104 12.6"/>'
-        + deer + '</svg>';
+    const team = TEAM.map(([x, y, late]) => `<g transform="translate(${x} ${y})"><g class="awc-deer" style="--awc-late:-${late}s">${DEER_BODY}${LEGS_OUT}${LEGS_IN}</g></g>`).join('');
+    return `<svg class="awc-sleigh-svg" viewBox="0 0 ${SLEIGH_VIEW.w} ${SLEIGH_VIEW.h}" fill="currentColor" aria-hidden="true">`
+        + `<g transform="translate(0 8)"><g class="awc-sled">${SLED}</g></g>`
+        // The reins, sagging from shoulder to shoulder
+        + '<path fill="none" stroke="currentColor" stroke-width="1.1" opacity=".75" d="M21.4 17.6Q36 19.5 50 14.6Q64 16 78 12.6Q92 15 106 13.6"/>'
+        + team + '</svg>';
 }
 
-/** Where the lead reindeer's nose is on the drawing, as shares of it */
-const NOSE = { left: (98 + 17.7) / SLEIGH_VIEW.w, top: (4.5 + 4.3) / SLEIGH_VIEW.h };
+/** Where the lead reindeer's nose and the runner's tail are on the drawing, as shares of it */
+const NOSE = { left: 121.6 / SLEIGH_VIEW.w, top: 9.4 / SLEIGH_VIEW.h };
+const TAIL = { left: 1.5 / SLEIGH_VIEW.w, top: 28.4 / SLEIGH_VIEW.h };
 
 const CSS = `
 .awc-seasons, .awc-season-sky, .awc-season-lights { position: absolute; inset: 0; pointer-events: none; }
 .awc-seasons { overflow: hidden; overflow: clip; border-radius: var(--ha-card-border-radius, 12px); }
 .awc-season-sky { z-index: 6; }
-.awc-season-lights { z-index: 30; }
+/* The lights hang in front of the clouds, on the card's frame, and still behind the words */
+.awc-seasons-front { z-index: 28; }
 /* A bedside clock's night shows the time and nothing else */
 [data-qn-night] .awc-seasons { display: none; }
 
-.awc-wire { position: absolute; top: 0; left: 0; overflow: visible; }
-.awc-wire path { fill: none; stroke: rgba(14, 18, 28, 0.55); stroke-width: 1; }
-.animated-weather-card.theme-colors .awc-wire path:not(.awc-settled) { stroke: var(--secondary-text-color, rgba(120, 120, 120, 0.7)); }
+/* The lights: a wire in swags, each swag with its bulbs, moving together when the wind gusts */
+.awc-swag { position: absolute; top: 0; height: 0; transform-origin: 50% 0; animation: awc-gust-wire var(--awc-gust-sec, 6.5s) ease-in-out infinite; animation-delay: var(--awc-gust-delay, 0s); }
+.awc-wire { position: absolute; top: 0; left: 0; display: block; overflow: visible; }
+/* A dark wire, and a faint light along its top so it reads on a night sky */
+.awc-wire path { fill: none; stroke: #070a12; stroke-opacity: 0.9; stroke-width: 0.9; }
+/* The pin each swag hangs from */
+.awc-wire circle { fill: #070a12; }
+.animated-weather-card.theme-colors .awc-wire circle { fill: var(--secondary-text-color, #777); }
+.awc-wire path + path { stroke: #fff; stroke-opacity: 0.14; stroke-width: 0.5; }
+.animated-weather-card[data-phase="day"] .awc-wire path:first-child { stroke: #121822; stroke-opacity: 0.6; }
+.animated-weather-card.theme-colors .awc-wire path:first-child { stroke: var(--secondary-text-color, #777); stroke-opacity: 0.7; }
+.animated-weather-card.theme-colors .awc-wire path + path { display: none; }
 .awc-bulb {
-  position: absolute; width: ${BULB_W}px; height: ${BULB_H}px; margin-left: ${-BULB_W / 2}px;
-  transform-origin: 50% -1px;
-  animation: awc-sway var(--awc-sway-sec, 3s) ease-in-out infinite alternate;
-  animation-delay: var(--awc-delay, 0s);
+  position: absolute; width: calc(${BULB_W}px * var(--awc-k, 1)); height: calc(${BULB_H}px * var(--awc-k, 1)); margin-left: calc(${-BULB_W / 2}px * var(--awc-k, 1));
+  transform-origin: 50% 0; transform: rotate(var(--awc-tilt, 0deg));
+  animation: awc-gust-bulb var(--awc-gs, 6.5s) ease-in-out infinite; animation-delay: calc(var(--awc-gust-delay, 0s) + var(--awc-gd, 0s));
 }
-/* The glass, and above it the cap it screws into */
-.awc-bulb i { position: absolute; inset: 0; border-radius: 50% 50% 50% 50% / 38% 38% 62% 62%; background: var(--awc-bulb); }
-.awc-bulb i::before { content: ''; position: absolute; left: 50%; top: -1.5px; width: 2px; height: 2px; margin-left: -1px; background: rgba(14, 18, 28, 0.7); }
-/* Its light, which is what twinkles */
-.awc-bulb::before {
-  content: ''; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
-  background: radial-gradient(circle, var(--awc-bulb) 0%, transparent 68%);
-  opacity: 0.55;
-  animation: awc-twinkle var(--awc-twinkle-sec, 4s) ease-in-out infinite alternate;
-  animation-delay: var(--awc-delay, 0s);
+/* The socket it screws into, the glass, and the glass lit */
+.awc-bulb::before { content: ''; position: absolute; left: 50%; top: 0; width: calc(2.2px * var(--awc-k, 1)); height: calc(2.4px * var(--awc-k, 1)); margin-left: calc(-1.1px * var(--awc-k, 1)); border-radius: 0.5px; background: #0b0f18; }
+.awc-glass, .awc-lit { position: absolute; left: 0; right: 0; top: calc(2.2px * var(--awc-k, 1)); bottom: 0; border-radius: 50% 50% 50% 50% / 32% 32% 68% 68%; }
+.awc-glass { background: #6b5f50; }
+/* By day the glass is clear */
+.animated-weather-card[data-phase="day"] .awc-glass { background: linear-gradient(105deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.2) 60%); }
+.awc-lit {
+  background: radial-gradient(circle at 50% 62%, #fff 0%, #fff1d6 38%, ${LIGHT_COLOR} 80%);
+  animation: awc-glow var(--awc-tw, 7s) ease-in-out infinite alternate; animation-delay: var(--awc-twd, 0s);
 }
+/* Its light on the sky around it: small, and gone before the first line of text */
+.awc-lit::before {
+  content: ''; position: absolute; left: 50%; top: 62%; width: calc(16px * var(--awc-k, 1)); height: calc(16px * var(--awc-k, 1)); margin: calc(-8px * var(--awc-k, 1)) 0 0 calc(-8px * var(--awc-k, 1)); border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 217, 163, 0.5) 0%, rgba(255, 217, 163, 0.16) 40%, transparent 70%);
+}
+.awc-blink .awc-lit { animation: awc-blink var(--awc-tw, 9s) linear infinite; }
 /* By day the string is there, unlit */
-.animated-weather-card[data-phase="day"] .awc-bulb::before { display: none; }
-.animated-weather-card[data-phase="day"] .awc-bulb i { filter: saturate(0.5) brightness(0.82); }
-.awc-seasons[data-still] .awc-bulb, .awc-seasons[data-still] .awc-bulb::before { animation: none; }
-@keyframes awc-twinkle { from { opacity: 0.2; } to { opacity: 0.62; } }
-@keyframes awc-sway { from { transform: rotate(calc(var(--awc-sway, 2deg) * -1)); } to { transform: rotate(var(--awc-sway, 2deg)); } }
+.animated-weather-card[data-phase="day"] .awc-lit { display: none; }
+/* On a theme's light card the light is fainter and the glass has an edge */
+.awc-seasons[data-ground="light"] .awc-lit::before { opacity: 0.25; }
+.awc-seasons[data-ground="light"] .awc-glass { box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.18); }
+.awc-seasons[data-still] .awc-swag, .awc-seasons[data-still] .awc-bulb, .awc-seasons[data-still] .awc-lit,
+.awc-season-lights[data-calm] .awc-swag, .awc-season-lights[data-calm] .awc-bulb { animation: none; }
+@keyframes awc-glow { from { opacity: 0.9; } to { opacity: 1; } }
+/* A flicker is a stutter, never a bulb gone dark */
+@keyframes awc-blink { 0%, 70% { opacity: 1; } 72% { opacity: 0.55; } 74% { opacity: 0.9; } 75.5% { opacity: 0.6; } 79%, 100% { opacity: 1; } }
+/* A gust: over, back past the middle, and settling, then still until the next. Each bulb swings as far as it does, in
+   its own time; the wire's belly leans with them */
+@keyframes awc-gust-bulb {
+  0%, 100% { transform: rotate(var(--awc-tilt, 0deg)); }
+  18% { transform: rotate(calc(var(--awc-tilt, 0deg) + var(--awc-sway, 0deg) * var(--awc-amp, 1))); }
+  42% { transform: rotate(calc(var(--awc-tilt, 0deg) + var(--awc-sway, 0deg) * var(--awc-amp, 1) * -0.6)); }
+  63% { transform: rotate(calc(var(--awc-tilt, 0deg) + var(--awc-sway, 0deg) * var(--awc-amp, 1) * 0.3)); }
+  80% { transform: rotate(calc(var(--awc-tilt, 0deg) + var(--awc-sway, 0deg) * var(--awc-amp, 1) * -0.1)); }
+}
+@keyframes awc-gust-wire {
+  0%, 100% { transform: skewX(0deg); }
+  18% { transform: skewX(calc(var(--awc-sway, 0deg) * -0.8)); }
+  42% { transform: skewX(calc(var(--awc-sway, 0deg) * 0.48)); }
+  63% { transform: skewX(calc(var(--awc-sway, 0deg) * -0.24)); }
+  80% { transform: skewX(calc(var(--awc-sway, 0deg) * 0.08)); }
+}
 
-/* Settled snow: on the wire, and a drift along the card's foot. It gathers while it snows and melts after */
-.awc-settled { opacity: 0; transition: opacity ${MELT_SEC}s linear, transform ${MELT_SEC}s linear; }
-.awc-seasons[data-snowing] .awc-settled { opacity: 0.94; transition-duration: ${GATHER_SEC}s; }
-.awc-seasons[data-still] .awc-settled { transition: none; }
-.awc-wire path.awc-settled { stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 9 5 15 4 6 7 12 3; }
-.awc-drift { position: absolute; left: 0; bottom: 0; display: block; fill: #fff; transform-origin: 50% 100%; transform: scaleY(0.2); }
-.awc-seasons[data-snowing] .awc-drift { transform: none; }
+/* Settled snow: a cap on each socket, a crescent in each swag and a drift along the card's foot. It has volume, so
+   it grows from the bottom while it snows and sinks as it melts; it never fades in */
+.awc-seasons { --awc-snow-hi: #ffffff; --awc-snow-lo: #cdd9ec; --awc-snow-back: rgba(214, 225, 242, 0.55); }
+.animated-weather-card[data-phase="night"] .awc-seasons { --awc-snow-hi: #e3ebf8; --awc-snow-lo: #b4c0d4; --awc-snow-back: rgba(180, 192, 212, 0.5); }
+.animated-weather-card .awc-seasons[data-ground="dark"] { --awc-snow-hi: rgba(255, 255, 255, 0.78); --awc-snow-lo: rgba(255, 255, 255, 0.6); --awc-snow-back: rgba(255, 255, 255, 0.3); }
+.animated-weather-card .awc-seasons[data-ground="light"] { --awc-snow-hi: rgba(110, 130, 160, 0.4); --awc-snow-lo: rgba(110, 130, 160, 0.16); --awc-snow-back: rgba(110, 130, 160, 0.1); }
+.awc-snow { transform: scaleY(0); transform-origin: 50% 100%; transition: transform 90s cubic-bezier(0.5, 0, 0.9, 0.4); }
+.awc-seasons[data-snowing] .awc-snow { transform: none; transition: transform 130s cubic-bezier(0.2, 0.7, 0.3, 1) 20s; }
+.awc-seasons[data-snowing] .awc-drift-back { transition: transform 120s cubic-bezier(0.2, 0.7, 0.3, 1); }
+.awc-seasons[data-snowing] .awc-drift-front { transition: transform 140s cubic-bezier(0.2, 0.7, 0.3, 1) 40s; }
+.awc-seasons[data-still] .awc-snow { transition: none; }
+.awc-cap {
+  position: absolute; left: 50%; top: calc(-1.7px * var(--awc-k, 1)); width: calc(4.8px * var(--awc-k, 1)); height: calc(2.1px * var(--awc-k, 1)); margin-left: calc(-2.4px * var(--awc-k, 1));
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0; background: linear-gradient(var(--awc-snow-hi), var(--awc-snow-lo));
+}
+.awc-crescent { position: absolute; top: 0; left: 0; display: block; overflow: visible; fill: url(#awc-drift-shade) var(--awc-snow-hi); }
+.awc-drift { position: absolute; left: 0; bottom: 0; display: block; }
+.awc-drift-back { fill: var(--awc-snow-back); }
+.awc-drift-front path + path { fill: none; stroke: var(--awc-snow-hi); stroke-width: 0.5; stroke-opacity: 0.35; }
+.awc-snow-hi { stop-color: var(--awc-snow-hi); }
+.awc-snow-lo { stop-color: var(--awc-snow-lo); }
 
-/* Christmas Eve's star: a bright point with four soft rays, brighter than any star around it */
-.awc-star { position: absolute; width: 0; height: 0; opacity: 0; transition: opacity 2.4s ease; }
+/* The card's own stars step out of the lights' row and away from Christmas Eve's star */
+.star-gsap.awc-season-veiled { visibility: hidden; }
+
+/* Christmas Eve's star: a steady point with tapered rays that shimmer, each on its own beat. A cool white, so it's a
+   star and not one more of the lights */
+.awc-star { position: absolute; width: ${STAR_BOX}px; height: ${STAR_BOX}px; margin: ${-STAR_BOX / 2}px 0 0 ${-STAR_BOX / 2}px; opacity: 0; transition: opacity 4s ease; }
 .awc-star[data-on] { opacity: 1; }
-.awc-star-light { position: absolute; left: 0; top: 0; animation: awc-shimmer 3.2s ease-in-out infinite alternate; }
-.awc-seasons[data-still] .awc-star-light { animation: none; }
-.awc-star-light b { position: absolute; left: -1.5px; top: -1.5px; width: 3px; height: 3px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px 2px rgba(255, 246, 214, 0.75); }
-.awc-star-light i { position: absolute; background: linear-gradient(var(--awc-ray), transparent, rgba(255, 248, 224, 0.9), transparent); }
-.awc-star-light i:first-of-type { --awc-ray: 90deg; left: ${-STAR_RAY_PX * 0.7}px; top: -0.5px; width: ${STAR_RAY_PX * 1.4}px; height: 1px; }
-.awc-star-light i:last-of-type { --awc-ray: 180deg; left: -0.5px; top: ${-STAR_RAY_PX}px; width: 1px; height: ${STAR_RAY_PX * 2}px; }
-@keyframes awc-shimmer { from { opacity: 0.72; } to { opacity: 1; } }
+.awc-star i { position: absolute; left: 50%; top: 50%; }
+.awc-star-glow { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: radial-gradient(circle, rgba(214, 228, 255, 0.45) 0%, rgba(214, 228, 255, 0.12) 35%, transparent 70%); animation: awc-star-glow 11s ease-in-out infinite alternate; }
+.awc-star-core { width: 2.6px; height: 2.6px; margin: -1.3px 0 0 -1.3px; border-radius: 50%; background: #eef4ff; }
+.awc-star-v, .awc-star-h { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.awc-star-v { width: 1.4px; height: 36px; margin: -18px 0 0 -0.7px; background: linear-gradient(transparent, rgba(238, 244, 255, 0.95) 50%, transparent); animation: awc-ray-v 7.3s linear infinite; }
+.awc-star-h { width: 22px; height: 1.1px; margin: -0.55px 0 0 -11px; background: linear-gradient(90deg, transparent, rgba(238, 244, 255, 0.95) 50%, transparent); animation: awc-ray-h 7.3s linear infinite; animation-delay: -3.1s; }
+.awc-star-d { width: 10px; height: 0.8px; margin: -0.4px 0 0 -5px; background: linear-gradient(90deg, transparent, rgba(238, 244, 255, 0.3) 50%, transparent); transform: rotate(45deg); }
+.awc-star-d + .awc-star-d { transform: rotate(-45deg); }
+.awc-seasons[data-still] .awc-star i { animation: none; }
+@keyframes awc-ray-v { 0%, 100% { transform: scaleY(1); } 23% { transform: scaleY(0.84); } 31% { transform: scaleY(0.97); } 58% { transform: scaleY(0.8); } }
+@keyframes awc-ray-h { 0%, 100% { transform: scaleX(1); } 23% { transform: scaleX(0.84); } 31% { transform: scaleX(0.97); } 58% { transform: scaleX(0.8); } }
+@keyframes awc-star-glow { from { opacity: 0.75; } to { opacity: 1; } }
 
-.awc-sleigh { position: absolute; top: 0; left: 0; color: var(--weather-text-color, #fff); will-change: transform, opacity; }
-.awc-sleigh-body { position: relative; line-height: 0; opacity: 0.6; }
-.awc-sleigh-svg { display: block; width: 100%; height: auto; }
+/* The sleigh: pale against the sky, and a dark shape where it crosses the moon */
+.awc-sleigh { position: absolute; top: 0; left: 0; color: #c9d3ea; will-change: transform, opacity; }
+.awc-sleigh-body { position: relative; line-height: 0; opacity: 0.55; }
+.awc-sleigh-svg { display: block; width: 100%; height: auto; overflow: visible; }
 .animated-weather-card.theme-colors .awc-sleigh { color: var(--primary-text-color, currentColor); }
+/* The moon's own box, with its phase's mask: the dark copy shows only on the lit part */
+.awc-moon-clip { position: absolute; overflow: hidden; border-radius: 50%; -webkit-mask: var(--awc-moon-mask, none) center / 100% 100% no-repeat; mask: var(--awc-moon-mask, none) center / 100% 100% no-repeat; }
+.awc-moon-clip > div { position: absolute; }
+.awc-sleigh-shade { color: #161c30; }
+.awc-sleigh-shade .awc-sleigh-body { opacity: 0.82; }
+/* The gallop: legs out, then gathered, each animal a beat behind the one ahead, and rising and falling as it runs */
+.awc-legs-a { animation: awc-stride-a 0.54s steps(1) infinite; animation-delay: var(--awc-late, 0s); }
+.awc-legs-b { opacity: 0; animation: awc-stride-b 0.54s steps(1) infinite; animation-delay: var(--awc-late, 0s); }
+.awc-deer { animation: awc-bob 0.27s ease-in-out infinite alternate; animation-delay: var(--awc-late, 0s); }
+.awc-sled { transform-box: fill-box; transform-origin: 50% 100%; animation: awc-sled 1.3s ease-in-out infinite alternate; }
+@keyframes awc-stride-a { 0% { opacity: 1; } 57%, 100% { opacity: 0; } }
+@keyframes awc-stride-b { 0% { opacity: 0; } 57%, 100% { opacity: 1; } }
+@keyframes awc-bob { from { transform: translateY(-0.8px); } to { transform: translateY(0.8px); } }
+@keyframes awc-sled { from { transform: translateY(-0.5px) rotate(-1.2deg); } to { transform: translateY(0.5px) rotate(1.2deg); } }
 /* The lead reindeer's nose, lit as a plane's beacon is */
-.awc-moon-clip { position: absolute; inset: 0; }
-.awc-sleigh-shade { color: #1b2338; }
-.awc-sleigh-shade .awc-sleigh-body { opacity: 1; }
-.awc-nose { position: absolute; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; border-radius: 50%; background: #ff4d40; box-shadow: 0 0 4px 1px rgba(255, 77, 64, 0.75); }
+.awc-nose { position: absolute; width: 2.5px; height: 2.5px; margin: -1.25px 0 0 -1.25px; border-radius: 50%; background: #ff5a4a; box-shadow: 0 0 5px 1.5px rgba(255, 90, 74, 0.6); animation: awc-nose 1.6s ease-in-out infinite alternate; }
+@keyframes awc-nose { from { opacity: 0.75; } to { opacity: 1; } }
+/* What the runner leaves behind it: a few sparks left in the sky as it goes on, going out */
+.awc-dust { position: absolute; width: 1.5px; height: 1.5px; margin: -0.75px 0 0 -0.75px; border-radius: 50%; background: #fff3dc; opacity: 0; animation: awc-dust 1.1s linear infinite; }
+@keyframes awc-dust { from { opacity: 0.7; transform: none; } to { opacity: 0; transform: translate(calc(var(--awc-back, -1) * 35px), 7px); } }
 
-.awc-spark { position: absolute; top: 0; left: 0; width: 2px; height: 2px; margin: -1px 0 0 -1px; border-radius: 50%; background: var(--awc-spark); will-change: transform, opacity; }
-.awc-flash { position: absolute; top: 0; left: 0; border-radius: 50%; background: radial-gradient(circle, var(--awc-spark) 0%, transparent 65%); will-change: opacity; }
+/* The fireworks are drawn on one canvas, over the open sky beside the words */
+.awc-fireworks { position: absolute; display: block; }
 `;
+
+/** One star of a shell: where it is, how it moves, and how long it burns */
+interface Spark {
+    x: number; y: number; vx: number; vy: number;
+    age: number; life: number;
+    rgb: readonly [number, number, number];
+    /** Its last places, each x, y and when, newest last, for as many seconds back as it keeps */
+    trail: number[];
+    keep: number;
+    /** How fast it glitters as it dies, in Hz, and where in that it starts */
+    flicker: number; phase: number;
+}
+
+/** One shell: rising, then broken into its stars */
+interface Shell {
+    x: number; from: number; to: number; drift: number;
+    age: number; broke: number;
+    radius: number; light: number;
+    rgb: readonly [number, number, number];
+    willow: boolean;
+    sparks: Spark[];
+}
+
+/** Seconds a shell climbs, and the dark moment before it breaks */
+const RISE_SEC = 0.9;
+const HUSH_SEC = 0.08;
 
 class Overlay implements SeasonsOverlay {
     private seasons: readonly Season[] = [];
     private root?: HTMLElement;
+    /** The lights' own root, beside the animation layer, in front of the clouds */
+    private front?: HTMLElement;
     private sky?: HTMLElement;
     private lights?: HTMLElement;
     /** What the lights and the drift were made for: the width, and which of them */
@@ -166,12 +304,20 @@ class Overlay implements SeasonsOverlay {
     /** Watches the card's condition, so snow starts to settle as it starts to fall */
     private watcher?: MutationObserver;
     private star?: HTMLElement;
+    private veilTimer?: number;
     private flyTimer?: number;
-    private burstTimer?: number;
+    private volleyTimer?: number;
+    private shellTimers = new Set<number>();
     private flown = false;
     private timelines = new Set<GSAPTimeline>();
     /** When the next sleigh is due (performance.now), kept across a pause so a card that's often hidden still gets its pass */
     private sleighDue?: number;
+    private canvas?: HTMLCanvasElement;
+    /** The canvas's place in the layer, and its scale */
+    private box = { x: 0, y: 0, w: 0, h: 0, scale: 1 };
+    private shells: Shell[] = [];
+    private frame = 0;
+    private last = 0;
 
     constructor(private readonly host: SeasonsHost) {}
 
@@ -179,25 +325,32 @@ class Overlay implements SeasonsOverlay {
         this.seasons = [...seasons];
         if (!this.seasons.length) { this.clear(); return; }
         if (!this.mount()) return;
-        this.root!.toggleAttribute('data-still', this.host.still());
+        this.flag('data-still', this.host.still());
         this.syncLights();
         this.syncSky();
         this.syncSleigh();
         this.syncFireworks();
     }
 
-    /** The card pauses its own tweens; what waits here is the next pass and the next burst */
+    /** The card pauses its own tweens; what waits here is the next pass, the next volley and the fireworks' own clock */
     pause(): void {
         this.stopTimers();
     }
 
     resume(): void {
         if (this.seasons.length) this.update(this.seasons);
+        if (this.shells.length) this.run();
     }
 
     destroy(): void {
         this.seasons = [];
         this.clear();
+    }
+
+    /** Say something of both roots, the sky's and the lights' */
+    private flag(name: string, on: boolean): void {
+        this.root?.toggleAttribute(name, on);
+        this.front?.toggleAttribute(name, on);
     }
 
     /** The card's own element, which carries its condition and layout */
@@ -219,26 +372,36 @@ class Overlay implements SeasonsOverlay {
         sky.className = 'awc-season-sky';
         const lights = document.createElement('div');
         lights.className = 'awc-season-lights';
-        root.append(style, sky, lights);
+        root.append(style, sky);
         layer.appendChild(root);
+        const front = document.createElement('div');
+        front.className = 'awc-seasons awc-seasons-front';
+        front.setAttribute('aria-hidden', 'true');
+        front.appendChild(lights);
+        (layer.parentElement ?? layer).appendChild(front);
         this.root = root;
+        this.front = front;
         this.sky = sky;
         this.lights = lights;
         this.strung = '';
+        const again = () => { this.syncLights(); this.syncSky(); this.veilStars(); };
         if (typeof ResizeObserver !== 'undefined') {
-            this.observer = new ResizeObserver(() => { this.syncLights(); this.syncSky(); });
-            this.observer.observe(root);
+            this.observer = new ResizeObserver(again);
+            this.observer.observe(front);
         }
         const card = this.card();
         if (card && typeof MutationObserver !== 'undefined') {
-            this.watcher = new MutationObserver(() => { this.syncLights(); this.syncSky(); });
+            this.watcher = new MutationObserver(again);
             this.watcher.observe(card, { attributes: true, attributeFilter: ['class'] });
         }
+        // The card's stars are drawn a moment after its weather starts
+        this.veilTimer = window.setTimeout(() => this.veilStars(), 1500);
         return true;
     }
 
     private clear(): void {
         this.stopTimers();
+        clearTimeout(this.veilTimer);
         this.observer?.disconnect();
         this.observer = undefined;
         this.watcher?.disconnect();
@@ -246,8 +409,12 @@ class Overlay implements SeasonsOverlay {
         this.star = undefined;
         this.timelines.forEach(tl => tl.kill());
         this.timelines.clear();
+        this.host.element.querySelectorAll('.awc-season-veiled').forEach(el => el.classList.remove('awc-season-veiled'));
         this.root?.remove();
-        this.root = this.sky = this.lights = undefined;
+        this.front?.remove();
+        this.root = this.front = this.sky = this.lights = undefined;
+        this.canvas = undefined;
+        this.shells = [];
         this.strung = '';
         this.flown = false;
         this.sleighDue = undefined;
@@ -255,8 +422,12 @@ class Overlay implements SeasonsOverlay {
 
     private stopTimers(): void {
         clearTimeout(this.flyTimer);
-        clearTimeout(this.burstTimer);
-        this.flyTimer = this.burstTimer = undefined;
+        clearTimeout(this.volleyTimer);
+        this.shellTimers.forEach(t => clearTimeout(t));
+        this.shellTimers.clear();
+        cancelAnimationFrame(this.frame);
+        this.frame = 0;
+        this.flyTimer = this.volleyTimer = undefined;
     }
 
     private compact(): boolean {
@@ -274,32 +445,78 @@ class Overlay implements SeasonsOverlay {
         return !!card && this.host.night() && !this.quiet() && OPEN_SKIES.some(c => card.classList.contains(c));
     }
 
+    /** The layer's size, as the sleigh and the fireworks measure the sky */
+    private size(): { w: number; h: number } {
+        const sky = this.sky;
+        return { w: sky?.offsetWidth || this.host.element.offsetWidth || 400, h: sky?.offsetHeight || this.host.element.offsetHeight || 200 };
+    }
+
     // The lights
 
     /** The lights, and the snow that settles on them and along the card's foot while it really snows */
     private syncLights(): void {
         const lights = this.lights;
         const card = this.card();
-        if (!lights || !card) return;
+        const root = this.root;
+        if (!lights || !card || !root) return;
         const config = this.host.config();
         const christmas = this.seasons.includes('christmas') && !this.compact();
         const strung = christmas && config?.seasonal_lights !== false;
         const snow = christmas && config?.seasonal_snow !== false;
         const width = strung || snow ? Math.round(lights.clientWidth || this.host.element.clientWidth) : 0;
-        // The wind sways them: barely on a still evening, a few degrees in a gale
-        lights.style.setProperty('--awc-sway', `${Math.min(7, Math.max(1, this.host.wind() / 6)).toFixed(1)}deg`);
-        this.root?.toggleAttribute('data-snowing', snow && SNOW_SKIES.some(c => card.classList.contains(c)));
+        // A gust swings them: nothing in still air, a few degrees in a breeze, well over in a gale
+        const sway = Math.min(SWAY_MAX_DEG, Math.max(0, (this.host.wind() - SWAY_FROM_KMH) * SWAY_DEG_PER_KMH));
+        lights.style.setProperty('--awc-sway', `${sway.toFixed(1)}deg`);
+        // In still air nothing runs, so no layer is kept moving for nothing
+        lights.toggleAttribute('data-calm', sway === 0);
+        lights.style.setProperty('--awc-k', lightsScale(width).toFixed(2));
+        this.flag('data-snowing', snow && SNOW_SKIES.some(c => card.classList.contains(c)));
+        // On a theme's own background, the light and the snow are drawn for a light card or a dark one
+        const ground = config?.color_palette === 'theme' ? this.ground() : '';
+        for (const el of [root, this.front]) {
+            if (ground) el?.setAttribute('data-ground', ground);
+            else el?.removeAttribute('data-ground');
+        }
         const made = `${width}|${strung}|${snow}`;
         if (made === this.strung) return;
         this.strung = made;
         lights.textContent = '';
         if (!width) return;
         lights.innerHTML = (strung ? stringLights(width, snow) : '') + (snow ? snowDrift(width) : '');
+        this.veilStars();
+    }
+
+    /** A theme's card, light or dark, from what its ha-card is filled with */
+    private ground(): 'light' | 'dark' {
+        const card = this.host.element.querySelector('ha-card') ?? this.host.element;
+        const rgb = getComputedStyle(card).backgroundColor.match(/[\d.]+/g)?.map(Number) ?? [];
+        const light = (c: number[]) => (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255 > 0.55;
+        if (rgb.length >= 3 && rgb[3] !== 0) return light(rgb) ? 'light' : 'dark';
+        // A see-through card: its text says what it stands on
+        const ink = getComputedStyle(this.card() ?? card).color.match(/[\d.]+/g)?.map(Number) ?? [];
+        return ink.length >= 3 && light(ink) ? 'dark' : 'light';
+    }
+
+    /** The card's own stars step out of the lights' row, and away from Christmas Eve's star */
+    private veilStars(): void {
+        const lights = this.lights;
+        if (!lights) return;
+        const origin = lights.getBoundingClientRect();
+        const strung = !!lights.querySelector('.awc-bulb');
+        const row = STARS_CLEAR_PX * lightsScale(origin.width);
+        const eve = this.star?.hasAttribute('data-on') || this.star?.hasAttribute('data-due') ? this.star.getBoundingClientRect() : undefined;
+        this.host.element.querySelectorAll('.star-gsap').forEach(star => {
+            const r = star.getBoundingClientRect();
+            const x = r.left + r.width / 2;
+            const y = r.top + r.height / 2;
+            const near = !!eve && Math.hypot(x - (eve.left + eve.width / 2), y - (eve.top + eve.height / 2)) < eve.width / 2 + 4;
+            star.classList.toggle('awc-season-veiled', (strung && y - origin.top < row) || near);
+        });
     }
 
     // Christmas Eve's star
 
-    /** One bright star in a clear sky on Christmas Eve's night, in open sky between the words and the moon */
+    /** One bright star in a clear sky on Christmas Eve's night, above the temperature, well clear of the moon */
     private syncSky(): void {
         const sky = this.sky;
         const card = this.card();
@@ -310,30 +527,40 @@ class Overlay implements SeasonsOverlay {
             // A theme's plain background has no night sky, and only a clear one shows its stars
             && config?.color_palette !== 'theme' && this.host.night() && !this.quiet() && card.classList.contains('clear-night');
         if (!on) {
-            this.star?.removeAttribute('data-on');
+            if (this.star?.hasAttribute('data-on')) { this.star.removeAttribute('data-on'); this.veilStars(); }
+            this.star?.removeAttribute('data-due');
             return;
         }
         if (!this.star?.isConnected) {
             const star = document.createElement('div');
             star.className = 'awc-star';
-            star.innerHTML = '<span class="awc-star-light"><i></i><i></i><b></b></span>';
+            star.innerHTML = '<i class="awc-star-glow"></i><i class="awc-star-d"></i><i class="awc-star-d"></i><i class="awc-star-v"></i><i class="awc-star-h"></i><i class="awc-star-core"></i>';
             sky.appendChild(star);
             this.star = star;
         }
-        const w = sky.offsetWidth || this.host.element.offsetWidth || 400;
-        const h = sky.offsetHeight || this.host.element.offsetHeight || 200;
-        const y = Math.max(LIGHTS_REACH_PX + STAR_RAY_PX + 4, Math.min(h * STAR_AT.y, 90));
-        // Clear of the hero's lines at its height, and of the moon's corner: with no room between them, no star
-        const textEnd = this.textEndX(sky, y - STAR_RAY_PX, y + STAR_RAY_PX);
+        const { w, h } = this.size();
+        const size = starSize(h);
+        const half = size / 2;
+        const y = Math.max(LIGHTS_REACH_PX * lightsScale(w) + half + 4, h * STAR_Y);
+        // Clear of the hero's lines at its height, and a moon and a half from the moon: with no room, no star
+        const textEnd = this.textEndX(sky, y - half, y + half);
         const moon = this.moonDisc(sky);
-        const x = Math.max(w * STAR_AT.x, textEnd + STAR_RAY_PX);
-        const room = moon ? x < moon.x - moon.r - STAR_RAY_PX * 1.5 : x < w - STAR_RAY_PX * 2;
-        this.star.style.left = `${x.toFixed(1)}px`;
-        this.star.style.top = `${y.toFixed(1)}px`;
-        // Shown a frame after it's placed, so it fades in
+        const x = Math.max(w * STAR_X, textEnd + half);
+        const room = moon ? x < moon.x - moon.r * 4 : x < w - size;
         const star = this.star;
-        if (!room) star.removeAttribute('data-on');
-        else if (!star.hasAttribute('data-on')) requestAnimationFrame(() => { if (star.isConnected) star.setAttribute('data-on', ''); });
+        star.style.left = `${x.toFixed(1)}px`;
+        star.style.top = `${y.toFixed(1)}px`;
+        star.style.transform = `scale(${(size / STAR_BOX).toFixed(3)})`;
+        if (!room) { star.removeAttribute('data-on'); star.removeAttribute('data-due'); return; }
+        if (star.hasAttribute('data-on') || star.hasAttribute('data-due')) return;
+        // Shown a frame after it's placed, so it fades in
+        star.setAttribute('data-due', '');
+        this.veilStars();
+        requestAnimationFrame(() => {
+            if (!star.isConnected || !star.hasAttribute('data-due')) return;
+            star.removeAttribute('data-due');
+            star.setAttribute('data-on', '');
+        });
     }
 
     // The sleigh
@@ -363,17 +590,20 @@ class Overlay implements SeasonsOverlay {
         }, Math.max(RESUME_WAIT_MS, this.sleighDue - performance.now()));
     }
 
-    /** One pass, on a shallow arc: up from one side, over, and down the other */
+    /**
+     * One pass along a straight line through the moon, a little higher towards the words. It never crosses them: at
+     * that end it's far away, small and faint, so it comes out of the distance or goes off into it
+     */
     private flySleigh(): boolean {
         const gsap = window.AnimatedWeatherCardGsap;
         const sky = this.sky;
         if (!gsap || !sky || this.host.paused() || this.host.still() || !this.openNight()) return false;
         if (sky.querySelector('.awc-sleigh')) return false;
-
-        const w = sky.offsetWidth || this.host.element.offsetWidth || 400;
-        const h = sky.offsetHeight || this.host.element.offsetHeight || 200;
-        const width = Math.min(SLEIGH_MAX_PX, Math.max(SLEIGH_MIN_PX, w * SLEIGH_SHARE)) * (this.compact() ? 0.7 : 1);
+        const { w, h } = this.size();
+        const strip = this.compact();
+        const width = Math.min(SLEIGH_MAX_PX, Math.max(SLEIGH_MIN_PX, w * SLEIGH_SHARE)) * (strip ? 0.7 : 1);
         const height = width * SLEIGH_VIEW.h / SLEIGH_VIEW.w;
+        // 1 flies right, out of the distance; -1 flies left, into it
         const direction = Math.random() < 0.5 ? 1 : -1;
 
         const draw = (shade: boolean) => {
@@ -387,6 +617,14 @@ class Overlay implements SeasonsOverlay {
             return { el, inner };
         };
         const { el: sleigh, inner: body } = draw(false);
+        // What the runner leaves behind it, on the side it came from
+        for (let i = 0; i < 3; i++) {
+            const dust = document.createElement('i');
+            dust.className = 'awc-dust';
+            const size = (1 + Math.random() * 0.8).toFixed(1);
+            dust.style.cssText = `left:${((direction === 1 ? TAIL.left : 1 - TAIL.left) * 100).toFixed(1)}%;top:${(TAIL.top * 100).toFixed(1)}%;width:${size}px;height:${size}px;--awc-back:${-direction};animation-delay:${(-Math.random() * 1.1).toFixed(2)}s`;
+            sleigh.appendChild(dust);
+        }
         // Across the moon it's a dark shape on the bright disc: a second sleigh, dark, shown only inside the moon
         const disc = this.moonDisc(sky);
         const shade = disc ? draw(true) : undefined;
@@ -394,25 +632,45 @@ class Overlay implements SeasonsOverlay {
         if (disc && shade) {
             clip = document.createElement('div');
             clip.className = 'awc-moon-clip';
-            clip.style.clipPath = `circle(${disc.r.toFixed(1)}px at ${disc.x.toFixed(1)}px ${disc.y.toFixed(1)}px)`;
-            clip.appendChild(shade.el);
+            clip.style.cssText = `left:${(disc.x - disc.r).toFixed(1)}px;top:${(disc.y - disc.r).toFixed(1)}px;width:${(disc.r * 2).toFixed(1)}px;height:${(disc.r * 2).toFixed(1)}px`;
+            // The dark sleigh keeps the layer's own places, inside the moon's box
+            const inner = document.createElement('div');
+            inner.style.cssText = `left:${(-(disc.x - disc.r)).toFixed(1)}px;top:${(-(disc.y - disc.r)).toFixed(1)}px;width:${w}px;height:${h}px`;
+            inner.appendChild(shade.el);
+            clip.appendChild(inner);
         }
         const both = shade ? [sleigh, shade.el] : [sleigh];
         const bodies = shade ? [body, shade.inner] : [body];
 
-        // The compact strip is all one band; a taller card keeps the sleigh in its upper sky
-        const band = this.compact() ? [0.5, 0.12, 0.4] : [0.3 + Math.random() * 0.08, 0.08 + Math.random() * 0.06, 0.2 + Math.random() * 0.08];
-        const [y0, y1, y2] = band.map(f => Math.max(0, f * h - height / 2));
-        const leftX = -width - OFFSCREEN_PX;
-        const rightX = w + OFFSCREEN_PX;
-        const startX = direction === 1 ? leftX : rightX;
-        const endX = direction === 1 ? rightX : leftX;
-        gsap.set(bodies, { scaleX: direction, rotation: -7 * direction });
-        gsap.set(both, { x: startX, y: y0, opacity: 0 });
+        // The band it keeps to: under the lights, over the readings; the strip is all one band
+        const open = this.openSky(sky, strip ? 2 : LIGHTS_REACH_PX * lightsScale(w) + 3, strip ? h - 2 : h * 0.42, w);
+        const top = open.top + height / 2;
+        const bottom = open.bottom - height / 2;
+        if (bottom < top) return false;
+        const through = disc ?? { x: w * 0.78, y: h * 0.2 };
+        const slope = strip ? 0.04 : SLEIGH_SLOPE;
+        const yAt = (x: number) => Math.min(bottom, Math.max(top, through.y + slope * (x - through.x)));
+        // Where the words end in that band: the sleigh's far end, which it never passes
+        const textEnd = open.left;
+        // With less open sky than its own length, there's no pass to fly
+        if (textEnd > 0 && w - textEnd < width * SLEIGH_ROOM) return false;
+        const nearX = w + OFFSCREEN_PX;
+        const farX = textEnd > 0 ? textEnd + TEXT_CLEARANCE_PX - width * (1 - SLEIGH_FAR_SCALE) / 2 : -width - OFFSCREEN_PX;
+        const place = (x: number) => ({ x, y: yAt(x + width / 2) - height / 2 });
+        const near = place(nearX);
+        const far = place(farX);
+        const from = direction === 1 ? far : near;
+        const to = direction === 1 ? near : far;
+        const sec = Math.min(SLEIGH_SEC[1], Math.max(SLEIGH_SEC[0], Math.abs(nearX - farX) / (SLEIGH_SPEED * width / 127)));
+        const recede = textEnd > 0;
+        const farSec = sec * SLEIGH_FAR_SHARE;
+        const pitch = Math.atan(slope) * 180 / Math.PI;
+
+        gsap.set(bodies, { scaleX: direction, rotation: pitch });
+        gsap.set(both, { x: from.x, y: from.y, opacity: 0, scale: recede && direction === 1 ? SLEIGH_FAR_SCALE : 1 });
         sky.appendChild(sleigh);
         if (clip) sky.appendChild(clip);
 
-        const rise = SLEIGH_SEC * 0.55;
         const tl = gsap.timeline({
             onComplete: () => {
                 this.timelines.delete(tl);
@@ -420,23 +678,20 @@ class Overlay implements SeasonsOverlay {
                 clip?.remove();
             },
         });
-        tl.to(both, { x: endX, duration: SLEIGH_SEC, ease: 'none' }, 0)
-          .to(both, { y: y1, duration: rise, ease: 'sine.out' }, 0)
-          .to(both, { y: y2, duration: SLEIGH_SEC - rise, ease: 'sine.in' }, rise)
-          .to(bodies, { rotation: 5 * direction, duration: SLEIGH_SEC, ease: 'sine.inOut' }, 0)
-          .to(both, { opacity: 1, duration: SLEIGH_FADE_SEC, ease: 'power1.out' }, 0)
-          .to(both, { opacity: 0, duration: SLEIGH_FADE_SEC, ease: 'power1.in' }, SLEIGH_SEC - SLEIGH_FADE_SEC);
-
-        // Behind the hero text it steps back, and comes forward in open sky
-        const textEnd = this.textEndX(sky, Math.min(y0, y1, y2), Math.max(y0, y1, y2) + height);
-        if (textEnd > 0) {
-            const clearAt = Math.min(SLEIGH_SEC, Math.max(0, ((textEnd - startX) / (endX - startX)) * SLEIGH_SEC));
-            if (direction === 1) {
-                gsap.set(body, { opacity: BEHIND_TEXT_OPACITY * 0.6 });
-                tl.to(body, { opacity: 0.6, duration: 0.5, ease: 'sine.inOut' }, Math.max(0, clearAt - 0.25));
-            } else {
-                tl.to(body, { opacity: BEHIND_TEXT_OPACITY * 0.6, duration: 0.5, ease: 'sine.inOut' }, Math.max(0, clearAt - 0.25));
-            }
+        tl.to(both, { x: to.x, y: to.y, duration: sec, ease: 'none' }, 0);
+        if (recede && direction === 1) {
+            // Out of the distance, beside the words
+            tl.to(both, { scale: 1, duration: farSec, ease: 'sine.inOut' }, 0)
+              .to(both, { opacity: 1, duration: farSec, ease: 'power1.out' }, 0)
+              .to(both, { opacity: 0, duration: 0.8, ease: 'power1.in' }, sec - 0.8);
+        } else if (recede) {
+            // Off into it
+            tl.to(both, { opacity: 1, duration: 0.8, ease: 'power1.out' }, 0)
+              .to(both, { scale: SLEIGH_FAR_SCALE, duration: farSec, ease: 'sine.inOut' }, sec - farSec)
+              .to(both, { opacity: 0, duration: farSec, ease: 'power1.in' }, sec - farSec);
+        } else {
+            tl.to(both, { opacity: 1, duration: 0.8, ease: 'power1.out' }, 0)
+              .to(both, { opacity: 0, duration: 0.8, ease: 'power1.in' }, sec - 0.8);
         }
         this.timelines.add(tl);
         return true;
@@ -449,6 +704,31 @@ class Overlay implements SeasonsOverlay {
         if (!moon || !r || !r.width || getComputedStyle(moon).opacity === '0') return undefined;
         const origin = layer.getBoundingClientRect();
         return { x: r.left - origin.left + r.width / 2, y: r.top - origin.top + r.height / 2, r: r.width / 2 };
+    }
+
+    /**
+     * The open sky between two heights of the layer. A line that runs most of the way across (a long place name, a
+     * note) is a ceiling or a floor, whichever it's nearer; the shorter lines left in between say where the sky starts
+     */
+    private openSky(layer: HTMLElement, top: number, bottom: number, width: number): { top: number; bottom: number; left: number } {
+        const origin = layer.getBoundingClientRect();
+        const middle = (top + bottom) / 2;
+        const short: DOMRect[] = [];
+        this.host.element.querySelectorAll('.main-weather-info > *, .fw-hero > *').forEach(line => {
+            const r = line.getBoundingClientRect();
+            if (!r.width || !r.height) return;
+            if (r.right - origin.left <= width * 0.6) { short.push(r); return; }
+            const lineTop = r.top - origin.top;
+            const lineBottom = r.bottom - origin.top;
+            if ((lineTop + lineBottom) / 2 < middle) top = Math.max(top, lineBottom + 6);
+            else bottom = Math.min(bottom, lineTop - 8);
+        });
+        let left = 0;
+        for (const r of short) {
+            if (r.bottom - origin.top < top || r.top - origin.top > bottom) continue;
+            left = Math.max(left, r.right - origin.left + TEXT_CLEARANCE_PX);
+        }
+        return { top, bottom, left };
     }
 
     /** Where open sky starts between two heights of the layer: past the furthest line of the hero text there (the wall's too) */
@@ -471,120 +751,332 @@ class Overlay implements SeasonsOverlay {
             // A theme's plain background has no night sky to light, and the strip no room
             && config?.color_palette !== 'theme' && !this.compact();
         if (!want || this.host.paused()) {
-            clearTimeout(this.burstTimer);
-            this.burstTimer = undefined;
+            clearTimeout(this.volleyTimer);
+            this.volleyTimer = undefined;
             return;
         }
-        if (this.burstTimer !== undefined) return;
-        const after = pastMidnight(this.host.date()) || seasonalOf(config?.seasonal) === 'new_year';
-        this.burstTimer = window.setTimeout(() => {
-            this.burstTimer = undefined;
-            this.burst();
+        if (this.volleyTimer !== undefined) return;
+        this.volleyTimer = window.setTimeout(() => {
+            this.volleyTimer = undefined;
+            this.volley();
             this.syncFireworks();
-        }, between(after ? BURST_AFTER : BURST_BEFORE) * 1000);
+        }, this.rest() * 1000);
     }
 
-    /** One far-off burst in the open sky to the right of the words */
-    private burst(): boolean {
-        const gsap = window.AnimatedWeatherCardGsap;
-        const sky = this.sky;
-        const card = this.card();
-        if (!gsap || !sky || !card || this.host.paused() || !this.openNight()) return false;
-        if (sky.querySelectorAll('.awc-flash').length >= MAX_BURSTS) return false;
-        const w = sky.offsetWidth || this.host.element.offsetWidth || 400;
-        const h = sky.offsetHeight || this.host.element.offsetHeight || 200;
-        const cx0 = w * (0.46 + Math.random() * 0.46);
-        const cy = h * (0.16 + Math.random() * 0.32);
-        const radius = Math.min(46, Math.max(20, Math.min(w, h) * 0.17)) * (0.7 + Math.random() * 0.45);
-        // Its flash never sits behind a word: a long place name or a wide clock pushes the burst out, or cancels it
-        const flashR = radius * 1.2;
-        const textEnd = this.textEndX(sky, cy - flashR, cy + flashR);
-        const cx = Math.max(cx0, textEnd + flashR);
-        if (cx > w - radius * 0.5) return false;
-        const color = FIREWORK_COLORS[Math.floor(Math.random() * FIREWORK_COLORS.length)];
-        const light = VEILED_SKIES.some(c => card.classList.contains(c)) ? 0.45 : 0.9;
-        const count = 14 + Math.floor(Math.random() * 8);
-        const sec = 1 + Math.random() * 0.4;
+    /** Seconds of dark sky before the next volley: the early few before midnight, the show after it, a preview by name */
+    private rest(): number {
+        const date = this.host.date();
+        if (seasonalOf(this.host.config()?.seasonal) === 'new_year') return between(this.shells.length || this.canvas ? [4, 8] : [1, 2.5]);
+        if (!pastMidnight(date)) return between([6, 10]);
+        return between(date.hour === 0 && date.minute < 1 ? [2, 3] : [2.5, 5]);
+    }
 
-        const flash = document.createElement('div');
-        flash.className = 'awc-flash';
-        flash.style.setProperty('--awc-spark', color);
-        flash.style.width = flash.style.height = `${radius * 2.4}px`;
-        gsap.set(flash, { x: cx - radius * 1.2, y: cy - radius * 1.2, opacity: 0 });
-        sky.appendChild(flash);
-        const made: HTMLElement[] = [flash];
-        const tl = gsap.timeline({
-            onComplete: () => {
-                this.timelines.delete(tl);
-                made.forEach(el => el.remove());
-            },
-        });
-        tl.to(flash, { opacity: 0.3 * light, duration: 0.12, ease: 'power1.out' }, 0)
-          .to(flash, { opacity: 0, duration: 0.7, ease: 'power1.in' }, 0.12);
+    /** A volley: two or three shells a moment apart, one of them far off. Before midnight, one small shell */
+    private volley(): void {
+        if (this.host.paused() || !this.openNight() || !this.frameSky()) return;
+        const early = !pastMidnight(this.host.date()) && seasonalOf(this.host.config()?.seasonal) !== 'new_year';
+        if (early) { this.launch(0.8, 1); return; }
+        const count = 2 + Math.floor(Math.random() * 2);
+        const far = Math.floor(Math.random() * count);
+        let wait = 0;
         for (let i = 0; i < count; i++) {
-            const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
-            const reach = radius * (0.72 + Math.random() * 0.28);
-            const spark = document.createElement('div');
-            spark.className = 'awc-spark';
-            spark.style.setProperty('--awc-spark', color);
-            gsap.set(spark, { x: cx, y: cy, opacity: light });
-            sky.appendChild(spark);
-            made.push(spark);
-            // Out fast, then slowing, and falling a little as it fades
-            tl.to(spark, { x: cx + Math.cos(angle) * reach, duration: sec, ease: 'power3.out' }, 0)
-              .to(spark, { y: cy + Math.sin(angle) * reach + radius * 0.22, duration: sec, ease: 'power2.out' }, 0)
-              .to(spark, { opacity: 0, duration: sec * 0.55, ease: 'power1.in' }, sec * 0.45);
+            const size = i === far ? 0.6 : 1;
+            const light = i === far ? 0.6 : 1;
+            if (i === 0) { this.launch(size, light); continue; }
+            wait += between([0.35, 0.9]);
+            const timer = window.setTimeout(() => { this.shellTimers.delete(timer); this.launch(size, light); }, wait * 1000);
+            this.shellTimers.add(timer);
         }
-        this.timelines.add(tl);
+    }
+
+    /**
+     * The canvas over the open sky: right of the words, under the lights, above the readings. It's placed while no
+     * shell is up, so a burst never jumps. False where there's no room for one
+     */
+    private frameSky(): boolean {
+        const sky = this.sky;
+        if (!sky) return false;
+        if (this.canvas?.isConnected && this.shells.length) return true;
+        const { w, h } = this.size();
+        const k = lightsScale(w);
+        const readings = this.host.element.querySelector('.weather-attributes, .fw-next')?.getBoundingClientRect();
+        const open = this.openSky(sky, Math.round(LIGHTS_REACH_PX * k), readings?.height ? readings.top - sky.getBoundingClientRect().top - 12 : h * 0.62, w);
+        const x = Math.round(Math.max(open.left, w * 0.3));
+        const box = { x, y: Math.round(open.top), w: Math.round(w - 8 - x), h: Math.round(open.bottom - open.top), scale: Math.min(1.9, Math.max(0.8, Math.min(w, h) / 248)) };
+        if (box.w < FIREWORKS_MIN_PX || box.h < FIREWORKS_MIN_PX * 0.7) return false;
+        if (!this.canvas?.isConnected) {
+            this.canvas = document.createElement('canvas');
+            this.canvas.className = 'awc-fireworks';
+            this.canvas.setAttribute('aria-hidden', 'true');
+            sky.appendChild(this.canvas);
+        }
+        const canvas = this.canvas;
+        const ratio = Math.min(2, window.devicePixelRatio || 1);
+        if (box.x !== this.box.x || box.y !== this.box.y || box.w !== this.box.w || box.h !== this.box.h || !canvas.width) {
+            canvas.style.cssText = `left:${box.x}px;top:${box.y}px;width:${box.w}px;height:${box.h}px`;
+            canvas.width = Math.round(box.w * ratio);
+            canvas.height = Math.round(box.h * ratio);
+        }
+        this.box = box;
         return true;
     }
-}
 
-/**
- * A string of lights across a width: the wire in swags from the card's top edge, three bulbs to a swag, each with
- * its colour and its own slow twinkle; with `snow`, the snow that settles along the wire
- */
-export function stringLights(width: number, snow = false): string {
-    const swags = Math.max(2, Math.round(width / SWAG_PX));
-    const span = width / swags;
-    let wire = 'M0 0';
-    let bulbs = '';
-    let n = 0;
-    for (let s = 0; s < swags; s++) {
-        const x0 = s * span;
-        // A quadratic through the swag's lowest point: its control hangs twice as far
-        wire += `Q${(x0 + span / 2).toFixed(1)} ${SAG_PX * 2} ${(x0 + span).toFixed(1)} 0`;
-        for (let b = 0; b < BULBS_PER_SWAG; b++) {
-            const t = (b + 1) / (BULBS_PER_SWAG + 1);
-            const x = x0 + t * span;
-            const y = 4 * SAG_PX * t * (1 - t) + 1;
-            // Pseudo-random from the bulb's place, so a string is the same each time it's strung
-            const r = (Math.sin((n + 1) * 12.9898) * 43758.5453) % 1;
-            const f = Math.abs(r);
-            bulbs += `<span class="awc-bulb" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;--awc-bulb:${BULB_COLORS[n % BULB_COLORS.length]};`
-                + `--awc-twinkle-sec:${(2.6 + f * 3).toFixed(2)}s;--awc-sway-sec:${(2.4 + ((f * 7) % 1) * 1.6).toFixed(2)}s;--awc-delay:${(-f * 5).toFixed(2)}s"><i></i></span>`;
-            n++;
+    /** Send one shell up: `size` and `light` are its share of a full one's, for the small and the far */
+    private launch(size: number, light: number): boolean {
+        const card = this.card();
+        const canvas = this.canvas;
+        if (!card || !canvas?.isConnected || this.host.paused() || !this.openNight() || this.shells.length >= MAX_SHELLS) return false;
+        const { w, h, scale } = this.box;
+        const radius = Math.min(between([34, 52]) * scale * size, Math.min(w, h) * 0.44);
+        const moon = this.sky ? this.moonDisc(this.sky) : undefined;
+        // Somewhere in the upper sky with room to open, and off the moon
+        let x = 0;
+        let to = 0;
+        for (let tries = 0; tries < 8; tries++) {
+            x = between([radius * 0.8, Math.max(radius * 0.8, w - radius * 0.8)]);
+            to = between([radius * 0.9, Math.max(radius * 0.9, h * 0.55)]);
+            const offMoon = !moon || Math.hypot(x + this.box.x - moon.x, to + this.box.y - moon.y) > moon.r + radius * 0.6;
+            // And not on top of a shell already up
+            if (offMoon && this.shells.every(other => Math.hypot(x - other.x, to - other.to) >= 0.9 * (radius + other.radius))) break;
+        }
+        const willow = Math.random() < 0.25;
+        const veiled = VEILED_SKIES.some(c => card.classList.contains(c));
+        this.shells.push({
+            x, to, from: Math.min(h - 4, to + between([60, 90]) * scale), drift: between([-3, 3]),
+            age: 0, broke: -1, radius, light: light * (veiled ? 0.45 : 0.9),
+            rgb: willow ? WILLOW : SHELL_COLORS[Math.floor(Math.random() * SHELL_COLORS.length)],
+            willow, sparks: [],
+        });
+        canvas.dataset.shells = String(this.shells.length);
+        this.run();
+        return true;
+    }
+
+    /** The shell breaks: its stars fly out in every direction of a sphere, so the disc fills and its rim is denser */
+    private open(shell: Shell): void {
+        const { scale } = this.box;
+        const count = Math.round(44 + (72 - 44) * Math.min(1, Math.max(0, (scale - 1) / 0.9)));
+        // Fast out and slowing in the air, to about the shell's radius
+        const speed = 1.6 * shell.radius;
+        for (let i = 0; i < count; i++) {
+            const z = Math.random() * 2 - 1;
+            const turn = Math.random() * Math.PI * 2;
+            const flat = Math.sqrt(1 - z * z);
+            // Three in ten are an inner shell, slower and warm white
+            const inner = !shell.willow && Math.random() < 0.3;
+            const v = speed * between([0.85, 1]) * (inner ? between([0.45, 0.6]) : 1);
+            shell.sparks.push({
+                x: shell.x, y: shell.to, vx: Math.cos(turn) * flat * v, vy: Math.sin(turn) * flat * v,
+                age: 0, life: shell.willow ? between([2.2, 2.8]) : between([1.1, 2]),
+                rgb: inner ? WARM_WHITE : shell.rgb,
+                trail: [], keep: shell.willow ? 0.45 : 0.28,
+                flicker: between([8, 14]), phase: Math.random() * 6.28,
+            });
         }
     }
-    return `<svg class="awc-wire" width="${width}" height="${SAG_PX + 2}" viewBox="0 0 ${width} ${SAG_PX + 2}" aria-hidden="true"><path d="${wire}"/>${snow ? `<path class="awc-settled" transform="translate(0 -0.6)" d="${wire}"/>` : ''}</svg>${bulbs}`;
+
+    /** Start the fireworks' clock, which runs only while a shell is up and the card is seen */
+    private run(): void {
+        if (this.frame || this.host.paused()) return;
+        this.last = performance.now();
+        const tick = (now: number) => {
+            this.frame = 0;
+            if (this.host.paused() || !this.canvas?.isConnected) return;
+            this.step(Math.min(0.05, Math.max(0, (now - this.last) / 1000)));
+            this.last = now;
+            this.paint();
+            if (this.shells.length) this.frame = requestAnimationFrame(tick);
+        };
+        this.frame = requestAnimationFrame(tick);
+    }
+
+    /** Move every shell on by `dt` seconds: the climb, the break, then each star slowing in the air and falling */
+    private step(dt: number): void {
+        const { scale } = this.box;
+        for (const shell of this.shells) {
+            shell.age += dt;
+            if (shell.broke < 0) {
+                if (shell.age >= RISE_SEC + HUSH_SEC) { shell.broke = shell.age; this.open(shell); }
+                continue;
+            }
+            const drag = Math.exp(-(shell.willow ? 1.2 : 1.6) * dt);
+            const fall = 60 * scale * dt;
+            for (const s of shell.sparks) {
+                s.age += dt;
+                s.vx *= drag;
+                s.vy = s.vy * drag + fall;
+                s.x += s.vx * dt;
+                s.y += s.vy * dt;
+                // The trail is the last moments, by the clock, so it's as long on any screen
+                s.trail.push(s.x, s.y, s.age);
+                while (s.trail.length > 3 && s.age - s.trail[2] > s.keep) s.trail.splice(0, 3);
+            }
+            shell.sparks = shell.sparks.filter(s => s.age < s.life);
+        }
+        const live = this.shells.filter(shell => shell.broke < 0 || shell.sparks.length > 0);
+        if (live.length !== this.shells.length) {
+            this.shells = live;
+            if (this.canvas) this.canvas.dataset.shells = String(live.length);
+        }
+    }
+
+    /** Draw the sky's shells as light: each star a head and the trail behind it, glittering as it dies */
+    private paint(): void {
+        const canvas = this.canvas;
+        const ctx = canvas?.getContext('2d');
+        if (!canvas || !ctx || typeof ctx.createRadialGradient !== 'function') return;
+        const { w, h, scale } = this.box;
+        const ratio = canvas.width / w;
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.lineCap = 'round';
+        const glow = (x: number, y: number, r: number, rgb: readonly number[], alpha: number) => {
+            if (alpha <= 0.004 || r <= 0) return;
+            const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+            g.addColorStop(0, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha.toFixed(3)})`);
+            g.addColorStop(1, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0)`);
+            ctx.fillStyle = g;
+            ctx.fillRect(x - r, y - r, r * 2, r * 2);
+        };
+        // A star near the canvas's edge fades, so nothing is cut off
+        const edge = (x: number, y: number) => Math.min(1, Math.max(0, Math.min(x, y, w - x, h - y) / 10));
+        for (const shell of this.shells) {
+            if (shell.broke < 0) {
+                // The climb: a small warm head slowing to its height, dimming as it goes, a short tail under it
+                const u = Math.min(1, shell.age / RISE_SEC);
+                if (shell.age > RISE_SEC) continue;
+                const eased = 1 - (1 - u) * (1 - u);
+                const x = shell.x + shell.drift * Math.sin(u * 3);
+                const y = shell.from + (shell.to - shell.from) * eased;
+                const alpha = shell.light * (0.2 + 0.35 * (1 - u)) * Math.min(1, u / 0.15) * edge(x, y);
+                const tail = 14 * scale * (1 - u * 0.7);
+                const g = ctx.createLinearGradient(x, y, x, y + tail);
+                g.addColorStop(0, `rgba(255,241,214,${alpha.toFixed(3)})`);
+                g.addColorStop(1, 'rgba(255,241,214,0)');
+                ctx.strokeStyle = g;
+                ctx.lineWidth = 1.2 * scale;
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+                ctx.lineTo(x, y + tail);
+                ctx.stroke();
+                continue;
+            }
+            // The break: a white heart for a moment, and the shell's own colour blooming round it
+            const since = shell.age - shell.broke;
+            glow(shell.x, shell.to, 10 * scale, [255, 255, 255], 0.5 * shell.light * (1 - since / 0.18));
+            // The bloom is no wider than the sky it has, so the canvas's edge never cuts it
+            glow(shell.x, shell.to, Math.min(shell.radius * 1.6, shell.x, shell.to, w - shell.x, h - shell.to), shell.rgb, 0.1 * shell.light * (1 - since / 0.5));
+            for (const s of shell.sparks) {
+                const u = s.age / s.life;
+                // White-hot for an instant, its own colour by 0.2 s
+                const hot = 1 - Math.min(1, Math.max(0, (s.age - 0.06) / 0.14));
+                const r = Math.round(s.rgb[0] + (255 - s.rgb[0]) * hot);
+                const gr = Math.round(s.rgb[1] + (250 - s.rgb[1]) * hot);
+                const b = Math.round(s.rgb[2] + (240 - s.rgb[2]) * hot);
+                // Full, then a little less, then glitter: it flickers as it goes out
+                const alpha = shell.light * edge(s.x, s.y) * (u < 0.55 ? 1 : u < 0.65 ? 1 - (u - 0.55) : 0.9 * (1 - (u - 0.65) / 0.35));
+                // Glitter is on or off: a sparkle, not a shimmer
+                if (u >= 0.65 && Math.sin(s.phase + s.age * s.flicker * 6.28) <= 0) continue;
+                if (alpha <= 0.01) continue;
+                // The trail, in three runs: thinner and fainter the further back
+                const points = s.trail.length / 3;
+                for (let run = 0; run < 3; run++) {
+                    const a = Math.floor(points * run / 3);
+                    const z = Math.min(points - 1, Math.floor(points * (run + 1) / 3));
+                    if (z - a < 1) continue;
+                    ctx.lineWidth = (0.5 + 0.45 * run) * scale;
+                    ctx.strokeStyle = `rgba(${r},${gr},${b},${(alpha * (run + 1) / 3 * 0.8).toFixed(3)})`;
+                    ctx.beginPath();
+                    ctx.moveTo(s.trail[a * 3], s.trail[a * 3 + 1]);
+                    for (let i = a + 1; i <= z; i++) ctx.lineTo(s.trail[i * 3], s.trail[i * 3 + 1]);
+                    ctx.stroke();
+                }
+                ctx.fillStyle = `rgba(${r},${gr},${b},${alpha.toFixed(3)})`;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, 0.6 * scale, 0, 6.2832);
+                ctx.fill();
+            }
+        }
+    }
 }
 
 /**
- * A drift along the card's foot: low uneven mounds, never taller than DRIFT_PX, which is inside the card's padding
- * under its last line of text
+ * A string of lights across a width: the wire in swags of their own widths, hung just inside the card's corners, a
+ * bulb about every 21 px, each hanging a little off true. With `snow`, a cap on each socket and a crescent of snow
+ * lying in each swag
+ */
+export function stringLights(width: number, snow = false): string {
+    const k = lightsScale(width);
+    const inset = END_INSET_PX * k;
+    const usable = Math.max(SWAG_MIN_PX, width - inset * 2);
+    const widths: number[] = [];
+    let total = 0;
+    for (let i = 0; total < usable - SWAG_MIN_PX * k * 0.5; i++) {
+        const w = (SWAG_MIN_PX + seeded(i + 1) * (SWAG_MAX_PX - SWAG_MIN_PX)) * k;
+        widths.push(w);
+        total += w;
+    }
+    const fit = usable / total;
+    const top = WIRE_Y * k;
+    let x = inset;
+    let html = '';
+    let n = 0;
+    widths.forEach(raw => {
+        const w = raw * fit;
+        const sag = Math.min(SAG_MAX_PX, Math.max(SAG_MIN_PX, (w / k) * SAG_SHARE)) * k;
+        // A quadratic through the swag's lowest point: its control hangs twice as far
+        const wire = `M0 ${top.toFixed(1)}Q${(w / 2).toFixed(1)} ${(top + sag * 2).toFixed(1)} ${w.toFixed(1)} ${top.toFixed(1)}`;
+        const drop = (t: number) => top + 4 * sag * t * (1 - t);
+        let inner = `<svg class="awc-wire" width="${w.toFixed(1)}" height="${(top + sag + 2).toFixed(1)}" aria-hidden="true"><path d="${wire}"/><path transform="translate(0 -0.5)" d="${wire}"/><circle cx="0" cy="${top.toFixed(1)}" r="0.9"/><circle cx="${w.toFixed(1)}" cy="${top.toFixed(1)}" r="0.9"/></svg>`;
+        if (snow) {
+            // Snow lies in the swag's belly: along the wire and back over it, thickest in the middle
+            let over = '';
+            let under = '';
+            for (let i = 0; i <= 6; i++) {
+                const t = 0.2 + i * 0.1;
+                const px = (t * w).toFixed(1);
+                under += `${i ? 'L' : 'M'}${px} ${drop(t).toFixed(1)}`;
+                over = `L${px} ${(drop(t) - 2.4 * k * Math.sin(Math.PI * i / 6)).toFixed(1)}` + over;
+            }
+            inner += `<svg class="awc-crescent awc-snow" width="${w.toFixed(1)}" height="${(top + sag).toFixed(1)}" aria-hidden="true"><path d="${under}${over}z"/></svg>`;
+        }
+        const count = Math.max(2, Math.round(w / (BULB_GAP_PX * k)));
+        for (let b = 0; b < count; b++) {
+            const bx = (b + 0.5) / count * w + (seeded(n * 3 + 7) - 0.5) * 4 * k;
+            const tilt = (seeded(n + 11) - 0.5) * 18;
+            const blink = seeded(n * 5 + 3) < BLINK_SHARE;
+            const f = seeded(n * 7 + 5);
+            inner += `<span class="awc-bulb${blink ? ' awc-blink' : ''}" style="left:${bx.toFixed(1)}px;top:${drop(bx / w).toFixed(1)}px;--awc-tilt:${tilt.toFixed(1)}deg;`
+                + `--awc-amp:${(0.7 + seeded(n * 13 + 1) * 0.45).toFixed(2)};--awc-gs:${(5.8 + seeded(n * 17 + 2) * 1.6).toFixed(1)}s;--awc-gd:${((seeded(n * 19 + 4) - 0.5) * 0.5).toFixed(2)}s;`
+                + `--awc-tw:${(blink ? 6 + f * 8 : 5 + f * 4).toFixed(1)}s;--awc-twd:${(-f * 9).toFixed(1)}s"><i class="awc-glass"></i><i class="awc-lit"></i>${snow ? '<i class="awc-cap awc-snow"></i>' : ''}</span>`;
+            n++;
+        }
+        // A gust travels along the string: each swag leans a moment after the one before it
+        html += `<div class="awc-swag" style="left:${x.toFixed(1)}px;width:${w.toFixed(1)}px;--awc-gust-delay:${(x / width * 1.2 - 6.5).toFixed(2)}s">${inner}</div>`;
+        x += w;
+    });
+    return html;
+}
+
+/**
+ * A drift along the card's foot, never taller than DRIFT_PX, which is inside the card's padding under its last line
+ * of text: a long low swell behind, and in front of it an uneven bank that rises into the card's corners
  */
 export function snowDrift(width: number): string {
-    const mounds = Math.max(3, Math.round(width / 46));
-    const span = width / mounds;
-    // How far below the drift's top each rise and dip sits: the same drift each time, from each one's place
-    const top = (m: number) => (DRIFT_PX - 1.5) * Math.abs((Math.sin((m + 1) * 78.233) * 43758.5453) % 1);
-    // One unbroken line over the rises and dips, smoothed through the points halfway between them
-    let d = `M0 ${DRIFT_PX}V${top(0).toFixed(1)}`;
-    for (let m = 1; m <= mounds; m++) {
-        const x = m * span;
-        d += `Q${(x - span / 2).toFixed(1)} ${top(m).toFixed(1)} ${x.toFixed(1)} ${((top(m) + top(m + 1)) / 2).toFixed(1)}`;
-    }
-    return `<svg class="awc-drift awc-settled" width="${width}" height="${DRIFT_PX}" viewBox="0 0 ${width} ${DRIFT_PX}" aria-hidden="true"><path d="${d}V${DRIFT_PX}z"/></svg>`;
+    const line = (height: (x: number) => number) => {
+        let d = '';
+        for (let x = 0; x <= width; x += 4) d += `${x ? 'L' : 'M'}${x} ${(DRIFT_PX - height(x)).toFixed(1)}`;
+        return d + `L${width} ${(DRIFT_PX - height(width)).toFixed(1)}`;
+    };
+    const back = line(x => 3 + Math.sin(x / 28 + 1.3));
+    // Banked up within 26 px of each corner, so the card's rounding cuts a bank and not a line
+    const bank = (x: number) => { const d = Math.min(x, width - x); return d < 26 ? (1 - d / 26) ** 2 : 0; };
+    const front = line(x => { const lie = 3.2 + 1.1 * Math.sin(x / 37 + 0.6) + 0.5 * Math.sin(x / 13 + 2.1); return lie + (DRIFT_PX - lie) * bank(x); });
+    const svg = (cls: string, body: string) => `<svg class="awc-drift ${cls} awc-snow" width="${width}" height="${DRIFT_PX}" viewBox="0 0 ${width} ${DRIFT_PX}" aria-hidden="true">${body}</svg>`;
+    return svg('awc-drift-back', `<path d="${back}V${DRIFT_PX}H0z"/>`)
+        + svg('awc-drift-front', '<defs><linearGradient id="awc-drift-shade" x1="0" y1="0" x2="0" y2="1"><stop class="awc-snow-hi" offset="0"/><stop class="awc-snow-lo" offset="1"/></linearGradient></defs>'
+            + `<path fill="url(#awc-drift-shade)" d="${front}V${DRIFT_PX}H0z"/><path d="${front}"/>`);
 }
 
 export function attachSeasons(host: SeasonsHost): SeasonsOverlay {

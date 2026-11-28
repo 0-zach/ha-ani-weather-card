@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { attachSeasons, snowDrift, stringLights, DRIFT_PX, LIGHTS_REACH_PX, SWAG_PX, BULB_COLORS } from '../../src/seasons-overlay';
+import { attachSeasons, lightsScale, snowDrift, stringLights, DRIFT_PX, LIGHTS_REACH_PX, LIGHT_COLOR, MAX_SHELLS, SWAG_MAX_PX, SWAG_MIN_PX } from '../../src/seasons-overlay';
 import type { SeasonsHost, SeasonsOverlay } from '../../src/seasons';
 
 let paused = false;
@@ -34,23 +34,49 @@ describe('the seasons\' drawings', () => {
         vi.useRealTimers();
     });
 
-    it('strings the lights in swags across the card, three bulbs to a swag, inside the card\'s padding', () => {
+    it('strings the lights in swags of their own widths, a bulb about every 21 px, inside the card\'s padding', () => {
         const html = stringLights(353);
-        const swags = Math.round(353 / SWAG_PX);
-        expect(html.match(/class="awc-bulb"/g)).toHaveLength(swags * 3);
-        for (const color of BULB_COLORS) expect(html).toContain(color);
-        // The card's least padding is 16 px, where its first line of text starts
+        const widths = [...html.matchAll(/class="awc-swag" style="left:[\d.]+px;width:([\d.]+)px/g)].map(m => Number(m[1]));
+        expect(widths.length).toBeGreaterThanOrEqual(4);
+        // No two swags alike, each within its range (fitted to the card), all inside the rounded corners
+        expect(new Set(widths).size).toBe(widths.length);
+        for (const w of widths) { expect(w).toBeGreaterThan(SWAG_MIN_PX * 0.8); expect(w).toBeLessThan(SWAG_MAX_PX * 1.25); }
+        expect(widths.reduce((a, b) => a + b, 0)).toBeCloseTo(353 - 20, 0);
+        const bulbs = html.match(/class="awc-bulb/g)!.length;
+        expect(bulbs).toBeGreaterThanOrEqual(13);
+        expect(bulbs).toBeLessThanOrEqual(19);
+        // Most burn steadily; a few flicker
+        const blinking = (html.match(/awc-blink/g) ?? []).length;
+        expect(blinking).toBeGreaterThan(0);
+        expect(blinking).toBeLessThan(bulbs / 2);
+        // The card's least padding is 16 px, where its first line of text starts: a bulb's foot is above it
         expect(LIGHTS_REACH_PX).toBeLessThan(16);
-        for (const m of html.matchAll(/top:([\d.]+)px/g)) expect(Number(m[1]) + 6).toBeLessThanOrEqual(LIGHTS_REACH_PX);
+        for (const m of html.matchAll(/class="awc-bulb[^"]*" style="left:[\d.]+px;top:([\d.]+)px/g)) expect(Number(m[1]) + 6.8).toBeLessThanOrEqual(LIGHTS_REACH_PX);
         // The same string each time it's strung, so a resize doesn't reshuffle it
         expect(stringLights(353)).toBe(html);
+        // A wall's string is larger, as its padding is
+        expect(lightsScale(353)).toBe(1);
+        expect(lightsScale(730)).toBe(1.5);
+    });
+
+    it('lights them one warm white, with no other colour on the card', () => {
+        const element = start({ seasonal: 'christmas' }, ['christmas']);
+        const css = element.querySelector('style')!.textContent!;
+        expect(css).toContain(LIGHT_COLOR);
+        for (const old of ['#ff6a5c', '#62d98c', '#6cb6ff']) expect(css).not.toContain(old);
+        // Unlit by day, and still on a still card
+        expect(css).toContain('.animated-weather-card[data-phase="day"] .awc-lit { display: none; }');
+        expect(css).toMatch(/\.awc-seasons\[data-still\] \.awc-swag, [^{]*\{ animation: none; \}/);
     });
 
     it('hangs them in the card\'s decorative layer at Christmas, and takes them down when the season ends', () => {
         const element = start({ seasonal: 'auto' }, ['christmas']);
-        const root = element.querySelector('.animation-layer > .awc-seasons')!;
-        expect(root).not.toBeNull();
-        expect(root.querySelectorAll('.awc-bulb').length).toBeGreaterThan(0);
+        expect(element.querySelector('.animation-layer > .awc-seasons')).not.toBeNull();
+        // The lights have a layer of their own beside it, in front of the clouds, and as decorative
+        const front = element.querySelector('.animation-layer + .awc-seasons-front, .animation-layer ~ .awc-seasons-front')!;
+        expect(front).not.toBeNull();
+        expect(front.getAttribute('aria-hidden')).toBe('true');
+        expect(front.querySelectorAll('.awc-bulb').length).toBeGreaterThan(0);
         overlay!.update([]);
         expect(element.querySelector('.awc-seasons')).toBeNull();
     });
@@ -70,7 +96,7 @@ describe('the seasons\' drawings', () => {
         expect(element.querySelectorAll('.awc-bulb').length).toBeGreaterThan(0);
         vi.advanceTimersByTime(60 * 60_000);
         expect(element.querySelector('.awc-sleigh')).toBeNull();
-        expect(element.querySelector('.awc-spark')).toBeNull();
+        expect(element.querySelector('.awc-fireworks')).toBeNull();
     });
 
     it('flies the sleigh over a night sky soon after a season set by name starts, one at a time', () => {
@@ -93,28 +119,57 @@ describe('the seasons\' drawings', () => {
             const element = start({ seasonal: 'christmas', ...config }, ['christmas', 'new_year'], options);
             vi.advanceTimersByTime(30_000);
             expect(element.querySelector('.awc-sleigh'), JSON.stringify(options)).toBeNull();
-            expect(element.querySelector('.awc-spark'), JSON.stringify(options)).toBeNull();
+            expect(element.querySelector('.awc-fireworks'), JSON.stringify(options)).toBeNull();
             overlay!.destroy();
             element.remove();
         }
     });
 
-    it('bursts fireworks in the new year\'s night sky, but not on a theme\'s background or the strip', () => {
+    it('sends shells up over the new year\'s night sky on one canvas, a few at a time, but not on a theme\'s background or the strip', () => {
         vi.useFakeTimers();
         const element = start({ seasonal: 'new_year' }, ['new_year']);
-        vi.advanceTimersByTime(8_000);
-        expect(element.querySelectorAll('.awc-spark').length).toBeGreaterThan(10);
-        // Never more than a few bursts at once
-        vi.advanceTimersByTime(60_000);
-        expect(element.querySelectorAll('.awc-flash').length).toBeLessThanOrEqual(4);
+        vi.advanceTimersByTime(2_600);
+        const canvas = element.querySelector<HTMLCanvasElement>('canvas.awc-fireworks')!;
+        expect(canvas).not.toBeNull();
+        expect(canvas.getAttribute('aria-hidden')).toBe('true');
+        // The canvas keeps to the open sky: right of the words, under the lights, above the readings
+        expect(parseFloat(canvas.style.left)).toBeGreaterThanOrEqual(100);
+        expect(parseFloat(canvas.style.top)).toBeGreaterThanOrEqual(LIGHTS_REACH_PX);
+        let most = 0;
+        let dark = 0;
+        for (let t = 0; t < 600; t++) {
+            vi.advanceTimersByTime(100);
+            const up = Number(canvas.dataset.shells);
+            most = Math.max(most, up);
+            // Every star burns out, and the sky is dark again between volleys
+            if (most > 0 && up === 0) dark++;
+        }
+        expect(most).toBeGreaterThan(0);
+        expect(most).toBeLessThanOrEqual(MAX_SHELLS);
+        expect(dark).toBeGreaterThan(0);
+        expect(element.querySelectorAll('canvas')).toHaveLength(1);
         overlay!.destroy();
         for (const config of [{ color_palette: 'theme' }, { compact: true }]) {
             const other = start({ seasonal: 'new_year', ...config }, ['new_year']);
             vi.advanceTimersByTime(8_000);
-            expect(other.querySelector('.awc-spark')).toBeNull();
+            expect(other.querySelector('.awc-fireworks')).toBeNull();
             overlay!.destroy();
             other.remove();
         }
+    });
+
+    it('draws the sleigh as a team that gallops, each animal its own group on its own beat', () => {
+        vi.useFakeTimers();
+        const element = start({ seasonal: 'christmas' }, ['christmas']);
+        vi.advanceTimersByTime(25_000);
+        const sleigh = element.querySelector('.awc-sleigh')!;
+        expect(sleigh.querySelectorAll('.awc-deer')).toHaveLength(3);
+        expect(sleigh.querySelectorAll('.awc-legs-a')).toHaveLength(3);
+        expect(sleigh.querySelectorAll('.awc-legs-b')).toHaveLength(3);
+        expect(new Set([...sleigh.querySelectorAll<SVGElement>('.awc-deer')].map(d => d.style.getPropertyValue('--awc-late'))).size).toBe(3);
+        expect(sleigh.querySelector('use')).toBeNull();
+        // Nothing in the drawing is a hairline at a phone's size
+        for (const m of sleigh.innerHTML.matchAll(/stroke-width="([\d.]+)"/g)) expect(Number(m[1])).toBeGreaterThanOrEqual(1.1);
     });
 
     it('shows nothing on a bedside clock at night', () => {
@@ -126,7 +181,7 @@ describe('the seasons\' drawings', () => {
         overlay.update(['christmas', 'new_year']);
         vi.advanceTimersByTime(30_000);
         expect(h.element.querySelector('.awc-sleigh')).toBeNull();
-        expect(h.element.querySelector('.awc-spark')).toBeNull();
+        expect(h.element.querySelector('.awc-fireworks')).toBeNull();
         expect(h.element.querySelector('style')!.textContent).toContain('[data-qn-night] .awc-seasons { display: none; }');
     });
 
@@ -134,8 +189,13 @@ describe('the seasons\' drawings', () => {
         const element = start({ seasonal: 'christmas' }, ['christmas'], { sky: 'snowy' });
         const root = element.querySelector('.awc-seasons')!;
         expect(root.hasAttribute('data-snowing')).toBe(true);
-        expect(element.querySelector('.awc-wire path.awc-settled')).not.toBeNull();
-        expect(element.querySelector('svg.awc-drift.awc-settled')).not.toBeNull();
+        expect(element.querySelectorAll('.awc-cap.awc-snow').length).toBe(element.querySelectorAll('.awc-bulb').length);
+        expect(element.querySelectorAll('svg.awc-crescent.awc-snow').length).toBe(element.querySelectorAll('.awc-swag').length);
+        expect(element.querySelectorAll('svg.awc-drift.awc-snow')).toHaveLength(2);
+        // It has volume: it grows from the bottom, and never fades in
+        const css = element.querySelector('style')!.textContent!;
+        expect(css).toContain('.awc-snow { transform: scaleY(0); transform-origin: 50% 100%;');
+        expect(css).not.toMatch(/\.awc-snow \{[^}]*opacity/);
         // The snow stops: the card changes its condition in place, and the overlay follows without being told
         const card = element.querySelector('.animated-weather-card')!;
         card.classList.replace('snowy', 'cloudy');
@@ -148,19 +208,25 @@ describe('the seasons\' drawings', () => {
         expect(root.hasAttribute('data-snowing')).toBe(true);
     });
 
-    it('keeps the drift inside the card\'s padding, one unbroken line, the same each time', () => {
+    it('keeps the drift inside the card\'s padding, banked into the corners, the same each time', () => {
         // Under the last line of text there are at least 16 px
         expect(DRIFT_PX).toBeLessThan(16);
         const drift = snowDrift(353);
-        expect(drift).toContain(`height="${DRIFT_PX}"`);
-        for (const m of drift.matchAll(/[QV ]([\d.]+)(?=[Q"Vz ])/g)) expect(Number(m[1])).toBeLessThanOrEqual(353);
+        expect(drift.match(/height="6"/g)).toHaveLength(2);
+        const front = drift.slice(drift.indexOf('awc-drift-front')).match(/ d="(M[^"V]+)V/)![1];
+        const tops = [...front.matchAll(/[ML]([\d.]+) ([\d.]+)/g)].map(m => [Number(m[1]), Number(m[2])]);
+        for (const [, y] of tops) { expect(y).toBeGreaterThanOrEqual(0); expect(y).toBeLessThanOrEqual(DRIFT_PX); }
+        // Full height at each corner, lower along the foot
+        expect(tops[0][1]).toBe(0);
+        expect(tops.at(-1)![1]).toBeLessThan(0.5);
+        expect(Math.max(...tops.map(t => t[1]))).toBeGreaterThan(1.5);
         expect(snowDrift(353)).toBe(drift);
     });
 
     it('settles no snow with seasonal_snow off, on the strip, or under a sky that doesn\'t snow; sleet doesn\'t settle', () => {
-        expect(start({ seasonal_snow: false }, ['christmas'], { sky: 'snowy' }).querySelector('.awc-settled')).toBeNull();
+        expect(start({ seasonal_snow: false }, ['christmas'], { sky: 'snowy' }).querySelector('.awc-snow')).toBeNull();
         overlay!.destroy();
-        expect(start({ compact: true }, ['christmas'], { sky: 'snowy' }).querySelector('.awc-settled')).toBeNull();
+        expect(start({ compact: true }, ['christmas'], { sky: 'snowy' }).querySelector('.awc-snow')).toBeNull();
         overlay!.destroy();
         for (const sky of ['clear-night', 'rainy', 'sleety']) {
             const element = start({}, ['christmas'], { sky });
@@ -171,6 +237,7 @@ describe('the seasons\' drawings', () => {
         // Without the lights, the drift alone
         const element = start({ seasonal_lights: false }, ['christmas'], { sky: 'snowy' });
         expect(element.querySelector('.awc-wire')).toBeNull();
+        expect(element.querySelector('.awc-cap')).toBeNull();
         expect(element.querySelector('svg.awc-drift')).not.toBeNull();
     });
 

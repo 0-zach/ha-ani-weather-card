@@ -419,8 +419,8 @@ flights_entity: sensor.flightradar24_current_in_area
 
 The weather card can dress for the season. It's off unless you turn it on, in the editor's Seasons drawer or with `seasonal: auto`, which follows the calendar where the card is:
 
-- **Christmas, 1 December to 6 January.** A string of fairy lights hangs along the card's top edge, unlit by day and lit from dusk to dawn, swaying a little more when it's windy. While it really snows, snow settles on the string and in a thin drift along the card's foot, and melts after it stops. On a night sky, a sleigh crosses now and then, and more often on Christmas Eve night, when one bright star stands in a clear sky.
-- **New Year, five minutes before midnight to twenty past.** Fireworks burst far off in the night sky, dimmer under cloud.
+- **Christmas, 1 December to 6 January.** A string of warm white fairy lights hangs along the card's top edge, unlit by day and lit from dusk to dawn, and a gust of wind runs along it. While it really snows, snow settles on the string and banks up in a thin drift along the card's foot, and melts after it stops. On a night sky, a sleigh and its galloping team cross the moon now and then, and more often on Christmas Eve night, when one bright star stands in a clear sky.
+- **New Year, five minutes before midnight to twenty past.** Fireworks rise and break in the open sky beside the temperature, their stars trailing, falling and glittering out, dimmer under cloud.
 
 ```yaml
 type: custom:animated-weather-card
@@ -431,7 +431,7 @@ seasonal: auto
 
 Set `seasonal: christmas` or `seasonal: new_year` to show a season whatever the date, which is also how to try one out. `seasonal_lights`, `seasonal_snow`, `seasonal_flyovers` and `seasonal_sky` turn off the lights, the settled snow, the sleigh, and the star with the fireworks, one by one.
 
-The sleigh and the fireworks need a night sky that could show them, so there are none by day, in fog, in a storm or in heavy rain, and the star needs a clear one. On the theme palette there are no fireworks and no star, the compact strip has the sleigh alone, and a nightstand shows nothing at night. With `animate: false` or reduced motion the lights are lit and still, snow that's falling is settled at once, and nothing crosses the sky. The forecast card and the sun tracker have no seasons.
+The sleigh and the fireworks need a night sky that could show them, so there are none by day, in fog, in a storm or in heavy rain, and the star needs a clear one. On the theme palette there are no fireworks and no star, the compact strip has only the sleigh, where its text leaves it room, and a nightstand shows nothing at night. With `animate: false` or reduced motion the lights are lit and still, snow that's falling is settled at once, and nothing crosses the sky. The forecast card and the sun tracker have no seasons.
 
 ### The forecast and the clock
 
