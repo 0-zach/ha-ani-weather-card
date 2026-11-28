@@ -318,6 +318,9 @@ describe('the seasons\' drawings', () => {
         expect(many.querySelectorAll('.awc-bulb.awc-globe')).toHaveLength(all.length);
         expect(many.querySelectorAll('.awc-globe.awc-blink').length).toBeGreaterThan(1);
         expect(all.length).toBeLessThan(stringLights(400).match(/class="awc-bulb/g)!.length);
+        // No two lanterns quite one size, and the violet's heart is violet
+        expect(new Set([...many.querySelectorAll<HTMLElement>('.awc-globe')].map(g => g.style.getPropertyValue('--awc-s'))).size).toBeGreaterThan(3);
+        expect(LANTERN_COLORS[2][3]).toBe('#c4a8ff');
         // No star and no fireworks at Halloween
         expect(many.querySelector('.awc-star')).toBeNull();
     });
@@ -407,6 +410,21 @@ describe('the seasons\' drawings', () => {
         const day = start({ seasonal: 'christmas' }, ['christmas'], { night: false });
         overlay!.show!();
         expect(day.querySelector('.awc-sleigh')).toBeNull();
+    });
+
+    it('takes down what was crossing the sky when the card restarts its weather, and keeps the lights and the snow', () => {
+        vi.useFakeTimers();
+        const card = start({ seasonal: 'christmas' }, ['christmas'], { sky: 'snowy' });
+        overlay!.show!();
+        expect(card.querySelector('.awc-sleigh')).not.toBeNull();
+        const lights = card.querySelector('.awc-seasons-front');
+        const drift = card.querySelector('.awc-drift-back');
+        overlay!.land();
+        expect(card.querySelector('.awc-sleigh, .awc-moon-clip')).toBeNull();
+        overlay!.update(['christmas']);
+        expect(card.querySelector('.awc-seasons-front')).toBe(lights);
+        expect(card.querySelector('.awc-drift-back')).toBe(drift);
+        expect(drift).not.toBeNull();
     });
 
     it('holds its timers while the card is paused, and picks up again after', () => {

@@ -20,7 +20,7 @@ export type BulbColor = readonly [glass: string, light: string, halo: string, he
  * A palette is a cycle, taken in order
  */
 export const LANTERN: readonly BulbColor[] = [['#ff8a2a', '#ffc98a', '255, 138, 42', '#fff3df']];
-export const LANTERN_COLORS: readonly BulbColor[] = [LANTERN[0], LANTERN[0], ['#9a6cff', '#dccbff', '154, 108, 255']];
+export const LANTERN_COLORS: readonly BulbColor[] = [LANTERN[0], LANTERN[0], ['#9a6cff', '#cfb9ff', '154, 108, 255', '#c4a8ff']];
 /** The lights are one warm white, as a string of fairy lights is */
 export const LIGHT_COLOR = '#ffd9a3';
 /**
@@ -188,6 +188,8 @@ interface Flyer {
     share: number; min: number; max: number;
     /** Its pace, as a share of the sleigh's for its length */
     pace: number;
+    /** No wider than this many of the moon it crosses, so its dark shape on the disc still reads as it */
+    moons?: number;
     nose?: { left: number; top: number };
     tail: { left: number; top: number };
     /** What it leaves behind: the sparks' colour, how many, how long each lasts in seconds, how far back it's left, how bright it starts */
@@ -195,7 +197,7 @@ interface Flyer {
 }
 const SLEIGH: Flyer = { svg: sleighSvg, view: SLEIGH_VIEW, share: SLEIGH_SHARE, min: SLEIGH_MIN_PX, max: SLEIGH_MAX_PX, pace: 1, nose: NOSE, tail: TAIL, dust: { colour: '#fff3dc', count: 3, life: 1.1, back: 35, light: 0.7, size: [1, 1.8] } };
 /** The witch is small and quick, and her broom's bristles shed a few violet sparks */
-const WITCH: Flyer = { svg: witchSvg, view: WITCH_VIEW, share: 0.2, min: 64, max: 132, pace: 2.6, tail: { left: 2 / WITCH_VIEW.w, top: 26 / WITCH_VIEW.h }, dust: { colour: '#d9c8ff', count: 4, life: 0.7, back: 30, light: 0.9, size: [1, 1.6] } };
+const WITCH: Flyer = { svg: witchSvg, view: WITCH_VIEW, share: 0.2, min: 64, max: 132, pace: 2.6, moons: 3.3, tail: { left: 2 / WITCH_VIEW.w, top: 26 / WITCH_VIEW.h }, dust: { colour: '#d9c8ff', count: 4, life: 0.7, back: 30, light: 0.9, size: [1, 1.6] } };
 
 /** A bat, 16 × 9, its wings up and down: it flaps between the two */
 const BAT = '<svg viewBox="0 0 16 9" fill="currentColor" aria-hidden="true">'
@@ -206,9 +208,13 @@ const FLOCK: [number, number] = [3, 5];
 const BAT_PX: [number, number] = [7, 15];
 /** One under this wide is far off: fainter and slower */
 const BAT_FAR_PX = 10;
-/** A bat is up for this long, in seconds, a little over a second of it coming in and as long going out */
-const BAT_SEC: [number, number] = [5, 7];
+/** A bat roams for this long, in seconds, between coming in and going out */
+const BAT_SEC: [number, number] = [2.6, 4.6];
+/** It comes in and goes out at about this pace, px a second on a phone's card, and takes this long at least */
+const BAT_EDGE_SPEED = 85;
 const BAT_EDGE_SEC = 1.2;
+/** It never moves faster than this, px a second on a phone's card, whatever its loop, its way in and a jink add up to */
+const BAT_TOP_SPEED = 300;
 /** Seconds between flocks: at dusk, through the night, and with the season set by name (and before the first then) */
 const BATS_DUSK: [number, number] = [60, 150];
 const BATS_NIGHT: [number, number] = [240, 480];
@@ -263,8 +269,12 @@ const CSS = `
 }
 .awc-blink .awc-lit { animation: awc-blink var(--awc-tw, 9s) linear infinite; }
 /* A lantern: a globe, and where it flickers, a candle's shallow flicker */
-.awc-globe { width: calc(${GLOBE_W}px * var(--awc-k, 1)); height: calc(${GLOBE_H}px * var(--awc-k, 1)); margin-left: calc(${-GLOBE_W / 2}px * var(--awc-k, 1)); }
+.awc-globe { width: calc(${GLOBE_W}px * var(--awc-k, 1) * var(--awc-s, 1)); height: calc(${GLOBE_H}px * var(--awc-k, 1) * var(--awc-s, 1)); margin-left: calc(${-GLOBE_W / 2}px * var(--awc-k, 1) * var(--awc-s, 1)); }
 .awc-globe .awc-glass, .awc-globe .awc-lit { border-radius: 50%; }
+/* Its cap, which a night sky would lose: a dark one with a little of the lantern's light along its top */
+.awc-globe::before { z-index: 1; width: calc(2.6px * var(--awc-k, 1)); height: calc(1.8px * var(--awc-k, 1)); margin-left: calc(-1.3px * var(--awc-k, 1)); background: #1a1410; box-shadow: 0 -0.5px 0 rgba(255, 200, 150, 0.25); }
+/* A globe, lit from a little off its middle and darker at its rim */
+.awc-globe .awc-lit { background: radial-gradient(circle at 42% 38%, transparent 55%, rgba(60, 20, 0, 0.3) 100%), radial-gradient(circle at 42% 38%, var(--awc-w, #fff) 0%, var(--awc-t, #fff1d6) 30%, var(--awc-c, ${LIGHT_COLOR}) 62%); }
 .awc-globe.awc-blink .awc-lit { animation: awc-candle var(--awc-tw, 3s) ease-in-out infinite; }
 @keyframes awc-candle { 0%, 100% { opacity: 1; } 30% { opacity: 0.82; } 45% { opacity: 0.95; } 60% { opacity: 0.75; } 80% { opacity: 0.9; } }
 /* Against a dusk or a dawn sky's own warm light the halo is fainter, or it turns the blue brown */
@@ -368,13 +378,16 @@ const CSS = `
 @keyframes awc-swoop { from { transform: translateY(-5px); } to { transform: translateY(5px); } }
 @keyframes awc-pitch { from { transform: rotate(5deg); } to { transform: rotate(-5deg); } }
 /* Bats: dark against a dusk sky, pale and faint at night, their wings beating */
-.awc-bat { position: absolute; top: 0; left: 0; color: #c9d3ea; will-change: transform, opacity; }
-.awc-bat svg { display: block; width: 100%; height: auto; overflow: visible; opacity: 0.5; }
+.awc-bat, .awc-bat-shade { position: absolute; top: 0; left: 0; color: #c9d3ea; will-change: transform, opacity; }
+.awc-bat svg, .awc-bat-shade svg { display: block; width: 100%; height: auto; overflow: visible; opacity: 0.5; }
+/* Across the moon a bat is a dark shape on the bright disc */
+.awc-bat-shade { color: #161c30; }
+.awc-bat-shade svg, .awc-bat-shade[data-far] svg { opacity: 0.9; }
 .animated-weather-card[data-phase="dusk"] .awc-bat { color: #15121f; }
 .animated-weather-card[data-phase="dusk"] .awc-bat svg { opacity: 0.8; }
 .animated-weather-card.theme-colors .awc-bat { color: var(--primary-text-color, currentColor); }
 .awc-bat[data-far] svg { opacity: 0.3; }
-.animated-weather-card[data-phase="dusk"] .awc-bat[data-far] svg { opacity: 0.5; }
+.animated-weather-card[data-phase="dusk"] .awc-bat[data-far] svg { opacity: 0.65; }
 .awc-wing-a { animation: awc-stride-a var(--awc-flap, 0.14s) steps(1) infinite; animation-delay: var(--awc-late, 0s); }
 .awc-wing-b { opacity: 0; animation: awc-stride-b var(--awc-flap, 0.14s) steps(1) infinite; animation-delay: var(--awc-late, 0s); }
 /* Now and then it glides, wings up */
@@ -453,6 +466,9 @@ class Overlay implements SeasonsOverlay {
         this.seasons = [...seasons];
         if (!this.seasons.length) { this.clear(); return; }
         if (!this.mount()) return;
+        // The card's stars are drawn a moment after its weather starts
+        clearTimeout(this.veilTimer);
+        this.veilTimer = window.setTimeout(() => this.veilStars(), 1500);
         this.flag('data-still', this.host.still());
         this.syncLights();
         this.syncSky();
@@ -469,6 +485,13 @@ class Overlay implements SeasonsOverlay {
     resume(): void {
         if (this.seasons.length) this.update(this.seasons);
         if (this.shells.length) this.run();
+    }
+
+    /** The card has killed every tween on it: what was crossing the sky comes down, and the lights, the snow and the star stay */
+    land(): void {
+        this.timelines.forEach(tl => tl.kill());
+        this.timelines.clear();
+        this.sky?.querySelectorAll('.awc-sleigh, .awc-bat, .awc-moon-clip').forEach(el => el.remove());
     }
 
     destroy(): void {
@@ -533,8 +556,6 @@ class Overlay implements SeasonsOverlay {
             this.watcher = new MutationObserver(again);
             this.watcher.observe(card, { attributes: true, attributeFilter: ['class'] });
         }
-        // The card's stars are drawn a moment after its weather starts
-        this.veilTimer = window.setTimeout(() => this.veilStars(), 1500);
         return true;
     }
 
@@ -754,7 +775,9 @@ class Overlay implements SeasonsOverlay {
         if (sky.querySelector('.awc-sleigh')) return false;
         const { w, h } = this.size();
         const strip = this.compact();
-        const width = Math.min(flyer.max, Math.max(flyer.min, w * flyer.share)) * (strip ? 0.7 : 1);
+        const disc = this.moonDisc(sky);
+        let width = Math.min(flyer.max, Math.max(flyer.min, w * flyer.share)) * (strip ? 0.7 : 1);
+        if (disc && flyer.moons) width = Math.min(width, Math.max(flyer.min * (strip ? 0.7 : 1), disc.r * 2 * flyer.moons));
         const height = width * flyer.view.h / flyer.view.w;
         // 1 flies right, out of the distance; -1 flies left, into it
         const direction = Math.random() < 0.5 ? 1 : -1;
@@ -779,7 +802,6 @@ class Overlay implements SeasonsOverlay {
             sleigh.appendChild(dust);
         }
         // Across the moon it's a dark shape on the bright disc: a second sleigh, dark, shown only inside the moon
-        const disc = this.moonDisc(sky);
         const shade = disc ? draw(true) : undefined;
         let clip: HTMLElement | undefined;
         if (disc && shade) {
@@ -937,10 +959,22 @@ class Overlay implements SeasonsOverlay {
         const left = Math.max(open.left, w * 0.3);
         const right = w - 12;
         if (right - left < 70 || open.bottom - open.top < 24) return false;
-        // More of them on a wall
-        const count = Math.round(between(FLOCK) * (k > 1.3 ? 1.6 : 1));
+        const count = Math.round(between(FLOCK));
         const box = { left, right, top: open.top, bottom: open.bottom - 6 };
-        for (let i = 0; i < count; i++) this.flyBat(sky, box, w, k, i * between([0.2, 0.6]));
+        // Across the moon they're dark shapes: a second flock, dark, shown only inside the moon's lit part
+        const disc = this.moonDisc(sky);
+        let shades: HTMLElement | undefined;
+        if (disc) {
+            const clip = document.createElement('div');
+            clip.className = 'awc-moon-clip';
+            clip.style.cssText = `left:${(disc.x - disc.r).toFixed(1)}px;top:${(disc.y - disc.r).toFixed(1)}px;width:${(disc.r * 2).toFixed(1)}px;height:${(disc.r * 2).toFixed(1)}px`;
+            shades = document.createElement('div');
+            shades.style.cssText = `left:${(-(disc.x - disc.r)).toFixed(1)}px;top:${(-(disc.y - disc.r)).toFixed(1)}px;width:${w}px;height:${h}px`;
+            clip.appendChild(shades);
+        }
+        for (let i = 0; i < count; i++) this.flyBat(sky, box, w, k, i * between([0.2, 0.6]), shades);
+        // Over the pale flock, so a bat on the moon is its dark shape alone
+        if (shades?.parentElement) sky.appendChild(shades.parentElement);
         return true;
     }
 
@@ -949,7 +983,7 @@ class Overlay implements SeasonsOverlay {
      * across, jinking aside every second or so, banking into its turns, gliding now and then, and leaves by the
      * card's top or its right edge. A small one is far off: fainter, slower
      */
-    private flyBat(sky: HTMLElement, box: { left: number; right: number; top: number; bottom: number }, w: number, k: number, wait: number): void {
+    private flyBat(sky: HTMLElement, box: { left: number; right: number; top: number; bottom: number }, w: number, k: number, wait: number, shades?: HTMLElement): void {
         const gsap = window.AnimatedWeatherCardGsap;
         const bat = document.createElement('div');
         bat.className = 'awc-bat';
@@ -962,21 +996,33 @@ class Overlay implements SeasonsOverlay {
         bat.innerHTML = BAT;
         bat.style.opacity = '0';
         sky.appendChild(bat);
+        // Its dark copy, for the moon
+        const shade = shades ? bat.cloneNode(true) as HTMLElement : undefined;
+        if (shade && shades) {
+            shade.className = 'awc-bat-shade';
+            shades.appendChild(shade);
+        }
 
-        const life = between(BAT_SEC);
         const spanX = (box.right - box.left) / 2;
         const spanY = (box.bottom - box.top) / 2;
         // Its loop: as wide and as tall as the sky allows, once round every two or three seconds (slower far off)
         const reachX = Math.min(between([32, 56]) * k, spanX * 0.8);
-        const reachY = Math.min(between([14, 26]) * k, spanY * 0.8);
-        const turn = (Math.PI * 2) / (between([2.2, 3]) / (far ? 0.7 : 1));
+        const reachY = Math.min(between([16, 28]) * k, spanY * 0.8);
+        // A wall's loop is larger and takes as much longer, so a bat is no faster there
+        const turn = (Math.PI * 2) / (between([1.9, 2.6]) * k / (far ? 0.7 : 1));
+        // A figure of eight: up and down in step with across, so it never turns both ways at once and hangs
         const startX = Math.random() * 6.28;
-        const startY = Math.random() * 6.28;
+        const startY = 2 * startX + (Math.random() < 0.5 ? 0 : Math.PI) + between([-0.5, 0.5]);
         // The point it loops round: in from the right edge, drifting, and out by the top or the right
         const home = { x: between([box.left + reachX, Math.max(box.left + reachX, box.right - reachX)]), y: between([box.top + reachY, Math.max(box.top + reachY, box.bottom - reachY)]) };
         const drift = { x: between([-15, 15]), y: between([-6, 6]) };
         const entry = { x: w + 30 + reachX, y: home.y };
         const exit = Math.random() < 0.5 ? { x: home.x, y: -30 - reachY } : { x: w + 30 + reachX, y: home.y };
+        // As long on its way in and out as the way is far, so it never darts
+        const edge = (way: number) => Math.max(BAT_EDGE_SEC, way / (BAT_EDGE_SPEED * k));
+        const inSec = edge(entry.x - home.x);
+        const outSec = edge(Math.hypot(exit.x - home.x, exit.y - home.y));
+        const life = inSec + between(BAT_SEC) + outSec;
         // Its jinks and its glides, at their times
         const jinks: { at: number; x: number; y: number }[] = [];
         for (let t = between([0.6, 1.4]); t < life; t += between([0.6, 1.4])) {
@@ -988,6 +1034,7 @@ class Overlay implements SeasonsOverlay {
         for (let t = between([1, 2]); t < life; t += between([1, 2])) glides.push(t);
         const ease = (u: number) => u * u * (3 - 2 * u);
         let lastX = entry.x;
+        let lastY = entry.y;
         let lastT = 0;
         let bank = 0;
 
@@ -996,14 +1043,16 @@ class Overlay implements SeasonsOverlay {
                 const t = tl.progress() * (wait + life) - wait;
                 if (t < 0) return;
                 // Where its loop's centre is: coming in, roaming, going out
-                const inn = ease(Math.min(1, t / BAT_EDGE_SEC));
-                const out = ease(Math.min(1, Math.max(0, (t - (life - BAT_EDGE_SEC)) / BAT_EDGE_SEC)));
+                const inn = ease(Math.min(1, t / inSec));
+                const out = ease(Math.min(1, Math.max(0, (t - (life - outSec)) / outSec)));
                 let cx = entry.x + (home.x + drift.x * t - entry.x) * inn;
                 let cy = entry.y + (home.y + drift.y * t - entry.y) * inn;
                 cx += (exit.x - cx) * out;
                 cy += (exit.y - cy) * out;
-                let x = cx + reachX * Math.sin(turn * t + startX);
-                let y = cy + reachY * Math.sin(turn * 2 * t + startY);
+                // Its loop opens as it arrives and closes as it leaves, so the two paces don't add up
+                const loop = inn * (1 - out);
+                let x = cx + reachX * loop * Math.sin(turn * t + startX);
+                let y = cy + reachY * loop * Math.sin(turn * 2 * t + startY);
                 for (const jink of jinks) {
                     const since = t - jink.at;
                     if (since < 0 || since > 0.36) continue;
@@ -1017,18 +1066,37 @@ class Overlay implements SeasonsOverlay {
                 if (!out) y = Math.max(box.top, y);
                 // It banks into its turns: by how fast it's going across
                 const dt = t - lastT;
+                if (dt > 0 && lastT > 0) {
+                    // No faster than a bat flies
+                    const most = BAT_TOP_SPEED * k * dt;
+                    const moved = Math.hypot(x - lastX, y - lastY);
+                    if (moved > most) {
+                        x = lastX + (x - lastX) * most / moved;
+                        y = lastY + (y - lastY) * most / moved;
+                    }
+                }
                 if (dt > 0) {
                     const lean = Math.max(-22, Math.min(22, ((x - lastX) / dt) / (reachX * turn || 1) * 22));
                     bank += (lean - bank) * Math.min(1, dt / 0.15);
                 }
                 lastX = x;
+                lastY = y;
                 lastT = t;
                 bat.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${bank.toFixed(1)}deg)`;
-                bat.classList.toggle('awc-glide', glides.some(g => t >= g && t < g + 0.3));
+                const gliding = glides.some(g => t >= g && t < g + 0.3);
+                bat.classList.toggle('awc-glide', gliding);
+                if (shade) {
+                    shade.style.transform = bat.style.transform;
+                    shade.style.opacity = bat.style.opacity;
+                    shade.classList.toggle('awc-glide', gliding);
+                }
             },
             onComplete: () => {
                 this.timelines.delete(tl);
                 bat.remove();
+                shade?.remove();
+                // The moon's window goes with the last of the flock
+                if (shades && !shades.childElementCount) shades.parentElement?.remove();
             },
         });
         // The tweens are its fades; the timeline is its clock, which the card pauses with every other
@@ -1341,7 +1409,9 @@ export function stringLights(width: number, snow = false, palette?: readonly Bul
         }
         const count = Math.max(2, Math.round(w / gap));
         for (let b = 0; b < count; b++) {
-            const bx = (b + 0.5) / count * w + (seeded(n * 3 + 7) - 0.5) * 4 * k;
+            // Lanterns hang less evenly than a string of bulbs, and no two are quite one size
+            const bx = (b + 0.5) / count * w + (seeded(n * 3 + 7) - 0.5) * (lantern ? 8 : 4) * k;
+            const size = lantern ? `--awc-s:${(0.92 + seeded(n * 23 + 9) * 0.16).toFixed(2)};` : '';
             const tilt = (seeded(n + 11) - 0.5) * 18;
             const blink = seeded(n * 5 + 3) < (lantern ? CANDLE_SHARE : BLINK_SHARE);
             const f = seeded(n * 7 + 5);
@@ -1350,7 +1420,7 @@ export function stringLights(width: number, snow = false, palette?: readonly Bul
                 const [glass, light, halo, heart] = palette[(first + n) % palette.length];
                 colour = `--awc-c:${glass};--awc-t:${light};--awc-h:${halo};--awc-w:${heart ?? light};`;
             }
-            inner += `<span class="awc-bulb${lantern ? ' awc-globe' : ''}${colour ? ' awc-dyed' : ''}${blink ? ' awc-blink' : ''}" style="left:${bx.toFixed(1)}px;top:${drop(bx / w).toFixed(1)}px;--awc-tilt:${tilt.toFixed(1)}deg;${colour}`
+            inner += `<span class="awc-bulb${lantern ? ' awc-globe' : ''}${colour ? ' awc-dyed' : ''}${blink ? ' awc-blink' : ''}" style="left:${bx.toFixed(1)}px;top:${drop(bx / w).toFixed(1)}px;--awc-tilt:${tilt.toFixed(1)}deg;${size}${colour}`
                 + `--awc-amp:${(0.7 + seeded(n * 13 + 1) * 0.45).toFixed(2)};--awc-gs:${(5.8 + seeded(n * 17 + 2) * 1.6).toFixed(1)}s;--awc-gd:${((seeded(n * 19 + 4) - 0.5) * 0.5).toFixed(2)}s;`
                 + `--awc-tw:${(blink ? (lantern ? 2.5 + f * 2 : 6 + f * 8) : 5 + f * 4).toFixed(1)}s;--awc-twd:${(-f * 9).toFixed(1)}s"><i class="awc-glass"></i><i class="awc-lit"></i>${snow ? '<i class="awc-cap awc-snow"></i>' : ''}</span>`;
             n++;

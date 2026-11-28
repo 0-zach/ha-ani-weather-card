@@ -203,6 +203,10 @@ a { color: inherit; }
     transition: color 0.2s ease;
 }
 .topnav a:hover { color: var(--text); }
+/* The last section link to join the bar steps out first, so the wordmark keeps its line */
+@media (max-width: 799px) {
+    .topnav a.nav-wider { display: none; }
+}
 
 /* ── Hero ────────────────────────────────────────────────────────────── */
 /* Two tracks, shared with the instrument below: the lede and the console

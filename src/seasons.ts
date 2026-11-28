@@ -98,6 +98,8 @@ export interface SeasonsOverlay {
     update(seasons: readonly Season[]): void;
     pause(): void;
     resume(): void;
+    /** The card restarts its weather and has killed every tween on it: take down what was crossing the sky, keep the rest */
+    land(): void;
     destroy(): void;
     /** Fly the season's fly-over, or fire its volley, now: the dev card's button (not in the first seasons bundles) */
     show?(): void;

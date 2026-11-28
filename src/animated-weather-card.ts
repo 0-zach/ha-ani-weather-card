@@ -1243,7 +1243,8 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
     clearAnimations() {
         this.animationController?.stopAllAnimations();
         this.stopPlanes();
-        this.stopSeasons();
+        // The lights and the settled snow stay through a new condition; update() follows once the weather has started
+        this.seasons?.land();
 
         // Kill GSAP tweens scoped to this card instance — defensive sweep for
         // tweens started outside the controller's per-type tracking.
@@ -1939,6 +1940,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         this.engineHours.stop();
         clearTimeout(this.engineTimer);
         this.engineTimer = undefined;
+        this.stopSeasons();
         this.clearAnimations();
         this.resizeObserver?.disconnect();
         this.resizeObserver = undefined;
