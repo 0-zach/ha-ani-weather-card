@@ -7,6 +7,7 @@ import {
 } from '../../src/sky';
 import { getMainCardStyles, CLOUD_OVERHANG_PX, UV_TINTS, AQI_TINTS, DEV_MARKER, SUN_TOP } from '../../src/styles/card';
 import { GLYPH_CONTRAST } from '../../src/fc-glyphs';
+import { AURORA_GREEN, AURORA_MAX } from '../../src/seasons-overlay';
 
 const text = oklchToSrgb(SKY_TEXT);
 
@@ -304,5 +305,19 @@ describe('the dev_mode marker', () => {
         for (const condition of SKY_CONDITIONS) for (const phase of SKY_PHASES) behind.push(sampleSkyAt(condition, phase, 0.96, 0.05));
         for (const bg of behind) expect(contrastRatio(hex(DEV_MARKER.text), composite(bg, ink, DEV_MARKER.alpha))).toBeGreaterThanOrEqual(4.5);
         expect(DEV_MARKER.fill).toBe(`rgba(${DEV_MARKER.ink.join(', ')}, ${DEV_MARKER.alpha})`);
+    });
+});
+
+describe('the aurora', () => {
+    // Its strongest light, three curtains at once at full strength, over the night skies that show it: the card's
+    // quiet text keeps AA where the aurora reaches (the upper two thirds of the card)
+    const green = AURORA_GREEN.split(',').map(v => Number(v) / 255) as [number, number, number];
+    it('leaves the quiet text at 4.5:1 under its brightest light', () => {
+        for (const condition of ['clear-night', 'partly-cloudy'] as const) {
+            for (const x of [0.04, 0.3, 0.55]) for (const y of [0.08, 0.2, 0.32, 0.44, 0.56, 0.66]) {
+                const lit = composite(sampleSkyAt(condition, 'night', x, y), green, AURORA_MAX);
+                expect(contrastRatio(rendered(lit, true), lit), `${condition} at ${x}, ${y}`).toBeGreaterThanOrEqual(4.5);
+            }
+        }
     });
 });

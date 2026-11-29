@@ -421,8 +421,11 @@ The weather card can dress for the season. It's off unless you turn it on, in th
 
 - **Christmas, 1 December to 6 January.** A string of warm white fairy lights hangs along the card's top edge, unlit by day and lit from dusk to dawn, and a gust of wind runs along it. While it really snows, snow settles on the string and banks up in a thin drift along the card's foot, and melts after it stops. On a night sky, a sleigh and its galloping team cross the moon now and then, its driver in his red hat, and more often on Christmas Eve night, when one bright star stands in a clear sky.
 - **Halloween, 25 to 31 October, and its night to six the next morning.** The string is orange lanterns, some flickering like candles. At dusk a few bats flit about the open sky, and now and then through the night. A witch on her broom crosses the moon, more often on Halloween night.
-- **Meteor showers: the Perseids on the nights of 12 and 13 August, and the Geminids on those of 13 and 14 December.** A shooting star crosses a clear or partly cloudy night sky now and then, each shower's out of its own part of the sky, as the real ones are. The Perseids are fast, long and shallow, and nearly one in three leaves a faint train; the Geminids are slower and steeper, and one in six does.
+- **Meteor showers: the Quadrantids on the nights of 3 and 4 January, the Perseids on those of 12 and 13 August, and the Geminids on those of 13 and 14 December.** A shooting star crosses a clear or partly cloudy night sky now and then, each shower's out of its own part of the sky, as the real ones are. The Perseids are fast, long and shallow, and nearly one in three leaves a faint train; the Geminids are slower and steeper; the Quadrantids come steeply down at a pace between the two.
 - **New Year, five minutes before midnight to twenty past.** Fireworks rise and break in the open sky beside the temperature, their stars trailing, falling and glittering out, dimmer under cloud.
+- **Your country's day, in the evening.** The same fireworks, a volley every quarter to half a minute once it's dark, on the national day of Home Assistant's country (Settings > System > General). Forty-five countries are in the table, the United Kingdom with Bonfire Night; a country that isn't has none. A card set to another place has no country of its own, since coordinates don't name one: give it `country: FR`.
+- **Lunar New Year and Diwali, in the evening.** Sky lanterns rise one after another into a night sky, the wind carrying them aside, small and faint by the time they're high. The dates are a table to 2035; Diwali is the day New Delhi keeps, which can be a day later than elsewhere.
+- **Midsummer's month: June, or December south of the equator.** Fireflies drift and flash in the open sky from dusk, each on its own beat, on a dry evening of 15 °C or more.
 
 ```yaml
 type: custom:animated-weather-card
@@ -431,9 +434,24 @@ sun_entity: sun.sun
 seasonal: auto
 ```
 
-Set `seasonal: christmas`, `seasonal: new_year`, `seasonal: halloween` or `seasonal: meteors` to show a season whatever the date, which is also how to try one out (by name, the meteor showers show whichever of the two is nearer in the year). Set `seasonal_lights_style: multi` for a string of colours in place of the warm white (at Halloween, orange and violet in place of the orange). `seasonal_lights`, `seasonal_snow`, `seasonal_flyovers` and `seasonal_sky` turn off the lights, the settled snow, the fly-overs (the sleigh, the witch and the bats), and the star with the shooting stars and the fireworks, one by one.
+Set `seasonal` to `christmas`, `new_year`, `halloween`, `meteors`, `national_day`, `lanterns` or `fireflies` to show that season whatever the date, which is also how to try one out (by name, the meteor showers show whichever shower is nearer in the year, and the fireflies come out whatever the thermometer says). Set `seasonal_lights_style: multi` for a string of colours in place of the warm white (at Halloween, orange and violet in place of the orange). `seasonal_lights`, `seasonal_snow`, `seasonal_flyovers` and `seasonal_sky` turn off the lights, the settled snow, the fly-overs (the sleigh, the witch, the bats and the fireflies), and the sky's own (the star, the shooting stars, the fireworks and the lanterns), one by one.
 
-The sleigh, the witch and the fireworks need a night sky that could show them (the bats a dusk or a night one), so there are none by day, in fog, in a storm or in heavy rain, and the star needs a clear one. The shooting stars need a clear or partly cloudy night. On the theme palette there are no fireworks, no shooting stars and no star, the compact strip has only the sleigh, where its text leaves it room, and a nightstand shows nothing at night. With `animate: false` or reduced motion the lights are lit and still, snow that's falling is settled at once, and nothing crosses the sky. The forecast card and the sun tracker have no seasons.
+The sleigh, the witch, the fireworks and the lanterns need a night sky that could show them (the bats and the fireflies a dusk or a night one), so there are none by day, in fog, in a storm or in heavy rain, and the star needs a clear one. The shooting stars need a clear or partly cloudy night. On the theme palette there are no fireworks, no shooting stars, no lanterns, no fireflies and no star, the compact strip has only the sleigh, where its text leaves it room, and a nightstand shows nothing at night. With `animate: false` or reduced motion the lights are lit and still, snow that's falling is settled at once, and nothing crosses the sky. The forecast card and the sun tracker have no seasons.
+
+#### The season's leaves
+
+The wind's leaves follow the year on every card, with nothing to turn on: amber and rust from September to November, and in spring, from March to May, pink blossom that falls slower than a leaf and flutters as it goes. South of the equator it's the other way round. In summer and winter they're the mixed leaves they always were.
+
+#### The aurora
+
+With Home Assistant's [Aurora integration](https://www.home-assistant.io/integrations/aurora/), a clear or partly cloudy night sky shows the aurora while there's a chance of seeing it where you are: curtains of green light with a little violet at their tops, swaying slowly behind everything else. Give the card the integration's sensor as `aurora_entity`. With its binary sensor the aurora shows while that's on; with its percentage, from 5%, brighter as the chance rises, and at its full light from 50%. It's real, so it needs no `seasonal`. Over the card's words the curtains are dimmer, so the text keeps its contrast. There's none on the theme palette.
+
+```yaml
+type: custom:animated-weather-card
+entity: weather.forecast_home
+sun_entity: sun.sun
+aurora_entity: binary_sensor.aurora_visibility_alert
+```
 
 ### The forecast and the clock
 
@@ -808,12 +826,14 @@ sunset_hour: 19
 | `plane_speed` | `1` | How fast planes cross, from `0.25` (a quarter of their usual pace) to `2`. The editor offers the usual pace, half and a quarter; faster is set in YAML |
 | `planes_on_load` | `false` | Also fly the planes already overhead when the dashboard opens, not only those that arrive |
 | `flight_label` | `flight` | What a plane's tag says: `flight` (the flight number and aircraft type), `route` ("Lisbon → Paris", or the airport codes on a narrow card) or `both` (the route, with the flight under it). A flight with no route keeps its number |
-| `seasonal` | `off` | Seasonal effects: `auto` follows the calendar where the card is (the meteor showers on the nights of 12 and 13 August and of 13 and 14 December, Halloween from 25 to 31 October, Christmas from 1 December to 6 January, the new year around midnight), and `christmas`, `new_year`, `halloween` or `meteors` shows that season whatever the date |
+| `seasonal` | `off` | Seasonal effects: `auto` follows the calendar where the card is (Christmas, Halloween, the new year, the meteor showers, your country's day, Lunar New Year and Diwali, and midsummer's fireflies, each on its own days), and `christmas`, `new_year`, `halloween`, `meteors`, `national_day`, `lanterns` or `fireflies` shows that season whatever the date |
 | `seasonal_lights` | `true` | With `seasonal`: the fairy lights along the card's top edge at Christmas and Halloween |
-| `seasonal_flyovers` | `true` | With `seasonal`: the sleigh that crosses a night sky at Christmas, and Halloween's witch and bats |
+| `seasonal_flyovers` | `true` | With `seasonal`: the sleigh that crosses a night sky at Christmas, Halloween's witch and bats, and midsummer's fireflies |
 | `seasonal_lights_style` | `warm` | The fairy lights: `warm` for one warm white, or `multi` for a string of red, amber, green and blue. At Halloween, `warm` is lantern orange and `multi` orange and violet |
 | `seasonal_snow` | `true` | With `seasonal`: while it snows at Christmas, snow settles on the lights and along the card's foot |
-| `seasonal_sky` | `true` | With `seasonal`: Christmas Eve's bright star, the meteor showers' shooting stars, and the fireworks in the night sky as the new year starts |
+| `seasonal_sky` | `true` | With `seasonal`: Christmas Eve's bright star, the meteor showers' shooting stars, the fireworks as the new year starts and on your country's day, and the sky lanterns of Lunar New Year and Diwali |
+| `country` | Home Assistant's | The card's country as a two-letter code, such as `FR`, for the fireworks on its national day. For a card set to another place with `latitude` and `longitude`, which has no country of its own |
+| `aurora_entity` | — | The Aurora integration's sensor. A clear or partly cloudy night shows the aurora while its binary sensor is on, or from 5% of its percentage, brighter as that rises. Needs no `seasonal` |
 | `color_palette` | `default` | `default` for the sky, or `theme` for your dashboard's colours |
 
 **Forecast and clock**
@@ -1086,7 +1106,7 @@ The dev card drives every Animated Weather card on its dashboard: they read its 
 - **Readings:** they fill the weather entity and every sensor a card names (temperature, humidity, wind and gusts, pressure, cloud cover, visibility, UV, rain, the moon), in your units. The rain rate is also the forecast's hour under way, and with the cloud cover, visibility and gusts it sets how much weather a card in auto mode shows.
 - **Forecast:** hours and days, days only, or none.
 - **Notes:** sample notes, or your own AI Task. Either way they stay apart from the notes your other screens show.
-- **Season** shows Christmas, the New Year, Halloween or the meteor showers on every card it drives, whatever the date and whatever the card's own `seasonal` says, and adds a button that flies the sleigh or the witch, fires a volley or sends a shooting star, at once. **Calendar** leaves each card its own.
+- **Season** shows Christmas, the New Year, Halloween, the meteor showers, a national day's fireworks, sky lanterns, fireflies or the aurora on every card it drives, whatever the date and whatever the card's own `seasonal` says, and where there's something to send, adds a button that does it at once: the sleigh, the witch, a volley, a shooting star, a lantern. **Calendar** leaves each card its own.
 - **Live** gives the cards your own weather back. **Fly a plane** and **Pause all** work on both.
 
 Every card on its simulated weather says **Simulated** in its corner, so none is taken for your real weather; on Live, the cards are yours and unmarked. Take the dev card off the dashboard and the cards are back on your weather. What it's set to stays in this browser. It's in YAML only, not the card picker, whose live preview would take over the dashboard behind it.

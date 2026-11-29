@@ -71,9 +71,13 @@ const SEASON_NOTES: Record<DevSeason, string> = {
     christmas: 'Fairy lights, snow that settles while it snows, the star on a clear night and the sleigh, on every card driven.',
     new_year: 'Fireworks over a night sky, on every card driven.',
     halloween: 'Lanterns, bats at dusk and at night, and the witch, on every card driven.',
-    meteors: 'Shooting stars over a clear or partly cloudy night, on every card driven: the Perseids or the Geminids, whichever is nearer the date above.',
+    meteors: 'Shooting stars over a clear or partly cloudy night, on every card driven: the shower nearest the date above.',
+    national_day: 'A fireworks display over a night sky, as on your country\'s day, on every card driven.',
+    lanterns: 'Sky lanterns rising in a night sky, as on Lunar New Year and Diwali, on every card driven.',
+    fireflies: 'Fireflies from dusk on under a dry sky, on every card driven.',
+    aurora: 'The aurora over a clear or partly cloudy night, on every card driven, whatever a card\'s sensor says.',
 };
-const SEASON_FLIES: Record<DevSeason, string> = { calendar: '', christmas: 'Fly the sleigh', new_year: 'Fire a volley', halloween: 'Fly the witch', meteors: 'Send a shooting star' };
+const SEASON_FLIES: Record<DevSeason, string> = { calendar: '', christmas: 'Fly the sleigh', new_year: 'Fire a volley', halloween: 'Fly the witch', meteors: 'Send a shooting star', national_day: 'Fire a volley', lanterns: 'Send up a lantern', fireflies: '', aurora: '' };
 
 const path = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
 const ICONS = {
@@ -190,7 +194,7 @@ class DevPanel implements DevCardView {
             </details>
             <section class="sec" data-sim>
               <h3 id="dc-season">Season</h3>
-              ${seg<DevSeason>('season', 'Season', [['calendar', 'Calendar'], ['christmas', 'Christmas'], ['new_year', 'New Year'], ['halloween', 'Halloween'], ['meteors', 'Meteor showers']])}
+              ${seg<DevSeason>('season', 'Season', [['calendar', 'Calendar'], ['christmas', 'Christmas'], ['new_year', 'New Year'], ['halloween', 'Halloween'], ['meteors', 'Meteor showers'], ['national_day', 'National day'], ['lanterns', 'Lanterns'], ['fireflies', 'Fireflies'], ['aurora', 'Aurora']])}
               <p class="r-hint season-note"></p>
             </section>
             <section class="sec pair" data-sim>
@@ -372,7 +376,7 @@ class DevPanel implements DevCardView {
         // A season by name shows on every card driven, whatever the date; its button flies or fires it now
         text(this.$('.season-note'), SEASON_NOTES[s.season]);
         const flies = this.$<HTMLButtonElement>('.fly-season');
-        flies.hidden = !sim || s.season === 'calendar';
+        flies.hidden = !sim || !SEASON_FLIES[s.season];
         text(this.$('.fly-season-label'), SEASON_FLIES[s.season]);
         const driven = w.driving().length;
         const mode = this.shell.devCardConfig?.cards === 'dev_mode' ? ' in dev mode' : '';

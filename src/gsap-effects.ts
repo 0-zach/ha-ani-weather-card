@@ -26,26 +26,34 @@ export function createGSAPLeaf(windLayer: Element, settings: any, scale: number,
     const isWeak = gust < 0.25;
     const isUpdraft = gust > 0.8 && startY > 100;
 
+    // The season's leaves, where the card says which (data-leaves): amber in autumn, blossom in spring
+    const season = cardElement.dataset.leaves;
+    const blossom = season === 'spring';
     leaf.style.position = 'absolute';
-    leaf.style.borderRadius = '0 100% 0 100%';
+    leaf.style.borderRadius = blossom ? '80% 20% 80% 20% / 70% 30% 70% 30%' : '0 100% 0 100%';
     leaf.style.transformOrigin = 'center';
-    leaf.style.boxShadow = '0 1px 3px rgba(0,0,0,0.3)';
+    leaf.style.boxShadow = blossom ? '0 1px 2px rgba(0,0,0,0.14)' : '0 1px 3px rgba(0,0,0,0.3)';
 
-    const leafSize = (Math.random() * 8 + 6) * scale;
-    leaf.style.width = leaf.style.height = leafSize + 'px';
+    // A petal is smaller than a leaf
+    const leafSize = (Math.random() * 8 + 6) * scale * (blossom ? 0.62 : 1);
+    leaf.style.width = leafSize + 'px';
+    leaf.style.height = (blossom ? leafSize * 0.8 : leafSize) + 'px';
 
-    const colors = ['#27ae60', '#2ecc71', '#16a085', '#f39c12', '#e67e22', '#e74c3c'];
+    const colors = blossom ? ['#ffe9f1', '#ffd3e2', '#ffc2d6']
+        : season === 'autumn' ? ['#e0a43a', '#d98a1f', '#e67e22', '#c0562b', '#b8432a', '#8f5a2a']
+            : ['#27ae60', '#2ecc71', '#16a085', '#f39c12', '#e67e22', '#e74c3c'];
     leaf.style.background = colors[Math.floor(Math.random() * colors.length)];
 
     const startX = -leafSize - 10;
     // Out past the right edge: onto the dashboard with spill, just behind
     // the frame without it.
     const exitX = cardWidth + (spill ? 60 + Math.random() * 80 : leafSize + 10);
-    const speed = (LEAF_SPEED[0] + Math.random() * (LEAF_SPEED[1] - LEAF_SPEED[0]))
+    // A petal is lighter than a leaf: it goes slower, and always sinks
+    const speed = blossom ? 70 + Math.random() * 60 : (LEAF_SPEED[0] + Math.random() * (LEAF_SPEED[1] - LEAF_SPEED[0]))
         * driftWindFactor(settings.windSpeed) * (isWeak ? 0.6 : 1);
     const duration = (exitX - startX) / speed;
     const edgeSec = Math.min(duration, (cardWidth - startX) / speed);
-    const rise = isUpdraft ? -(60 + Math.random() * 80) : isWeak ? 80 + Math.random() * 80 : (Math.random() - 0.5) * 80;
+    const rise = blossom ? 30 + Math.random() * 40 : isUpdraft ? -(60 + Math.random() * 80) : isWeak ? 80 + Math.random() * 80 : (Math.random() - 0.5) * 80;
 
     window.AnimatedWeatherCardGsap.set(leaf, { x: startX, y: startY, rotation: Math.random() * 360, opacity: 0 });
     windLayer.appendChild(leaf);
@@ -56,9 +64,18 @@ export function createGSAPLeaf(windLayer: Element, settings: any, scale: number,
             if (onRemove) onRemove(leaf);
         }
     });
-    tl.to(leaf, { opacity: 0.85, duration: 0.25, ease: 'power1.out' }, 0)
+    if (blossom) {
+        // It flutters as it falls: aside and back, turning its edge to us on the same beat
+        const beat = 0.6 + Math.random() * 0.3;
+        const beats = Math.max(1, Math.ceil(duration / beat) - 1);
+        const aside = 8 / leafSize * 100;
+        window.AnimatedWeatherCardGsap.set(leaf, { xPercent: -aside });
+        tl.to(leaf, { xPercent: aside, duration: beat, ease: 'sine.inOut', repeat: beats, yoyo: true }, 0)
+          .to(leaf, { scaleY: 0.25, duration: beat, ease: 'sine.inOut', repeat: beats, yoyo: true }, 0);
+    }
+    tl.to(leaf, { opacity: blossom ? 0.95 : 0.85, duration: 0.25, ease: 'power1.out' }, 0)
       .to(leaf, { x: exitX, duration, ease: 'none' }, 0)
-      .to(leaf, { y: startY + rise, duration, ease: isWeak ? 'sine.in' : 'sine.inOut' }, 0)
+      .to(leaf, { y: startY + rise, duration, ease: blossom ? 'none' : isWeak ? 'sine.in' : 'sine.inOut' }, 0)
       .to(leaf, { rotation: `+=${120 + Math.random() * 180}`, duration, ease: 'none' }, 0);
     if (spill && duration > edgeSec) {
         tl.to(leaf, { opacity: 0, duration: duration - edgeSec, ease: 'power1.in' }, edgeSec);

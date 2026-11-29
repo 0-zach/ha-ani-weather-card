@@ -200,6 +200,9 @@ export const ROWS: Readonly<Record<string, RowSpec>> = {
     seasonal_flyovers: { tier: 'all', keys: ['seasonal_flyovers'], when: seasonalOn },
     seasonal_sky: { tier: 'all', keys: ['seasonal_sky'], when: seasonalOn },
     seasonal_snow: { tier: 'all', keys: ['seasonal_snow'], when: seasonalOn },
+    // A card set to another place has no country of its own, so it asks for one
+    country: { tier: 'all', keys: ['country'], when: (c, x) => seasonalOn(c) && x.place },
+    aurora_entity: { tier: 'all', keys: ['aurora_entity'] },
 
     // Interactions
     actions: { tier: 'all', keys: ['tap_action', 'hold_action', 'double_tap_action'], changed: c => actionsChanged(c, tapDefault(c)) },
@@ -223,7 +226,7 @@ export const SECTIONS: Readonly<Record<string, readonly string[]>> = {
     sky: ['animate', 'spill_particles', 'lightning', 'auto_pause', 'sky_follows', 'day_hours', 'sun_entity', 'moon_entity', 'engine_mode', 'amounts'],
     colors: ['sky_colors', 'why_sky_colors_theme', 'ink_colors'],
     planes: ['flights_entity', 'plane_tags', 'plane_speed', 'planes_on_load'],
-    seasons: ['seasonal', 'seasonal_lights', 'seasonal_snow', 'seasonal_flyovers', 'seasonal_sky'],
+    seasons: ['seasonal', 'seasonal_lights', 'seasonal_snow', 'seasonal_flyovers', 'seasonal_sky', 'country', 'aurora_entity'],
     interactions: ['actions'],
     dev: ['dev_mode'],
 };

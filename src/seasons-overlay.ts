@@ -7,7 +7,7 @@
 // beside the words, never over them. They need a night sky that could show them; the still sky (reduced motion,
 // animate: false) keeps the lights, lit and still, and nothing else.
 
-import { christmasNight, halloweenNight, meteorShower, pastMidnight, seasonalOf, type Season, type SeasonsHost, type SeasonsOverlay, type ShowerName } from './seasons';
+import { christmasNight, halloweenNight, meteorShower, pastMidnight, seasonalOf, type SeasonEffect, type SeasonsHost, type SeasonsOverlay, type ShowerName } from './seasons';
 import type { GSAPTimeline } from './types';
 
 /**
@@ -109,6 +109,50 @@ const OPEN_SKIES = ['clear-night', 'sunny', 'partly-cloudy', 'cloudy', 'windy', 
 /** Under these the fireworks are dimmer */
 const VEILED_SKIES = ['cloudy', 'snowy', 'light-rain'];
 
+/** The fireworks' sky starts this far past the hero's lines, in px on a phone's card, so a burst doesn't crowd the temperature */
+const FIREWORKS_CLEAR_PX = 24;
+/** A national day's display: the seconds of dark between its phrases, as a town's is seen from a window */
+const DISPLAY_REST: [number, number] = [20, 40];
+/** A display comes in phrases: this many volleys, this many seconds apart, then the dark */
+const DISPLAY_PHRASE: [number, number] = [3, 5];
+const DISPLAY_BEAT: [number, number] = [2.5, 4];
+
+/** Sky lanterns: seconds between them (and before the first with the season set by name), and the most up at once */
+const LANTERN_GAP: [number, number] = [5, 14];
+const LANTERN_FIRST: [number, number] = [1.5, 4];
+const LANTERNS_MAX = 5;
+/** One's width in px on a phone's card (it's a third taller), how fast it rises in px a second, and how small it is by the top */
+const LANTERN_PX: [number, number] = [8, 13];
+const LANTERN_RISE: [number, number] = [8, 13];
+const LANTERN_FAR_SCALE = 0.6;
+/** The wind carries it sideways: px for each km/h over its whole rise, and no further than this share of the open sky */
+const LANTERN_DRIFT_PER_KMH = 2.2;
+const LANTERN_DRIFT_SHARE = 0.35;
+
+/** Fireflies: how many in a phone card's open sky, and the evening has to be this warm, in °C */
+const FIREFLIES: [number, number] = [5, 8];
+const FIREFLY_WARM_C = 15;
+/** Dry skies they'd be out under */
+const FIREFLY_SKIES = ['clear-night', 'sunny', 'partly-cloudy', 'cloudy'];
+
+/** The aurora shows among the stars: a clear night, or one with a little cloud */
+const AURORA_SKIES = ['clear-night', 'partly-cloudy'];
+/**
+ * Its curtains: where each stands, how wide and how far down it hangs (so the hem is uneven), as shares of the card
+ * and of the aurora's height, placed so no more than three overlap. One
+ * adds CURTAIN_LIGHT at its brightest, over open sky; one that stands over the card's words is dimmed to
+ * CURTAIN_DIM of that, so three of those at once add AURORA_MAX, which the contrast test holds the quiet text to
+ */
+const CURTAINS: readonly (readonly [left: number, width: number, height: number])[] = [[-6, 36, 92], [12, 34, 80], [31, 36, 94], [50, 34, 84], [68, 38, 100]];
+const CURTAIN_BASE = 0.22;
+const CURTAIN_RAYS = 0.3;
+export const CURTAIN_LIGHT = 1 - (1 - CURTAIN_BASE) * (1 - CURTAIN_RAYS);
+export const CURTAIN_DIM = 0.22;
+export const AURORA_MAX = 1 - (1 - CURTAIN_LIGHT * CURTAIN_DIM) ** 3;
+/** Its green, and the violet at its top, as red, green and blue */
+export const AURORA_GREEN = '120, 255, 170';
+const AURORA_VIOLET = '150, 110, 255';
+
 /** A shower's shooting stars need stars to shoot among: a clear night, or one with a little cloud */
 const METEOR_SKIES = ['clear-night', 'partly-cloudy'];
 /** Seconds between them: through the shower's nights, and with the season set by name (and before the first then) */
@@ -122,7 +166,7 @@ const METEOR_PAIR_SEC: [number, number] = [0.5, 1.6];
 const METEOR_PX: [number, number] = [56, 110];
 const METEOR_MIN_PX = 46;
 /** The shortest still takes this long, in seconds, or it's over before it's seen */
-const METEOR_MIN_SEC = 0.15;
+const METEOR_MIN_SEC = 0.22;
 /** It burns out this far short of the open sky's foot and its right edge, so they don't all end on one line */
 const METEOR_SHORT_PX = 8;
 /** No two alike: how bright each gets at its peak, and a second one close behind keeps this far from the first's track */
@@ -130,6 +174,8 @@ const METEOR_PEAK: [number, number] = [0.45, 1];
 const METEOR_APART_PX = 40;
 /** It keeps this many of the moon's radii from its middle, out of its halo, and this far in px from the hero's lines */
 const METEOR_MOON = 1.8;
+/** A bright one keeps further off, or it lights the moon's corner */
+const METEOR_MOON_BRIGHT = 3;
 const METEOR_WORDS_PX = 24;
 
 /**
@@ -149,10 +195,12 @@ interface Shower {
     train: number;
 }
 const SHOWER_OF: Record<ShowerName, Shower> = {
+    // The Quadrantids come steeply down from a radiant near the pole, at a middling pace, and few leave a train
+    quadrantids: { radiant: { x: 0.34, y: -1.1 }, speed: [290, 430], reach: 1, tail: 0.6, bright: 0.12, train: 0.9 },
     // The Geminids are slow for meteors, and steep from a radiant high overhead
-    geminids: { radiant: { x: 0.12, y: -0.55 }, speed: [300, 460], reach: 1, tail: 0.55, bright: 0.16, train: 1.1 },
+    geminids: { radiant: { x: 0.12, y: -0.55 }, speed: [240, 380], reach: 1, tail: 0.55, bright: 0.16, train: 1.1 },
     // The Perseids are fast, long and shallow, and known for their trains
-    perseids: { radiant: { x: -0.4, y: -0.2 }, speed: [430, 640], reach: 1.2, tail: 0.7, bright: 0.3, train: 1.7 },
+    perseids: { radiant: { x: -0.4, y: -0.2 }, speed: [340, 520], reach: 1.2, tail: 0.7, bright: 0.3, train: 1.7 },
 };
 
 /** The shells' colours (red, green, blue of each): gold, rose, blue and red, saturated enough to read as colour at 1 px */
@@ -396,6 +444,62 @@ const CSS = `
 @keyframes awc-ray-h { 0%, 100% { transform: scaleX(1); } 23% { transform: scaleX(0.84); } 31% { transform: scaleX(0.97); } 58% { transform: scaleX(0.8); } }
 @keyframes awc-star-glow { from { opacity: 0.75; } to { opacity: 1; } }
 
+/* A sky lantern: paper lit from inside, swaying a little as it rises; its flame flickers */
+.awc-skylantern { position: absolute; left: 0; top: 0; opacity: 0; will-change: transform, opacity; }
+.awc-skylantern i { position: absolute; display: block; }
+.awc-skylantern-sway { left: 0; top: 0; width: 100%; height: 100%; animation: awc-lantern-sway var(--awc-ls, 3.6s) ease-in-out infinite alternate; }
+.awc-skylantern-paper { left: 0; top: 0; width: 100%; height: 100%; border-radius: 46% 46% 30% 30% / 58% 58% 22% 22%; box-shadow: inset 0 -1px 0 #8a3414;
+  background: radial-gradient(ellipse 70% 55% at 50% 88%, #fff1c4 0%, rgba(255, 214, 130, 0.9) 35%, rgba(255, 214, 130, 0) 75%), linear-gradient(to top, #ffb04a 0%, #f08332 55%, #c9541f 100%); }
+.awc-skylantern-glow { left: 50%; top: 62%; width: 320%; height: 240%; margin: -120% 0 0 -160%; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 170, 80, 0.34) 0%, rgba(255, 170, 80, 0.1) 40%, transparent 70%); animation: awc-lantern-flame var(--awc-lf, 0.7s) linear infinite alternate; }
+@keyframes awc-lantern-sway { from { transform: translateX(calc(var(--awc-lx, 1.5px) * -1)) rotate(calc(var(--awc-lr, 3deg) * -1)); } to { transform: translateX(var(--awc-lx, 1.5px)) rotate(var(--awc-lr, 3deg)); } }
+@keyframes awc-lantern-flame { 0% { opacity: 0.8; } 22% { opacity: 1; } 47% { opacity: 0.86; } 71% { opacity: 0.97; } 100% { opacity: 0.78; } }
+.awc-seasons[data-still] .awc-skylantern i { animation: none; }
+
+/* Fireflies: each drifts about its own place and flashes on its own beat, a quick rise and a slower fall */
+.awc-fireflies { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity 3s ease; }
+.awc-fireflies[data-on] { opacity: 1; }
+.awc-firefly { position: absolute; width: 0; height: 0; animation: awc-firefly-x var(--awc-dx-s, 9s) ease-in-out infinite alternate; animation-delay: var(--awc-dd, 0s); }
+.awc-firefly i { position: absolute; display: block; }
+.awc-firefly-y { left: 0; top: 0; animation: awc-firefly-y var(--awc-dy-s, 7s) ease-in-out infinite alternate; animation-delay: var(--awc-dd, 0s); }
+.awc-firefly-light { left: 0; top: 0; width: calc(7px * var(--awc-fk, 1)); height: calc(7px * var(--awc-fk, 1)); margin: calc(-3.5px * var(--awc-fk, 1)) 0 0 calc(-3.5px * var(--awc-fk, 1)); border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, #fbffd8 0%, #e6f28a 16%, rgba(214, 240, 110, 0.32) 30%, rgba(214, 240, 110, 0.1) 55%, transparent 72%);
+  animation: var(--awc-fn, awc-firefly-flash-6) var(--awc-fs, 6s) linear infinite; animation-delay: var(--awc-fd, 0s); }
+.awc-firefly-z { left: 0; top: 0; animation: awc-firefly-z var(--awc-dz-s, 3.4s) ease-in-out infinite alternate; }
+@keyframes awc-firefly-z { from { transform: translate(-3px, 1.5px); } to { transform: translate(3px, -1.5px); } }
+@keyframes awc-firefly-x { from { transform: translateX(calc(var(--awc-dx, 14px) * -1)); } to { transform: translateX(var(--awc-dx, 14px)); } }
+@keyframes awc-firefly-y { from { transform: translateY(calc(var(--awc-dy, 8px) * -1)); } to { transform: translateY(var(--awc-dy, 8px)); } }
+@keyframes awc-firefly-flash-4 { 0%, 82.5% { opacity: 0; transform: translate(0, 0); } 85.5% { opacity: 1; transform: translate(0.6px, -1.6px); } 90.0% { opacity: 1; transform: translate(1.6px, -3.6px); } 100% { opacity: 0; transform: translate(-0.4px, -5px); } }
+@keyframes awc-firefly-flash-5 { 0%, 86.0% { opacity: 0; transform: translate(0, 0); } 88.4% { opacity: 1; transform: translate(0.6px, -1.6px); } 92.0% { opacity: 1; transform: translate(1.6px, -3.6px); } 100% { opacity: 0; transform: translate(-0.4px, -5px); } }
+@keyframes awc-firefly-flash-6 { 0%, 88.3% { opacity: 0; transform: translate(0, 0); } 90.3% { opacity: 1; transform: translate(0.6px, -1.6px); } 93.3% { opacity: 1; transform: translate(1.6px, -3.6px); } 100% { opacity: 0; transform: translate(-0.4px, -5px); } }
+@keyframes awc-firefly-flash-7 { 0%, 90.0% { opacity: 0; transform: translate(0, 0); } 91.7% { opacity: 1; transform: translate(0.6px, -1.6px); } 94.3% { opacity: 1; transform: translate(1.6px, -3.6px); } 100% { opacity: 0; transform: translate(-0.4px, -5px); } }
+@keyframes awc-firefly-flash-8 { 0%, 91.2% { opacity: 0; transform: translate(0, 0); } 92.8% { opacity: 1; transform: translate(0.6px, -1.6px); } 95.0% { opacity: 1; transform: translate(1.6px, -3.6px); } 100% { opacity: 0; transform: translate(-0.4px, -5px); } }
+@keyframes awc-firefly-flash-9 { 0%, 92.2% { opacity: 0; transform: translate(0, 0); } 93.6% { opacity: 1; transform: translate(0.6px, -1.6px); } 95.6% { opacity: 1; transform: translate(1.6px, -3.6px); } 100% { opacity: 0; transform: translate(-0.4px, -5px); } }
+
+/* The aurora: curtains of green light, brightest along their lower edge, with rays rising to a little violet; they sway and breathe, behind everything in the sky */
+.awc-aurora { position: absolute; left: 0; right: 0; top: 0; height: 66%; opacity: 0; transition: opacity 6s ease; overflow: hidden; }
+.awc-aurora i { position: absolute; display: block; }
+.awc-curtain { top: 0; transition: opacity 3s ease; }
+.awc-curtain-light { left: 0; right: 0; top: 0; bottom: 0; will-change: transform, opacity;
+  animation: awc-aurora-sway var(--awc-as, 23s) ease-in-out infinite alternate, awc-aurora-breathe var(--awc-ab, 9s) ease-in-out infinite alternate; animation-delay: var(--awc-ad, 0s); }
+/* Its light, stretching on its own beat: green, brightest along its lower edge, a little violet at its top */
+.awc-curtain-glow { left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; transform-origin: 50% 0; will-change: transform;
+  background: linear-gradient(to bottom, rgba(${AURORA_VIOLET}, 0) 0%, rgba(${AURORA_VIOLET}, ${(CURTAIN_BASE * 0.3).toFixed(3)}) 14%, rgba(${AURORA_GREEN}, ${(CURTAIN_BASE * 0.4).toFixed(3)}) 42%, rgba(${AURORA_GREEN}, ${(CURTAIN_BASE * 0.75).toFixed(3)}) 68%, rgba(${AURORA_GREEN}, ${CURTAIN_BASE}) 80%, rgba(${AURORA_GREEN}, ${(CURTAIN_BASE * 0.3).toFixed(3)}) 86%, rgba(${AURORA_GREEN}, 0) 91%);
+  -webkit-mask: radial-gradient(ellipse 50% 64% at 50% 56%, #000 0%, rgba(0, 0, 0, 0.8) 38%, rgba(0, 0, 0, 0.3) 70%, transparent 100%);
+  mask: radial-gradient(ellipse 50% 64% at 50% 56%, #000 0%, rgba(0, 0, 0, 0.8) 38%, rgba(0, 0, 0, 0.3) 70%, transparent 100%);
+  animation: awc-aurora-stretch var(--awc-ah, 15s) ease-in-out infinite alternate; animation-delay: var(--awc-ad, 0s); }
+/* Its rays: two layers of uneven upright streaks, of different widths, drifting opposite ways along the curtain, fading out upward as it does */
+.awc-rays { left: -20%; width: 140%; top: 0; height: 90%; will-change: transform; background: repeating-linear-gradient(90deg, rgba(${AURORA_GREEN}, 0) 0, rgba(${AURORA_GREEN}, ${(CURTAIN_RAYS / 2).toFixed(3)}) 11px, rgba(${AURORA_GREEN}, ${(CURTAIN_RAYS / 8).toFixed(3)}) 24px, rgba(${AURORA_GREEN}, ${(CURTAIN_RAYS / 2.6).toFixed(3)}) 36px, rgba(${AURORA_GREEN}, 0) 53px);
+  -webkit-mask: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.45) 40%, #000 88%, transparent 100%);
+  mask: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.45) 40%, #000 88%, transparent 100%);
+  animation: awc-aurora-rays var(--awc-ar, 31s) ease-in-out infinite alternate; animation-delay: var(--awc-ad, 0s); }
+.awc-rays + .awc-rays { background: repeating-linear-gradient(90deg, rgba(${AURORA_GREEN}, 0) 0, rgba(${AURORA_GREEN}, ${(CURTAIN_RAYS / 2.4).toFixed(3)}) 19px, rgba(${AURORA_GREEN}, 0) 41px, rgba(${AURORA_GREEN}, ${(CURTAIN_RAYS / 2).toFixed(3)}) 63px, rgba(${AURORA_GREEN}, 0) 89px); animation-direction: alternate-reverse; animation-duration: calc(var(--awc-ar, 31s) * 1.3); }
+@keyframes awc-aurora-sway { from { transform: translateX(-7%) skewX(-6deg); } to { transform: translateX(7%) skewX(6deg); } }
+@keyframes awc-aurora-stretch { from { transform: scaleY(0.88); } to { transform: scaleY(1.08); } }
+@keyframes awc-aurora-breathe { from { opacity: 0.5; } to { opacity: 1; } }
+@keyframes awc-aurora-rays { from { transform: translateX(-9%); } to { transform: translateX(9%); } }
+.awc-seasons[data-still] .awc-aurora i { animation: none; }
+
 /* A shooting star: the bright end of a streak that tapers to nothing behind it, turned about its head; a bright one's train stays a moment */
 .awc-meteor { position: absolute; left: 0; top: 0; height: calc(1.6px * var(--awc-mk, 1)); margin-top: calc(-0.8px * var(--awc-mk, 1)); opacity: 0; will-change: transform, opacity; }
 .awc-meteor i { position: absolute; display: block; }
@@ -406,7 +510,7 @@ const CSS = `
 .awc-meteor[data-bright] { height: calc(2.4px * var(--awc-mk, 1)); margin-top: calc(-1.2px * var(--awc-mk, 1)); }
 .awc-meteor[data-bright] .awc-meteor-head { right: calc(-1.4px * var(--awc-mk, 1)); width: calc(3.5px * var(--awc-mk, 1)); height: calc(3.5px * var(--awc-mk, 1)); margin-top: calc(-1.75px * var(--awc-mk, 1)); }
 .awc-meteor-train { position: absolute; left: 0; top: 0; height: 1px; margin-top: -0.5px; opacity: 0; will-change: transform, opacity;
-  background: linear-gradient(90deg, rgba(196, 236, 218, 0) 0%, rgba(196, 236, 218, 0.5) 30%, rgba(196, 236, 218, 0.5) 85%, rgba(196, 236, 218, 0) 100%); }
+  background: linear-gradient(90deg, rgba(170, 240, 205, 0) 0%, rgba(170, 240, 205, 0.5) 30%, rgba(170, 240, 205, 0.5) 85%, rgba(170, 240, 205, 0) 100%); }
 
 /* The sleigh: pale against the sky, and a dark shape where it crosses the moon */
 .awc-sleigh { position: absolute; top: 0; left: 0; color: #c9d3ea; will-change: transform, opacity; }
@@ -489,7 +593,7 @@ const RISE_SEC = 0.9;
 const HUSH_SEC = 0.08;
 
 class Overlay implements SeasonsOverlay {
-    private seasons: readonly Season[] = [];
+    private seasons: readonly SeasonEffect[] = [];
     private root?: HTMLElement;
     /** The lights' own root, beside the animation layer, in front of the clouds */
     private front?: HTMLElement;
@@ -507,6 +611,15 @@ class Overlay implements SeasonsOverlay {
     private flocked = false;
     private volleyTimer?: number;
     private meteorTimer?: number;
+    private lanternTimer?: number;
+    /** Volleys left in the display's phrase */
+    private phrase = 0;
+    /** A lantern has gone up: with the season set by name, the first rises sooner than the rest */
+    private risen = false;
+    private fireflies?: HTMLElement;
+    /** What the fireflies were made for: the open sky they keep to */
+    private flies = '';
+    private aurora?: HTMLElement;
     /** A shooting star has crossed: with the season set by name, the first comes sooner than the rest */
     private shot = false;
     /** The last one's start, its way and when, so a second close behind doesn't run beside it */
@@ -525,7 +638,7 @@ class Overlay implements SeasonsOverlay {
 
     constructor(private readonly host: SeasonsHost) {}
 
-    update(seasons: readonly Season[]): void {
+    update(seasons: readonly SeasonEffect[]): void {
         this.seasons = [...seasons];
         if (!this.seasons.length) { this.clear(); return; }
         if (!this.mount()) return;
@@ -539,6 +652,9 @@ class Overlay implements SeasonsOverlay {
         this.syncBats();
         this.syncFireworks();
         this.syncMeteors();
+        this.syncLanterns();
+        this.syncFireflies();
+        this.syncAurora();
     }
 
     /** The card pauses its own tweens; what waits here is the next pass, the next volley and the fireworks' own clock */
@@ -555,7 +671,7 @@ class Overlay implements SeasonsOverlay {
     land(): void {
         this.timelines.forEach(tl => tl.kill());
         this.timelines.clear();
-        this.sky?.querySelectorAll('.awc-sleigh, .awc-bat, .awc-moon-clip, .awc-meteor, .awc-meteor-train').forEach(el => el.remove());
+        this.sky?.querySelectorAll('.awc-sleigh, .awc-bat, .awc-moon-clip, .awc-meteor, .awc-meteor-train, .awc-skylantern').forEach(el => el.remove());
     }
 
     destroy(): void {
@@ -570,8 +686,9 @@ class Overlay implements SeasonsOverlay {
     show(): void {
         if (this.seasons.includes('christmas')) this.fly(SLEIGH);
         else if (this.seasons.includes('halloween') && !this.fly(WITCH)) this.flyBats();
-        if (this.seasons.includes('new_year')) this.volley();
+        if (this.seasons.includes('new_year') || this.seasons.includes('national_day')) this.volley();
         if (this.shower()) this.meteor();
+        if (this.seasons.includes('lanterns')) this.lantern();
     }
 
     /** Say something of both roots, the sky's and the lights' */
@@ -611,7 +728,7 @@ class Overlay implements SeasonsOverlay {
         this.sky = sky;
         this.lights = lights;
         this.strung = '';
-        const again = () => { this.syncLights(); this.syncSky(); this.veilStars(); };
+        const again = () => { this.syncLights(); this.syncSky(); this.syncFireflies(); this.syncAurora(); this.veilStars(); };
         if (typeof ResizeObserver !== 'undefined') {
             this.observer = new ResizeObserver(again);
             this.observer.observe(front);
@@ -644,6 +761,9 @@ class Overlay implements SeasonsOverlay {
         this.flown = false;
         this.flocked = false;
         this.shot = false;
+        this.risen = false;
+        this.fireflies = this.aurora = undefined;
+        this.flies = '';
         this.lastMeteor = undefined;
         this.sleighDue = undefined;
     }
@@ -653,7 +773,8 @@ class Overlay implements SeasonsOverlay {
         clearTimeout(this.batTimer);
         clearTimeout(this.volleyTimer);
         clearTimeout(this.meteorTimer);
-        this.meteorTimer = undefined;
+        clearTimeout(this.lanternTimer);
+        this.meteorTimer = this.lanternTimer = undefined;
         this.shellTimers.forEach(t => clearTimeout(t));
         this.shellTimers.clear();
         cancelAnimationFrame(this.frame);
@@ -1233,9 +1354,9 @@ class Overlay implements SeasonsOverlay {
         const bright = Math.random() < shower.bright;
         const last = this.lastMeteor && performance.now() - this.lastMeteor.at < 2500 ? this.lastMeteor : undefined;
         let length = between(METEOR_PX) * k * shower.reach * (bright ? 1.35 : 1);
-        for (let attempt = 0; attempt < 14; attempt++) {
+        for (let attempt = 0; attempt < 20; attempt++) {
             // Where no start has room for it, a shorter one
-            if (attempt > 5) length = Math.max(METEOR_MIN_PX * k, length * 0.9);
+            if (attempt > 9) length = Math.max(METEOR_MIN_PX * k, length * 0.9);
             // It starts in the upper part of the open sky, goes on the way it came, and burns out inside it
             const sx = between([left, right - 24]);
             const sy = between([open.top, open.top + (open.bottom - open.top) * 0.55]);
@@ -1250,7 +1371,7 @@ class Overlay implements SeasonsOverlay {
             if (moon) {
                 // How near its way passes the moon's middle
                 const along = Math.max(0, Math.min(length, (moon.x - sx) * ux + (moon.y - sy) * uy));
-                if (Math.hypot(sx + ux * along - moon.x, sy + uy * along - moon.y) < moon.r * METEOR_MOON) continue;
+                if (Math.hypot(sx + ux * along - moon.x, sy + uy * along - moon.y) < moon.r * (bright ? METEOR_MOON_BRIGHT : METEOR_MOON)) continue;
             }
             // And of the track of one that has only just gone
             if (last && Math.abs((sx - last.x) * last.uy - (sy - last.y) * last.ux) < METEOR_APART_PX * k) continue;
@@ -1311,11 +1432,190 @@ class Overlay implements SeasonsOverlay {
         return false;
     }
 
+    // Sky lanterns
+
+    /** A lantern now and then, a few up at once, on the festival's evening under a night sky */
+    private syncLanterns(): void {
+        const config = this.host.config();
+        const want = this.seasons.includes('lanterns') && config?.seasonal_sky !== false && !this.host.still()
+            && config?.color_palette !== 'theme' && !this.compact();
+        if (!want || this.host.paused()) {
+            clearTimeout(this.lanternTimer);
+            this.lanternTimer = undefined;
+            return;
+        }
+        if (this.lanternTimer !== undefined) return;
+        const first = seasonalOf(config?.seasonal) === 'lanterns' && !this.risen;
+        this.lanternTimer = window.setTimeout(() => {
+            this.lanternTimer = undefined;
+            if (this.lantern()) this.risen = true;
+            this.syncLanterns();
+        }, between(first ? LANTERN_FIRST : LANTERN_GAP) * 1000);
+    }
+
+    /**
+     * One sky lantern: it comes up into the open sky from its foot, rises slowly, the wind carrying it aside, and
+     * grows small and faint as it climbs, gone before the lights. A small one is further off, and slower
+     */
+    private lantern(): boolean {
+        const gsap = window.AnimatedWeatherCardGsap;
+        const sky = this.sky;
+        const config = this.host.config();
+        if (!gsap || !sky || this.host.paused() || this.host.still() || !this.openNight()) return false;
+        if (config?.seasonal_sky === false || config?.color_palette === 'theme' || this.compact()) return false;
+        if (sky.querySelectorAll('.awc-skylantern').length >= LANTERNS_MAX) return false;
+        const { w, h } = this.size();
+        const k = lightsScale(w);
+        const readings = this.host.element.querySelector('.weather-attributes, .fw-next')?.getBoundingClientRect();
+        const open = this.openSky(sky, LIGHTS_REACH_PX * k + 6, readings?.height ? readings.top - sky.getBoundingClientRect().top - 10 : h * 0.6, w);
+        const left = Math.max(open.left, w * 0.3) + 8;
+        const right = w - 14;
+        const rise = open.bottom - open.top;
+        if (right - left < 50 || rise < 40) return false;
+        const moon = this.moonDisc(sky);
+        // Not while the last one is still near the foot: two level with each other read as a pair
+        const y0 = open.bottom - LANTERN_PX[1] * k * 1.34;
+        for (const up of sky.querySelectorAll('.awc-skylantern')) if (y0 - Number(gsap.getProperty(up, 'y')) < LANTERN_PX[1] * k * 1.34 * 1.5) return false;
+        // The wind's way, and a little of its own
+        const blown = Math.max(-1, Math.min(1, this.host.wind() * LANTERN_DRIFT_PER_KMH / ((right - left) * LANTERN_DRIFT_SHARE))) * (right - left) * LANTERN_DRIFT_SHARE;
+        for (let attempt = 0; attempt < 10; attempt++) {
+            const width = between(LANTERN_PX) * k;
+            const drift = blown + between([-10, 10]) * k;
+            const x0 = between([left, right - width]);
+            const x1 = x0 + drift;
+            if (x1 < left || x1 > right - width) continue;
+            // Clear of the lines beside its way, and of the moon
+            if (Math.min(x0, x1) < this.textEndX(sky, open.top, open.bottom) + 10) continue;
+            if (moon && Math.abs((x0 + x1) / 2 + width / 2 - moon.x) < moon.r * 1.8 + Math.abs(drift) / 2) continue;
+            // A small one is further off: fainter, and slower
+            const near = (width / k - LANTERN_PX[0]) / (LANTERN_PX[1] - LANTERN_PX[0]);
+            const sec = rise / (between(LANTERN_RISE) * k * (0.7 + 0.3 * near));
+            const el = document.createElement('div');
+            el.className = 'awc-skylantern';
+            el.style.width = `${width.toFixed(1)}px`;
+            el.style.height = `${(width * 1.34).toFixed(1)}px`;
+            el.style.setProperty('--awc-ls', `${between([2.8, 4.4]).toFixed(1)}s`);
+            el.style.setProperty('--awc-lf', `${between([0.5, 0.9]).toFixed(2)}s`);
+            el.style.setProperty('--awc-lx', `${between([1, 3]).toFixed(1)}px`);
+            el.style.setProperty('--awc-lr', `${between([2, 5]).toFixed(1)}deg`);
+            el.innerHTML = '<i class="awc-skylantern-sway"><i class="awc-skylantern-glow"></i><i class="awc-skylantern-paper"></i></i>';
+            sky.appendChild(el);
+            gsap.set(el, { x: x0, y: y0, scale: 1, opacity: 0, transformOrigin: '50% 50%' });
+            const tl = gsap.timeline({
+                onComplete: () => {
+                    this.timelines.delete(tl);
+                    el.remove();
+                },
+            });
+            // It slows as it gets high, as anything far off seems to
+            tl.to(el, { y: open.top, duration: sec, ease: 'power1.out' }, 0)
+              .to(el, { x: x1, duration: sec, ease: 'sine.inOut' }, 0)
+              .to(el, { scale: LANTERN_FAR_SCALE, duration: sec, ease: 'none' }, 0)
+              .to(el, { opacity: 0.55 + 0.4 * near, duration: 1.6, ease: 'power1.out' }, 0)
+              .to(el, { opacity: 0, duration: sec * 0.3, ease: 'power1.in' }, sec * 0.55);
+            this.timelines.add(tl);
+            return true;
+        }
+        return false;
+    }
+
+    // Fireflies
+
+    /** Fireflies in the open sky on a warm evening of midsummer's month: there while it lasts, each on its own beat */
+    private syncFireflies(): void {
+        const sky = this.sky;
+        const card = this.card();
+        if (!sky || !card) return;
+        const config = this.host.config();
+        const named = seasonalOf(config?.seasonal) === 'fireflies';
+        const warmth = this.host.celsius?.();
+        const want = this.seasons.includes('fireflies') && config?.seasonal_flyovers !== false && !this.host.still() && !this.quiet()
+            && config?.color_palette !== 'theme' && !this.compact()
+            // From dusk on, under a dry sky, and on a warm evening (by name, whatever the thermometer says)
+            && (this.host.night() || card.dataset.phase === 'dusk') && FIREFLY_SKIES.some(c => card.classList.contains(c))
+            && (named || warmth === undefined || warmth >= FIREFLY_WARM_C);
+        const { w, h } = this.size();
+        const k = lightsScale(w);
+        const readings = this.host.element.querySelector('.weather-attributes, .fw-next')?.getBoundingClientRect();
+        const open = want ? this.openSky(sky, h * 0.22, readings?.height ? readings.top - sky.getBoundingClientRect().top - 12 : h * 0.6, w) : undefined;
+        const left = open ? Math.round(Math.max(open.left, w * 0.3) + 22 * k) : 0;
+        const right = Math.round(w - 22 * k);
+        const made = open && right - left > 40 && open.bottom - open.top > 30 ? `${left}|${right}|${Math.round(open.top)}|${Math.round(open.bottom)}` : '';
+        if (made === this.flies && (!made || this.fireflies?.isConnected)) return;
+        this.flies = made;
+        this.fireflies?.remove();
+        this.fireflies = undefined;
+        if (!made || !open) return;
+        const box = document.createElement('div');
+        box.className = 'awc-fireflies';
+        const count = Math.round(between(FIREFLIES) * (k > 1.3 ? 1.6 : 1));
+        let html = '';
+        for (let i = 0; i < count; i++) {
+            const x = between([left, right]);
+            // Low in the open sky, under the stars, where they'd be
+            const y = between([open.bottom - (open.bottom - open.top) * 0.4, open.bottom - 8 * k]);
+            // Each wanders about its place and flashes on its own beat; a small one is further off
+            const size = between([0.6, 1.1]) * k;
+            // A short flash whatever its beat, every four to nine seconds, and no two on the same one
+            const cycle = 4 + Math.floor(Math.random() * 6);
+            const wander = between([7, 13]);
+            html += `<i class="awc-firefly" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;--awc-dx:${(between([8, 18]) * k).toFixed(1)}px;--awc-dy:${(between([3, 7]) * k).toFixed(1)}px;`
+                + `--awc-dx-s:${wander.toFixed(1)}s;--awc-dy-s:${between([5, 9]).toFixed(1)}s;--awc-dz-s:${(wander / 2.3).toFixed(1)}s;--awc-dd:${(-Math.random() * 12).toFixed(1)}s;`
+                + `--awc-fn:awc-firefly-flash-${cycle};--awc-fs:${cycle}s;--awc-fd:${(-((i + Math.random() * 0.6) / count) * cycle).toFixed(1)}s;--awc-fk:${size.toFixed(2)}">`
+                + '<i class="awc-firefly-y"><i class="awc-firefly-z"><i class="awc-firefly-light"></i></i></i></i>';
+        }
+        box.innerHTML = html;
+        sky.appendChild(box);
+        this.fireflies = box;
+        // Shown a frame after they're placed, so they come out of the dusk
+        requestAnimationFrame(() => { if (box.isConnected) box.setAttribute('data-on', ''); });
+    }
+
+    // The aurora
+
+    /** The aurora, as strong as the card's sensor says, over a night sky that could show it */
+    private syncAurora(): void {
+        const sky = this.sky;
+        const card = this.card();
+        if (!sky || !card) return;
+        const strength = this.seasons.includes('aurora') ? Math.max(0, Math.min(1, this.host.aurora?.() ?? 0.6)) : 0;
+        const on = strength > 0 && this.host.config()?.color_palette !== 'theme' && this.host.night() && !this.quiet()
+            && AURORA_SKIES.some(c => card.classList.contains(c));
+        if (!on) {
+            const gone = this.aurora;
+            if (!gone) return;
+            this.aurora = undefined;
+            gone.style.opacity = '0';
+            // It fades out as it faded in
+            window.setTimeout(() => gone.remove(), 6200);
+            return;
+        }
+        if (!this.aurora?.isConnected) {
+            const aurora = document.createElement('div');
+            aurora.className = 'awc-aurora';
+            aurora.innerHTML = CURTAINS.map(([left, width, height], i) => `<i class="awc-curtain" style="left:${left}%;width:${width}%;height:${height}%;opacity:${CURTAIN_DIM};--awc-as:${(17 + seeded(i * 7 + 1) * 14).toFixed(1)}s;--awc-ah:${(11 + seeded(i * 13 + 4) * 8).toFixed(1)}s;--awc-ab:${(7 + seeded(i * 5 + 3) * 7).toFixed(1)}s;--awc-ar:${(24 + seeded(i * 11 + 5) * 16).toFixed(1)}s;--awc-ad:${(-seeded(i * 3 + 2) * 20).toFixed(1)}s"><i class="awc-curtain-light"><i class="awc-curtain-glow"><i class="awc-rays"></i><i class="awc-rays"></i></i></i></i>`).join('');
+            // Behind everything else in the season's sky
+            sky.insertBefore(aurora, sky.firstChild);
+            this.aurora = aurora;
+            requestAnimationFrame(() => { if (aurora.isConnected && this.aurora === aurora) aurora.style.opacity = aurora.dataset.light ?? '1'; });
+        }
+        // A curtain over the card's words is dimmed, so the quiet text keeps its contrast; one over open sky is at its full light
+        const { w, h } = this.size();
+        const words = this.textEndX(sky, 0, h * 0.66);
+        this.aurora.querySelectorAll<HTMLElement>('.awc-curtain').forEach((curtain, i) => {
+            curtain.style.opacity = (CURTAINS[i][0] / 100 * w < words ? CURTAIN_DIM : 1).toString();
+        });
+        // As bright as it's strong: faint at the sensor's first word of it
+        const light = (0.35 + 0.65 * strength).toFixed(2);
+        this.aurora.dataset.light = light;
+        if (this.aurora.style.opacity) this.aurora.style.opacity = light;
+    }
+
     // The fireworks
 
     private syncFireworks(): void {
         const config = this.host.config();
-        const want = this.seasons.includes('new_year') && config?.seasonal_sky !== false && !this.host.still()
+        const want = (this.seasons.includes('new_year') || this.seasons.includes('national_day')) && config?.seasonal_sky !== false && !this.host.still()
             // A theme's plain background has no night sky to light, and the strip no room
             && config?.color_palette !== 'theme' && !this.compact();
         if (!want || this.host.paused()) {
@@ -1334,7 +1634,14 @@ class Overlay implements SeasonsOverlay {
     /** Seconds of dark sky before the next volley: the early few before midnight, the show after it, a preview by name */
     private rest(): number {
         const date = this.host.date();
-        if (seasonalOf(this.host.config()?.seasonal) === 'new_year') return between(this.shells.length || this.canvas ? [4, 8] : [1, 2.5]);
+        const named = seasonalOf(this.host.config()?.seasonal);
+        if (named === 'new_year' || named === 'national_day') return between(this.shells.length || this.canvas ? [4, 8] : [1, 2.5]);
+        // A national day's display, without the new year's own minutes
+        if (!this.seasons.includes('new_year')) {
+            if (this.phrase > 0) { this.phrase--; return between(DISPLAY_BEAT); }
+            this.phrase = Math.round(between(DISPLAY_PHRASE)) - 1;
+            return between(DISPLAY_REST);
+        }
         if (!pastMidnight(date)) return between([6, 10]);
         return between(date.hour === 0 && date.minute < 1 ? [2, 3] : [2.5, 5]);
     }
@@ -1342,7 +1649,7 @@ class Overlay implements SeasonsOverlay {
     /** A volley: two or three shells a moment apart, one of them far off. Before midnight, one small shell */
     private volley(): void {
         if (this.host.paused() || !this.openNight() || !this.frameSky()) return;
-        const early = !pastMidnight(this.host.date()) && seasonalOf(this.host.config()?.seasonal) !== 'new_year';
+        const early = this.seasons.includes('new_year') && !pastMidnight(this.host.date()) && seasonalOf(this.host.config()?.seasonal) !== 'new_year';
         if (early) { this.launch(0.8, 1); return; }
         const count = 2 + Math.floor(Math.random() * 2);
         const far = Math.floor(Math.random() * count);
@@ -1369,7 +1676,9 @@ class Overlay implements SeasonsOverlay {
         const k = lightsScale(w);
         const readings = this.host.element.querySelector('.weather-attributes, .fw-next')?.getBoundingClientRect();
         const open = this.openSky(sky, Math.round(LIGHTS_REACH_PX * k), readings?.height ? readings.top - sky.getBoundingClientRect().top - 12 : h * 0.62, w);
-        const x = Math.round(Math.max(open.left, w * 0.3));
+        // Well clear of the temperature, where the sky has the room for it
+        const clear = Math.round(Math.max(open.left + FIREWORKS_CLEAR_PX * k, w * 0.3));
+        const x = w - 8 - clear >= FIREWORKS_MIN_PX ? clear : Math.round(Math.max(open.left, w * 0.3));
         const box = { x, y: Math.round(open.top), w: Math.round(w - 8 - x), h: Math.round(open.bottom - open.top), scale: Math.min(1.9, Math.max(0.8, Math.min(w, h) / 248)) };
         if (box.w < FIREWORKS_MIN_PX || box.h < FIREWORKS_MIN_PX * 0.7) return false;
         if (!this.canvas?.isConnected) {
@@ -1435,7 +1744,7 @@ class Overlay implements SeasonsOverlay {
             const v = speed * between([0.85, 1]) * (inner ? between([0.45, 0.6]) : 1);
             shell.sparks.push({
                 x: shell.x, y: shell.to, vx: Math.cos(turn) * flat * v, vy: Math.sin(turn) * flat * v,
-                age: 0, life: shell.willow ? between([2.2, 2.8]) : between([1.1, 2]),
+                age: 0, life: shell.willow ? between([2.2, 2.8]) : between([0.9, 1.5]),
                 rgb: inner ? WARM_WHITE : shell.rgb,
                 trail: [], keep: shell.willow ? 0.45 : 0.28,
                 flicker: between([8, 14]), phase: Math.random() * 6.28,
@@ -1468,7 +1777,8 @@ class Overlay implements SeasonsOverlay {
                 continue;
             }
             const drag = Math.exp(-(shell.willow ? 1.2 : 1.6) * dt);
-            const fall = 60 * scale * dt;
+            // A willow weeps; any other shell is out before its stars turn straight down
+            const fall = (shell.willow ? 60 : 45) * scale * dt;
             for (const s of shell.sparks) {
                 s.age += dt;
                 s.vx *= drag;

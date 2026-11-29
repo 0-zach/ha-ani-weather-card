@@ -578,6 +578,8 @@ export const ENTITIES = {
     // A weather station's rain: how hard it's raining, which the tune lab's card follows, and today's
     rainRate: 'sensor.garden_rain_rate',
     rainToday: 'sensor.garden_rain_today',
+    // The Aurora integration's chance of seeing it, for the page's Aurora weather
+    aurora: 'sensor.aurora_visibility',
 };
 
 /** The dashboard's other place: its coordinates and time zone give its cards Sydney's own sun and clock */
@@ -940,7 +942,12 @@ export const SEASONS = [
     { id: 'christmas', label: 'Christmas', note: '1 December to 6 January. Fairy lights, snow that settles while it snows, a sleigh across the moon, and one bright star on Christmas Eve.' },
     { id: 'meteors', label: 'Meteors', note: 'Meteor showers: the Perseids on the nights of 12 and 13 August, the Geminids on those of 13 and 14 December. A shooting star now and then across a clear or partly cloudy night.' },
     { id: 'new_year', label: 'New Year', note: 'Five minutes before midnight to twenty past. Fireworks in the open sky beside the temperature.' },
+    { id: 'national_day', label: 'National', note: 'The evening of your country\'s day. A fireworks display, a few volleys and then the dark.' },
+    { id: 'lanterns', label: 'Lanterns', note: 'The evenings of Lunar New Year and Diwali. Sky lanterns rise one after another, carried aside by the wind.' },
+    { id: 'fireflies', label: 'Fireflies', note: 'June, or December south of the equator. From dusk on a warm, dry evening, each flashing on its own beat.' },
 ];
+/** The picker is a grid this many wide. */
+export const SEASON_COLUMNS = 4;
 /** The lights' two styles, as the editor names them. */
 export const SEASON_LIGHTS = [{ id: 'warm', label: 'Warm white' }, { id: 'multi', label: 'Colors' }];
 
@@ -1209,7 +1216,7 @@ function liveWorld(live, state, now) {
  */
 export function buildHass({
     conditionId, phase, sun: sunNow, flights = [], sensors = {}, now = new Date(), live = null, sunTimes = SUN_TIMES,
-    weatherEntity = ENTITIES.weather, tone = 'snarky', noteDelays = null, weatherAttributes = {},
+    weatherEntity = ENTITIES.weather, tone = 'snarky', noteDelays = null, weatherAttributes = {}, aurora = false,
 }) {
     const condition = CONDITIONS.find(c => c.id === conditionId) ?? CONDITIONS[0];
     const cooling = PHASE_COOLING[phase] ?? 0;
@@ -1225,6 +1232,8 @@ export function buildHass({
     // What a full integration reports besides, for the forecast's view: the hour under way's
     const hour = world.forecast.hourly?.[0] ?? {};
     const states = {
+        // The chance of seeing the aurora: none, until the page's Aurora weather is picked
+        [ENTITIES.aurora]: entity(ENTITIES.aurora, aurora ? '60' : '0', { unit_of_measurement: '%', friendly_name: 'Aurora visibility' }),
         [weatherEntity]: entity(weatherEntity, state, entryOf({
             temperature: reading.temp,
             apparent_temperature: reading.feels,

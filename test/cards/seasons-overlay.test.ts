@@ -1,9 +1,9 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { attachSeasons, LANTERN, LANTERN_COLORS, LIGHT_COLORS, lightsScale, snowDrift, stringLights, DRIFT_PX, LIGHTS_REACH_PX, LIGHT_COLOR, MAX_SHELLS, SWAG_MAX_PX, SWAG_MIN_PX } from '../../src/seasons-overlay';
-import type { Season, SeasonsHost, SeasonsOverlay } from '../../src/seasons';
+import { attachSeasons, AURORA_MAX, LANTERN, LANTERN_COLORS, LIGHT_COLORS, lightsScale, snowDrift, stringLights, DRIFT_PX, LIGHTS_REACH_PX, LIGHT_COLOR, MAX_SHELLS, SWAG_MAX_PX, SWAG_MIN_PX } from '../../src/seasons-overlay';
+import type { SeasonEffect, SeasonsHost, SeasonsOverlay } from '../../src/seasons';
 
 let paused = false;
-function host(config: object = {}, { night = true, still = false, sky = 'clear-night', phase = 'night', month = 12, day = 10 } = {}) {
+function host(config: object = {}, { night = true, still = false, sky = 'clear-night', phase = 'night', month = 12, day = 10, celsius = 20 as number | undefined, aurora = 0.6 } = {}) {
     paused = false;
     const element = document.createElement('div');
     element.innerHTML = `<div class="animated-weather-card ${sky}" data-phase="${phase}"><div class="animation-layer"></div><div class="main-weather-info"><div>Home</div></div></div>`;
@@ -11,7 +11,7 @@ function host(config: object = {}, { night = true, still = false, sky = 'clear-n
     document.body.appendChild(element);
     const h: SeasonsHost = {
         element, config: () => config as never, date: () => ({ month, day, hour: 21, minute: 0 }),
-        night: () => night, still: () => still, paused: () => paused, wind: () => 12,
+        night: () => night, still: () => still, paused: () => paused, wind: () => 12, celsius: () => celsius, aurora: () => aurora,
     };
     return h;
 }
@@ -19,7 +19,7 @@ function host(config: object = {}, { night = true, still = false, sky = 'clear-n
 describe('the seasons\' drawings', () => {
     let overlay: SeasonsOverlay | undefined;
     let el: HTMLElement | undefined;
-    const start = (config: object, seasons: Season[], options = {}) => {
+    const start = (config: object, seasons: SeasonEffect[], options = {}) => {
         const h = host(config, options);
         el = h.element;
         overlay = attachSeasons(h);
@@ -429,7 +429,7 @@ describe('the seasons\' drawings', () => {
 
     it('sends a shooting star now and then for the meteor showers, the Geminids or the Perseids by the date, across a clear or partly cloudy night alone', () => {
         vi.useFakeTimers();
-        for (const [month, sky] of [[12, 'clear-night'], [12, 'partly-cloudy'], [8, 'clear-night']] as const) {
+        for (const [month, sky] of [[12, 'clear-night'], [12, 'partly-cloudy'], [8, 'clear-night'], [1, 'clear-night']] as const) {
             const element = start({ seasonal: 'meteors' }, ['meteors'], { sky, month });
             // No lights of its own, and nothing before the first
             expect(element.querySelector('.awc-bulb')).toBeNull();
@@ -459,6 +459,94 @@ describe('the seasons\' drawings', () => {
         const now = start({ seasonal: 'meteors' }, ['meteors']);
         overlay!.show!();
         expect(now.querySelectorAll('.awc-meteor')).toHaveLength(1);
+    });
+
+    it('fires a display on a national day, well apart, where the new year\'s fireworks are', () => {
+        vi.useFakeTimers();
+        const sky = start({ seasonal: 'auto' }, ['national_day']);
+        overlay!.show!();
+        expect(Number(sky.querySelector<HTMLCanvasElement>('.awc-fireworks')!.dataset.shells)).toBeGreaterThan(0);
+        overlay!.destroy();
+        sky.remove();
+        // None with the sky's own switch off, by day or on the theme palette
+        for (const [config, options] of [[{ seasonal_sky: false }, {}], [{}, { night: false, phase: 'day', sky: 'sunny' }], [{ color_palette: 'theme' }, {}]] as [object, object][]) {
+            const element = start({ seasonal: 'national_day', ...config }, ['national_day'], options);
+            vi.advanceTimersByTime(60_000);
+            expect(Number(element.querySelector<HTMLCanvasElement>('.awc-fireworks')?.dataset.shells ?? 0), JSON.stringify([config, options])).toBe(0);
+            overlay!.destroy();
+            element.remove();
+        }
+    });
+
+    it('sends up sky lanterns one after another under a night sky, a few at once, and takes them down with the weather', () => {
+        vi.useFakeTimers();
+        const element = start({ seasonal: 'lanterns' }, ['lanterns']);
+        expect(element.querySelector('.awc-skylantern')).toBeNull();
+        vi.advanceTimersByTime(4500);
+        expect(element.querySelectorAll('.awc-skylantern').length).toBeGreaterThanOrEqual(1);
+        // The stand-in for GSAP never lands one, so the sky fills to its most and no further
+        vi.advanceTimersByTime(300_000);
+        expect(element.querySelectorAll('.awc-skylantern')).toHaveLength(5);
+        expect(element.querySelector('.awc-skylantern .awc-skylantern-paper')).not.toBeNull();
+        overlay!.land();
+        expect(element.querySelector('.awc-skylantern')).toBeNull();
+        overlay!.destroy();
+        element.remove();
+        for (const [config, options] of [[{ seasonal_sky: false }, {}], [{}, { night: false, phase: 'day', sky: 'sunny' }], [{}, { still: true }], [{}, { sky: 'foggy' }], [{ compact: true }, {}]] as [object, object][]) {
+            const none = start({ seasonal: 'lanterns', ...config }, ['lanterns'], options);
+            vi.advanceTimersByTime(60_000);
+            overlay!.show!();
+            expect(none.querySelector('.awc-skylantern'), JSON.stringify([config, options])).toBeNull();
+            overlay!.destroy();
+            none.remove();
+        }
+    });
+
+    it('brings out fireflies from dusk on a warm, dry evening, and by name whatever the thermometer says', () => {
+        const flies = (config: object, options: object) => {
+            const element = start({ seasonal: 'auto', ...config }, ['fireflies'], options);
+            const count = element.querySelectorAll('.awc-firefly').length;
+            overlay!.destroy();
+            element.remove();
+            return count;
+        };
+        expect(flies({}, { phase: 'dusk', night: false, sky: 'sunny' })).toBeGreaterThanOrEqual(5);
+        expect(flies({}, {})).toBeGreaterThanOrEqual(5);
+        expect(flies({}, {})).toBeLessThanOrEqual(8);
+        // A cool evening has none, unless the season is set by name; nor a wet one, nor the day
+        expect(flies({}, { celsius: 9 })).toBe(0);
+        expect(flies({ seasonal: 'fireflies' }, { celsius: 9 })).toBeGreaterThanOrEqual(5);
+        expect(flies({}, { celsius: undefined })).toBeGreaterThanOrEqual(5);
+        expect(flies({}, { sky: 'rainy' })).toBe(0);
+        expect(flies({}, { phase: 'day', night: false, sky: 'sunny' })).toBe(0);
+        expect(flies({ seasonal_flyovers: false }, {})).toBe(0);
+        expect(flies({}, { still: true })).toBe(0);
+        expect(flies({ color_palette: 'theme' }, {})).toBe(0);
+    });
+
+    it('hangs the aurora behind everything in a clear or partly cloudy night sky, as bright as it\'s strong', () => {
+        const element = start({}, ['aurora'], { aurora: 1 });
+        const aurora = element.querySelector<HTMLElement>('.awc-aurora')!;
+        expect(aurora).not.toBeNull();
+        expect(aurora.parentElement!.firstElementChild).toBe(aurora);
+        expect(aurora.querySelectorAll('.awc-curtain')).toHaveLength(5);
+        // Over the card's words every curtain is dimmed
+        for (const curtain of aurora.querySelectorAll<HTMLElement>('.awc-curtain')) expect(Number(curtain.style.opacity)).toBeLessThanOrEqual(1);
+        expect(aurora.dataset.light).toBe('1.00');
+        overlay!.destroy();
+        element.remove();
+        const faint = start({}, ['aurora'], { aurora: 0.2 });
+        expect(faint.querySelector<HTMLElement>('.awc-aurora')!.dataset.light).toBe('0.48');
+        overlay!.destroy();
+        faint.remove();
+        // No more light than the card's quiet text can take
+        expect(AURORA_MAX).toBeLessThan(0.28);
+        for (const [config, options] of [[{}, { aurora: 0 }], [{}, { night: false, phase: 'day', sky: 'sunny' }], [{}, { sky: 'cloudy' }], [{ color_palette: 'theme' }, {}]] as [object, object][]) {
+            const none = start(config, ['aurora'], options);
+            expect(none.querySelector('.awc-aurora'), JSON.stringify([config, options])).toBeNull();
+            overlay!.destroy();
+            none.remove();
+        }
     });
 
     it('holds its timers while the card is paused, and picks up again after', () => {

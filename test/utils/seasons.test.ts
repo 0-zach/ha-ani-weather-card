@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { SEASONS, christmasNight, dateParts, halloweenNight, meteorShower, pastMidnight, seasonalOf, seasonsOn, type DateParts } from '../../src/seasons';
+import { SEASONS, christmasNight, dateParts, halloweenNight, leafSeason, meteorShower, nationalDay, pastMidnight, seasonalOf, seasonsOn, type DateParts } from '../../src/seasons';
 
 const at = (month: number, day: number, hour = 12, minute = 0): DateParts => ({ month, day, hour, minute });
 
@@ -66,6 +66,11 @@ describe('the seasons\' calendar', () => {
         expect(on(at(12, 15, 5))).toBe(true);
         expect(on(at(12, 15, 12, 0))).toBe(false);
         expect(on(at(12, 12, 23))).toBe(false);
+        // And the Quadrantids', 3 and 4 January
+        expect(on(at(1, 3, 11))).toBe(false);
+        expect(on(at(1, 3, 22))).toBe(true);
+        expect(on(at(1, 5, 3))).toBe(true);
+        expect(on(at(1, 5, 12))).toBe(false);
         // Alone in August, with Christmas in December
         expect(seasonsOn('auto', at(8, 13, 1))).toEqual(['meteors']);
         expect(seasonsOn('auto', at(12, 13, 23))).toEqual(['christmas', 'meteors']);
@@ -76,12 +81,59 @@ describe('the seasons\' calendar', () => {
         expect(meteorShower(at(8, 13, 1))).toBe('perseids');
         expect(meteorShower(at(12, 14, 1))).toBe('geminids');
         expect(meteorShower(at(11, 29))).toBe('geminids');
-        expect(meteorShower(at(1, 20))).toBe('geminids');
-        expect(meteorShower(at(3, 15))).toBe('geminids');
+        expect(meteorShower(at(1, 4, 2))).toBe('quadrantids');
+        expect(meteorShower(at(12, 28))).toBe('quadrantids');
+        expect(meteorShower(at(1, 20))).toBe('quadrantids');
+        expect(meteorShower(at(3, 15))).toBe('quadrantids');
         expect(meteorShower(at(5, 1))).toBe('perseids');
         expect(meteorShower(at(7, 1))).toBe('perseids');
         expect(meteorShower(at(10, 1))).toBe('perseids');
         expect(meteorShower(at(10, 25))).toBe('geminids');
+    });
+
+    it('lights fireworks on the evening of the country\'s own day, and for no country it doesn\'t know', () => {
+        const on = (d: DateParts, country?: string) => seasonsOn('auto', d, { country }).includes('national_day');
+        expect(on(at(7, 4, 21), 'US')).toBe(true);
+        expect(on(at(7, 4, 16, 59), 'US')).toBe(false);
+        expect(on(at(7, 5, 21), 'US')).toBe(false);
+        expect(on(at(7, 4, 21), 'FR')).toBe(false);
+        expect(on(at(7, 14, 22), 'fr')).toBe(true);
+        expect(on(at(11, 5, 19), 'GB')).toBe(true);
+        expect(on(at(7, 4, 21))).toBe(false);
+        expect(on(at(7, 4, 21), 'ZZ')).toBe(false);
+        // Only the table's own entries
+        expect(nationalDay('constructor')).toBeUndefined();
+        expect(nationalDay('toString')).toBeUndefined();
+        expect(nationalDay(undefined)).toBeUndefined();
+        expect(nationalDay('RO')).toBe(1201);
+        // With Christmas on 1 December in Romania
+        expect(seasonsOn('auto', at(12, 1, 20), { country: 'RO' })).toEqual(['christmas', 'national_day']);
+    });
+
+    it('sends up sky lanterns on the evenings of Lunar New Year and Diwali, by a table of years', () => {
+        const on = (year: number | undefined, month: number, day: number, hour = 20) => seasonsOn('auto', { year, month, day, hour, minute: 0 }).includes('lanterns');
+        expect(on(2027, 2, 6)).toBe(true);
+        expect(on(2027, 2, 6, 16)).toBe(false);
+        expect(on(2027, 10, 29)).toBe(true);
+        expect(on(2028, 1, 26)).toBe(true);
+        expect(on(2028, 2, 6)).toBe(false);
+        expect(on(2035, 10, 30)).toBe(true);
+        // A year the table doesn't have, or no year at all
+        expect(on(2036, 1, 28)).toBe(false);
+        expect(on(undefined, 2, 6)).toBe(false);
+    });
+
+    it('brings fireflies in midsummer\'s month, and turns the leaves by the hemisphere', () => {
+        expect(seasonsOn('auto', at(6, 15, 21))).toEqual(['fireflies']);
+        expect(seasonsOn('auto', at(6, 15, 21), { south: true })).toEqual([]);
+        expect(seasonsOn('auto', at(12, 20, 21), { south: true })).toContain('fireflies');
+        expect(seasonsOn('auto', at(12, 20, 21))).not.toContain('fireflies');
+        expect(leafSeason(at(10, 10))).toBe('autumn');
+        expect(leafSeason(at(4, 10))).toBe('spring');
+        expect(leafSeason(at(10, 10), true)).toBe('spring');
+        expect(leafSeason(at(4, 10), true)).toBe('autumn');
+        expect(leafSeason(at(7, 10))).toBeUndefined();
+        expect(leafSeason(at(1, 10), true)).toBeUndefined();
     });
 
     it('shows a season set by name whatever the date, and only that one', () => {
@@ -98,8 +150,8 @@ describe('the seasons\' calendar', () => {
 
     it('reads the calendar where the card is: midnight comes to Sydney while London is still at lunch', () => {
         const ms = Date.UTC(2026, 11, 31, 13, 5);
-        expect(dateParts(ms, 'Australia/Sydney')).toEqual({ month: 1, day: 1, hour: 0, minute: 5 });
-        expect(dateParts(ms, 'Europe/London')).toEqual({ month: 12, day: 31, hour: 13, minute: 5 });
+        expect(dateParts(ms, 'Australia/Sydney')).toEqual({ year: 2027, month: 1, day: 1, hour: 0, minute: 5 });
+        expect(dateParts(ms, 'Europe/London')).toEqual({ year: 2026, month: 12, day: 31, hour: 13, minute: 5 });
         expect(seasonsOn('auto', dateParts(ms, 'Australia/Sydney'))).toContain('new_year');
         expect(seasonsOn('auto', dateParts(ms, 'Europe/London'))).not.toContain('new_year');
     });

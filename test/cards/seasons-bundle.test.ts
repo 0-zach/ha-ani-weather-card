@@ -97,7 +97,7 @@ describe('the seasons bundle', () => {
         expect(FakeOverlay.made[0].updates.at(-1)).toEqual(['christmas']);
         expect(FakeOverlay.made[0].host.element).toBe(card);
         expect(FakeOverlay.made[0].host.night()).toBe(true);
-        expect(FakeOverlay.made[0].host.date()).toEqual({ month: 12, day: 10, hour: 20, minute: 0 });
+        expect(FakeOverlay.made[0].host.date()).toEqual({ year: 2026, month: 12, day: 10, hour: 20, minute: 0 });
         card.remove();
         await mount({ seasonal: 'new_year' }, { now: '2026-07-10T20:00:00Z' });
         expect(FakeOverlay.made[0].updates.at(-1)).toEqual(['new_year']);
@@ -125,6 +125,77 @@ describe('the seasons bundle', () => {
         expect(overlay.destroyed).toBe(false);
         expect(overlay.landed).toBeGreaterThan(0);
         expect(overlay.updates.length).toBeGreaterThan(before);
+    });
+
+    it('shows the aurora while its sensor says so, with or without the seasons, and follows the sensor', async () => {
+        const world = (state: string) => { const h = hass() as ReturnType<typeof hass> & { states: Record<string, unknown> }; h.states['sensor.aurora'] = { entity_id: 'sensor.aurora', state, attributes: {} }; return h; };
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-03-10T22:00:00Z'));
+        FakeOverlay.made = [];
+        (window as unknown as Views).AnimatedWeatherCardSeasons = { attach: (host: SeasonsHost) => new FakeOverlay(host) };
+        card = document.createElement('animated-weather-card') as Card;
+        card.setConfig({ type: 'custom:animated-weather-card', entity: 'weather.home', aurora_entity: 'sensor.aurora' });
+        card.hass = world('2');
+        document.body.appendChild(card);
+        await vi.advanceTimersByTimeAsync(600);
+        // Under 5% there's none, and nothing is fetched or attached
+        expect(FakeOverlay.made).toHaveLength(0);
+        card.hass = world('30');
+        await vi.advanceTimersByTimeAsync(50);
+        expect(FakeOverlay.made).toHaveLength(1);
+        expect(FakeOverlay.made[0].updates.at(-1)).toEqual(['aurora']);
+        const strength = FakeOverlay.made[0].host.aurora!();
+        expect(strength).toBeGreaterThan(0.5);
+        expect(strength).toBeLessThan(0.8);
+        card.hass = world('80');
+        expect(FakeOverlay.made[0].host.aurora!()).toBe(1);
+        // A binary sensor is on or off; unavailable is nothing
+        card.hass = world('on');
+        expect(FakeOverlay.made[0].host.aurora!()).toBe(0.6);
+        card.hass = world('unavailable');
+        await vi.advanceTimersByTimeAsync(50);
+        expect(FakeOverlay.made[0].updates.at(-1)).toEqual([]);
+    });
+
+    it('tells the wind which leaves the year has, on every card, with or without the seasons', async () => {
+        await mount({}, { now: '2026-10-10T20:00:00Z' });
+        expect(card.querySelector<HTMLElement>('.animated-weather-card')!.dataset.leaves).toBe('autumn');
+        // Nothing of the seasons is fetched for it
+        expect(script()).toBeNull();
+        card.remove();
+        await mount({ seasonal: 'auto' }, { now: '2026-04-10T20:00:00Z' });
+        expect(card.querySelector<HTMLElement>('.animated-weather-card')!.dataset.leaves).toBe('spring');
+        card.remove();
+        await mount({}, { now: '2026-07-10T20:00:00Z' });
+        expect(card.querySelector<HTMLElement>('.animated-weather-card')!.dataset.leaves).toBeUndefined();
+    });
+
+    it('lights a national day by Home Assistant\'s country, and for a card set to another place, by its own', async () => {
+        const world = (country?: string) => { const h = hass() as ReturnType<typeof hass> & { config: Record<string, unknown> }; h.config.country = country; return h; };
+        const evening = async (config: object, country?: string) => {
+            vi.useFakeTimers();
+            vi.setSystemTime(new Date('2026-07-14T20:00:00Z'));
+            FakeOverlay.made = [];
+            (window as unknown as Views).AnimatedWeatherCardSeasons = { attach: (host: SeasonsHost) => new FakeOverlay(host) };
+            card = document.createElement('animated-weather-card') as Card;
+            card.setConfig({ type: 'custom:animated-weather-card', entity: 'weather.home', seasonal: 'auto', ...config });
+            card.hass = world(country);
+            document.body.appendChild(card);
+            await vi.advanceTimersByTimeAsync(600);
+            const shown = FakeOverlay.made[0]?.updates.at(-1) ?? [];
+            card.remove();
+            return shown;
+        };
+        expect(await evening({}, 'FR')).toEqual(['national_day']);
+        expect(await evening({}, 'US')).toEqual([]);
+        expect(await evening({})).toEqual([]);
+        // Another place: home's country isn't its own, and coordinates don't name one
+        const paris = { latitude: 48.86, longitude: 2.35, time_zone: 'UTC' };
+        expect(await evening(paris, 'FR')).toEqual([]);
+        expect(await evening({ ...paris, country: 'fr' }, 'US')).toEqual(['national_day']);
+        expect(await evening({ ...paris, country: 'Narnia' }, 'FR')).toEqual([]);
+        // A card at home can say so too
+        expect(await evening({ country: 'FR' }, 'US')).toEqual(['national_day']);
     });
 
     it('takes everything down when the card leaves', async () => {

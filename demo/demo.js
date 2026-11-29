@@ -7,7 +7,7 @@
 import {
     AHEAD_ROWS, AWAY, CARD_ROWS, CONDITIONS, DASHBOARD, DEVICES, ENGINE, ENTITIES, HA, NOTE_FORECASTS, NOTE_VOICES, OPEN_METEO, PAINTS, PALETTES, PHASES, PRESETS, QUIET, SEASONS, SEASON_LIGHTS, WALL_MIN, presetYaml,
     STATION, SUN_TIMES, aheadYaml, buildHass, colorsYaml, conditionIcon, configYaml, customColors, dashboardLayout, dashboardSections, dashboardYaml,
-    engineSettings, engineYaml, forgetNotes, formatEngineValue, liveReading, minutesFor, nextFlight, noteYaml, paletteOf, seasonHasLights, seasonOptions, seasonsYaml,
+    engineSettings, engineYaml, forgetNotes, formatEngineValue, liveReading, minutesFor, nextFlight, noteYaml, paletteOf, seasonHasLights, seasonOptions, seasonsYaml, SEASON_COLUMNS,
     phaseForHour, phaseForSun, placeName, quietOptions, rowsHeight, WEATHER_INPUTS, WEATHER_READINGS, formatWeatherInput, weatherInputs, weatherYaml,
     solarAt, solarTimes, stationStates, stationReadings, STATION_OPTIONS, sunAt, trackerYaml, trackerHass, TRACKER_COMPARE, SAMPLE_PLACE, weatherState, wmoCondition,
 } from './scene.mjs';
@@ -89,6 +89,8 @@ const state = {
     minutes: minutesFor(openedPhase),
     phase: openedPhase,
     colors: 'sky',
+    // The page's Aurora weather: the Aurora sensor says there's a chance of it
+    aurora: false,
     flights: [],
     flown: 0,
     // Your weather, once the twelfth key has found you (see goLive)
@@ -110,12 +112,13 @@ const stageLight = $('#stage-light');
 
 const hass = () => buildHass({
     conditionId: state.conditionId, phase: state.phase, sun: sunNow(state.minutes), flights: state.flights, live: state.live, sunTimes,
+    aurora: state.aurora && !state.live,
 });
 /** Home Assistant's name for a weather option at the current time of day. */
 const haName = (conditionId) => hass().formatEntityState({ state: weatherState(conditionId, state.phase) });
 
 // ── Weather ────────────────────────────────────────────────────────────
-// Your weather first, a pin, then eleven weathers. The pin is a button, not
+// Your weather first, a pin, then eleven weathers and the aurora. The pin is a button, not
 // a radio, so the arrow keys that walk the weathers never ask for your
 // location, and the day and night glyphs leave it alone. It's pressed from
 // the start: the page asks for your location as it opens, and shows the
@@ -127,7 +130,11 @@ $('#weather').innerHTML = `
     <label class="weather-option">
         <input type="radio" name="condition" value="${c.id}">
         <span class="glyph" data-condition="${c.id}"></span>
-    </label>`).join('');
+    </label>`).join('') + `
+    <label class="weather-option" title="Aurora">
+        <input type="radio" name="condition" value="aurora" aria-label="Aurora">
+        <span class="glyph" data-aurora>${svgIcon('mdi:aurora')}</span>
+    </label>`;
 
 /** Names follow the time of day: "Clear, night" after dark. The note lab's keys too. */
 function nameWeatherOptions() {
@@ -253,6 +260,7 @@ function buildScene(layout = 'regular', extra = {}) {
         entity: ENTITIES.weather,
         sun_entity: ENTITIES.sun,
         flights_entity: ENTITIES.flights,
+        aurora_entity: ENTITIES.aurora,
         flight_label: 'route',
         compact: layout === 'compact',
         color_palette: palette,
@@ -1299,7 +1307,7 @@ const dash = (() => {
             return card;
         };
         const base = { entity: ENTITIES.weather, sun_entity: ENTITIES.sun, color_palette: palette };
-        const weather = make('animated-weather-card', { type: 'custom:animated-weather-card', ...base, flights_entity: ENTITIES.flights, show_note: true });
+        const weather = make('animated-weather-card', { type: 'custom:animated-weather-card', ...base, flights_entity: ENTITIES.flights, aurora_entity: ENTITIES.aurora, show_note: true });
         const compact = make('animated-weather-card', { type: 'custom:animated-weather-card', ...base, compact: true, show_sun: false });
         const tracker = make('animated-sun-tracker-card', {
             type: 'custom:animated-sun-tracker-card', sun_entity: ENTITIES.sun, moon_entity: ENTITIES.moon,
@@ -2205,12 +2213,21 @@ form.addEventListener('change', (event) => {
     if (segmented) segmented.style.setProperty('--index', [...segmented.querySelectorAll('input')].indexOf(input));
 
     if (name === 'condition') {
-        if (!leaveLive(value)) {
+        // The aurora is a weather of its own on the page: a clear night, with the Aurora sensor saying there's a
+        // chance of it. In Home Assistant it's that sensor, over whatever the weather entity reports
+        const aurora = value === 'aurora';
+        const condition = aurora ? 'clear' : value;
+        state.aurora = aurora;
+        if (!leaveLive(condition)) {
             endLive();
-            lastCondition = value;
-            state.conditionId = value;
+            lastCondition = condition;
+            state.conditionId = condition;
             update();
             announce();
+        }
+        if (aurora) {
+            setPhase('night');
+            input.checked = true;
         }
     } else if (name === 'phase') {
         setPhase(value);
@@ -2695,7 +2712,8 @@ $('#season-weathers').innerHTML = ['clear', 'partlycloudy', 'snowy'].map(id => `
 
 function drawSeasons() {
     const index = SEASONS.findIndex(season => season.id === seasonSetup.season);
-    seasonsEl.style.setProperty('--index', index);
+    seasonsEl.style.setProperty('--col', index % SEASON_COLUMNS);
+    seasonsEl.style.setProperty('--row', Math.floor(index / SEASON_COLUMNS));
     seasonLightsEl.style.setProperty('--index', SEASON_LIGHTS.findIndex(style => style.id === seasonSetup.lights));
     $('#season-note').textContent = SEASONS[index].note;
     // Only Christmas and Halloween string lights
@@ -2827,6 +2845,7 @@ function remountFollowers() {
 }
 async function goLive() {
     const request = ++liveRequest;
+    state.aurora = false;
     // One key reads as chosen while the page finds you: the pin, and no sample weather
     liveKey.setAttribute('aria-pressed', 'true');
     liveKey.classList.add('is-finding');

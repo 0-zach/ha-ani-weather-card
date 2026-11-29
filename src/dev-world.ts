@@ -26,8 +26,8 @@ export type DevSource = 'sim' | 'live';
 /** The forecast the world's weather entities offer: hours and days, days alone, or none */
 export type DevShape = 'full' | 'daily' | 'none';
 /** The season the world shows: the calendar's (each card's own `seasonal`), or one by name on every card it drives */
-export type DevSeason = 'calendar' | 'christmas' | 'new_year' | 'halloween' | 'meteors';
-export const DEV_SEASONS: readonly DevSeason[] = ['calendar', 'christmas', 'new_year', 'halloween', 'meteors'];
+export type DevSeason = 'calendar' | 'christmas' | 'new_year' | 'halloween' | 'meteors' | 'national_day' | 'lanterns' | 'fireflies' | 'aurora';
+export const DEV_SEASONS: readonly DevSeason[] = ['calendar', 'christmas', 'new_year', 'halloween', 'meteors', 'national_day', 'lanterns', 'fireflies', 'aurora'];
 /** Who writes the notes while the world is on: sample notes, or your own AI Task */
 export type DevNotes = 'samples' | 'ai';
 

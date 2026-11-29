@@ -547,6 +547,12 @@ a { color: inherit; }
     transform: translateX(calc(var(--index) * 100%));
     transition: transform 0.36s var(--ease-out-quint);
 }
+/* A picker of more than one row: the thumb goes to its column and its row */
+.segmented[style*="--rows"] .segmented-thumb {
+    bottom: auto;
+    height: calc((100% - 6px) / var(--rows));
+    transform: translate(calc(var(--col) * 100%), calc(var(--row) * 100%));
+}
 .segmented label { position: relative; z-index: 1; }
 /* The labels' spans only: the thumb is a span too, and this rule's transition would replace its slide */
 .segmented label span {

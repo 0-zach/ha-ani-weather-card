@@ -250,7 +250,7 @@ export interface AnimatedWeatherCardConfig {
     // Plane fly-overs: a Flightradar24 area sensor with a `flights` attribute
     flights_entity?: string;
     /** Seasonal effects: off (default), auto (the calendar decides), or one season whatever the date */
-    seasonal?: 'off' | 'auto' | 'christmas' | 'new_year' | 'halloween' | 'meteors' | boolean;
+    seasonal?: 'off' | 'auto' | 'christmas' | 'new_year' | 'halloween' | 'meteors' | 'national_day' | 'lanterns' | 'fireflies' | boolean;
     /** The season's lights along the card's top edge (default true, with `seasonal`) */
     seasonal_lights?: boolean;
     /** The lights: warm (default), one warm white, or multi, a string of colours */
@@ -261,6 +261,10 @@ export interface AnimatedWeatherCardConfig {
     seasonal_sky?: boolean;
     /** While it snows, snow settles on the lights and along the card's foot (default true, with `seasonal`) */
     seasonal_snow?: boolean;
+    /** The card's country, as a two-letter code (FR), for its national day's fireworks: for a card set to another place, which has none of its own */
+    country?: string;
+    /** The Aurora integration's sensor: a night sky shows the aurora while it's on, or as strong as its percentage */
+    aurora_entity?: string;
     /** Write a note under the conditions with Home Assistant's AI Task, from the forecast */
     show_note?: boolean;
     /** The note's voice: snarky (default), calm, friendly or dry */

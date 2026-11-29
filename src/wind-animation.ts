@@ -75,7 +75,8 @@ export class WindAnimation extends BaseAnimation {
         this.leafTimer = setTimeout(() => {
             if (this.state !== AnimationLifecycleState.ACTIVE) return;
             const settings = getWeatherSettings(this.cardConfig, this.realWindSpeed);
-            const amount = settings.leafCount * (this.amounts?.leaves ?? 1);
+            // Blossom comes thicker than leaves do
+            const amount = settings.leafCount * (this.amounts?.leaves ?? 1) * (this.card().dataset.leaves === 'spring' ? 2 : 1);
             const cap = Math.max(1, Math.round(MAX_LEAVES * amount));
             if (this.leaves.size < cap) {
                 const leaf = createGSAPLeaf(this.layer(), settings, 1, this.card(),

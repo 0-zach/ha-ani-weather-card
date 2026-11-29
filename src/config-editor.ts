@@ -305,11 +305,13 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             row('planes_on_load', sw('planes_on_load', 'Fly the planes already up', !!c.planes_on_load, 'When the dashboard opens, not only new arrivals')),
           ].join(''), 3)}
           ${drawer('seasons', 'Seasons', [
-            row('seasonal', select('seasonal', 'Seasonal effects', 'Off unless you turn them on. Follow the calendar shows each season on its own days: Halloween from 25 to 31 October, Christmas from 1 December to 6 January, the meteor showers on the nights of 12 and 13 August and of 13 and 14 December, and the new year around midnight')),
+            row('seasonal', select('seasonal', 'Seasonal effects', 'Off unless you turn them on. Follow the calendar shows each season on its own days, where the card is: Christmas, Halloween, the new year, the meteor showers, your country\'s day, Lunar New Year and Diwali, and midsummer\'s fireflies')),
             row('seasonal_lights', select('seasonal_lights', 'Fairy lights', 'A string along the card\'s top edge, lit from dusk to dawn: warm white at Christmas, orange at Halloween')),
             row('seasonal_snow', sw('seasonal_snow', 'Settled snow', c.seasonal_snow !== false, 'At Christmas, while it really snows, snow gathers on the lights and along the card\'s foot, and melts after')),
-            row('seasonal_flyovers', sw('seasonal_flyovers', 'Fly-overs', c.seasonal_flyovers !== false, 'The sleigh at Christmas, a witch and bats at Halloween: across a night sky now and then, and more often on the night itself')),
-            row('seasonal_sky', sw('seasonal_sky', 'Stars and fireworks', c.seasonal_sky !== false, 'A bright star in a clear sky on Christmas Eve, the meteor showers\' shooting stars, and fireworks far off as the new year starts')),
+            row('seasonal_flyovers', sw('seasonal_flyovers', 'Fly-overs', c.seasonal_flyovers !== false, 'The sleigh at Christmas, a witch and bats at Halloween, and fireflies on a warm evening in midsummer\'s month')),
+            row('seasonal_sky', sw('seasonal_sky', 'Stars, fireworks and lanterns', c.seasonal_sky !== false, 'Christmas Eve\'s star, the meteor showers\' shooting stars, fireworks as the new year starts and on your country\'s day, and sky lanterns on Lunar New Year and Diwali')),
+            row('country', textField({ id: 'country', label: 'Country', value: c.country, hint: 'This card is set to another place: its two-letter country code, such as FR, for the fireworks on its national day' })),
+            row('aurora_entity', picker('aurora_entity', 'Aurora', c.aurora_entity, 'The Aurora integration\'s sensor. A clear night shows the aurora while it\'s on, or as strong as its percentage, with or without the seasons')),
           ].join(''), 4)}
           ${drawer('interactions', 'Interactions', row('actions', '<div id="actions-editor"></div>'), 5)}
         </div></div></div>
@@ -353,8 +355,9 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
         // Weather
         on('#entity', 'value-changed', el => this._set({ entity: el.value }));
         on('#name', 'input', el => this._set({ name: el.value }));
+        on('#country', 'change', el => this._set({ country: el.value.trim().toUpperCase() || undefined }));
         on('#show_location', 'change', el => this._set({ show_location: el.checked ? undefined : false }));
-        for (const key of ['outdoor_sensor_entity', 'feels_like_entity', 'alarm_entity', 'night_sensor', 'note_ai_task_entity', 'indoor_temperature_entity', 'indoor_humidity_entity', 'sun_entity', 'moon_entity', 'flights_entity']) {
+        for (const key of ['outdoor_sensor_entity', 'feels_like_entity', 'alarm_entity', 'night_sensor', 'note_ai_task_entity', 'indoor_temperature_entity', 'indoor_humidity_entity', 'sun_entity', 'moon_entity', 'flights_entity', 'aurora_entity']) {
             on(`#${key}`, 'value-changed', el => {
                 this._set({ [key]: el.value || undefined });
                 if (key === 'note_ai_task_entity') this.syncNoteStatus();
@@ -597,6 +600,9 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             { value: 'new_year', label: 'New Year, whatever the date' },
             { value: 'halloween', label: 'Halloween, whatever the date' },
             { value: 'meteors', label: 'Meteor showers, whatever the date' },
+            { value: 'national_day', label: 'National-day fireworks, whatever the date' },
+            { value: 'lanterns', label: 'Sky lanterns, whatever the date' },
+            { value: 'fireflies', label: 'Fireflies, whatever the date' },
         ], seasonalOf(c1.seasonal), value => this._set({ seasonal: value === 'off' ? undefined : value as 'auto' | Season }));
         // One choice for the lights: off keeps the colour they had, for when they come back
         this._bindSelect('seasonal_lights', [
@@ -699,7 +705,7 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             return n ? `${n} ${n === 1 ? 'color' : 'colors'} set` : 'None set';
         }
         if (key === 'planes') return c.flights_entity || 'Needs a Flightradar24 sensor';
-        if (key === 'seasons') return { off: 'Off', auto: 'Following the calendar', christmas: 'Christmas', new_year: 'New Year', halloween: 'Halloween', meteors: 'Meteor showers' }[seasonalOf(c.seasonal)];
+        if (key === 'seasons') return { off: 'Off', auto: 'Following the calendar', christmas: 'Christmas', new_year: 'New Year', halloween: 'Halloween', meteors: 'Meteor showers', national_day: 'National-day fireworks', lanterns: 'Sky lanterns', fireflies: 'Fireflies' }[seasonalOf(c.seasonal)];
         // Interactions: what a tap does, and whether a hold or a double tap does anything
         const tap = (c.tap_action as ActionConfig | undefined)?.action ?? tapDefault(c);
         const words: Record<string, string> = {
@@ -1015,6 +1021,7 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             { id: '#sun_entity', domains: ['sun'] },
             { id: '#moon_entity', domains: ['sensor'] },
             { id: '#flights_entity', domains: ['sensor'] },
+            { id: '#aurora_entity', domains: ['binary_sensor', 'sensor'] },
             { id: '#alarm_entity', domains: ['sensor', 'input_datetime'] },
             { id: '#night_sensor', domains: ['sensor'] },
             { id: '#note_entity', domains: ['sensor', 'input_text'] },
