@@ -110,7 +110,7 @@ const OPEN_SKIES = ['clear-night', 'sunny', 'partly-cloudy', 'cloudy', 'windy', 
 const VEILED_SKIES = ['cloudy', 'snowy', 'light-rain'];
 
 /** The fireworks' sky starts this far past the hero's lines, in px on a phone's card, so a burst doesn't crowd the temperature */
-const FIREWORKS_CLEAR_PX = 24;
+const FIREWORKS_CLEAR_PX = 40;
 /** A national day's display: the seconds of dark between its phrases, as a town's is seen from a window */
 const DISPLAY_REST: [number, number] = [20, 40];
 /** A display comes in phrases: this many volleys, this many seconds apart, then the dark */
@@ -125,6 +125,8 @@ const LANTERNS_MAX = 5;
 const LANTERN_PX: [number, number] = [8, 13];
 const LANTERN_RISE: [number, number] = [8, 13];
 const LANTERN_FAR_SCALE = 0.6;
+/** Its climb: a third slower by the top, never stalling */
+const LANTERN_EASE = (t: number) => t * (1.2 - 0.2 * t);
 /** The wind carries it sideways: px for each km/h over its whole rise, and no further than this share of the open sky */
 const LANTERN_DRIFT_PER_KMH = 2.2;
 const LANTERN_DRIFT_SHARE = 0.35;
@@ -143,11 +145,13 @@ const AURORA_SKIES = ['clear-night', 'partly-cloudy'];
  * adds CURTAIN_LIGHT at its brightest, over open sky; one that stands over the card's words is dimmed to
  * CURTAIN_DIM of that, so three of those at once add AURORA_MAX, which the contrast test holds the quiet text to
  */
-const CURTAINS: readonly (readonly [left: number, width: number, height: number])[] = [[-6, 36, 92], [12, 34, 80], [31, 36, 94], [50, 34, 84], [68, 38, 100]];
+const CURTAINS: readonly (readonly [left: number, width: number, height: number])[] = [[-6, 36, 82], [12, 34, 88], [31, 36, 95], [50, 34, 91], [68, 38, 100]];
 const CURTAIN_BASE = 0.22;
 const CURTAIN_RAYS = 0.3;
 export const CURTAIN_LIGHT = 1 - (1 - CURTAIN_BASE) * (1 - CURTAIN_RAYS);
 export const CURTAIN_DIM = 0.22;
+/** A curtain that starts past the words comes up to its full light over this many px of open sky */
+const AURORA_RAMP_PX = 60;
 export const AURORA_MAX = 1 - (1 - CURTAIN_LIGHT * CURTAIN_DIM) ** 3;
 /** Its green, and the violet at its top, as red, green and blue */
 export const AURORA_GREEN = '120, 255, 170';
@@ -481,17 +485,19 @@ const CSS = `
 .awc-aurora i { position: absolute; display: block; }
 .awc-curtain { top: 0; transition: opacity 3s ease; }
 .awc-curtain-light { left: 0; right: 0; top: 0; bottom: 0; will-change: transform, opacity;
+  -webkit-mask: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.6) 14%, #000 28%, #000 72%, rgba(0, 0, 0, 0.6) 86%, transparent 100%);
+  mask: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.6) 14%, #000 28%, #000 72%, rgba(0, 0, 0, 0.6) 86%, transparent 100%);
   animation: awc-aurora-sway var(--awc-as, 23s) ease-in-out infinite alternate, awc-aurora-breathe var(--awc-ab, 9s) ease-in-out infinite alternate; animation-delay: var(--awc-ad, 0s); }
-/* Its light, stretching on its own beat: green, brightest along its lower edge, a little violet at its top */
+/* Its light, stretching on its own beat: green, brightest along its lower edge, which curves and fades away, a little violet at its top. Its sides are feathered by the curtain's own mask */
 .awc-curtain-glow { left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; transform-origin: 50% 0; will-change: transform;
-  background: linear-gradient(to bottom, rgba(${AURORA_VIOLET}, 0) 0%, rgba(${AURORA_VIOLET}, ${(CURTAIN_BASE * 0.3).toFixed(3)}) 14%, rgba(${AURORA_GREEN}, ${(CURTAIN_BASE * 0.4).toFixed(3)}) 42%, rgba(${AURORA_GREEN}, ${(CURTAIN_BASE * 0.75).toFixed(3)}) 68%, rgba(${AURORA_GREEN}, ${CURTAIN_BASE}) 80%, rgba(${AURORA_GREEN}, ${(CURTAIN_BASE * 0.3).toFixed(3)}) 86%, rgba(${AURORA_GREEN}, 0) 91%);
-  -webkit-mask: radial-gradient(ellipse 50% 64% at 50% 56%, #000 0%, rgba(0, 0, 0, 0.8) 38%, rgba(0, 0, 0, 0.3) 70%, transparent 100%);
-  mask: radial-gradient(ellipse 50% 64% at 50% 56%, #000 0%, rgba(0, 0, 0, 0.8) 38%, rgba(0, 0, 0, 0.3) 70%, transparent 100%);
+  background: linear-gradient(to bottom, rgba(${AURORA_VIOLET}, 0) 0%, rgba(${AURORA_VIOLET}, ${(CURTAIN_BASE * 0.3).toFixed(3)}) 14%, rgba(${AURORA_GREEN}, ${(CURTAIN_BASE * 0.4).toFixed(3)}) 42%, rgba(${AURORA_GREEN}, ${(CURTAIN_BASE * 0.75).toFixed(3)}) 58%, rgba(${AURORA_GREEN}, ${CURTAIN_BASE}) 72%, rgba(${AURORA_GREEN}, ${(CURTAIN_BASE * 0.7).toFixed(3)}) 86%, rgba(${AURORA_GREEN}, 0) 100%);
+  -webkit-mask: radial-gradient(ellipse 58% 100% at 50% 0%, #000 0%, #000 52%, rgba(0, 0, 0, 0.5) 74%, rgba(0, 0, 0, 0.12) 90%, transparent 100%);
+  mask: radial-gradient(ellipse 58% 100% at 50% 0%, #000 0%, #000 52%, rgba(0, 0, 0, 0.5) 74%, rgba(0, 0, 0, 0.12) 90%, transparent 100%);
   animation: awc-aurora-stretch var(--awc-ah, 15s) ease-in-out infinite alternate; animation-delay: var(--awc-ad, 0s); }
 /* Its rays: two layers of uneven upright streaks, of different widths, drifting opposite ways along the curtain, fading out upward as it does */
 .awc-rays { left: -20%; width: 140%; top: 0; height: 90%; will-change: transform; background: repeating-linear-gradient(90deg, rgba(${AURORA_GREEN}, 0) 0, rgba(${AURORA_GREEN}, ${(CURTAIN_RAYS / 2).toFixed(3)}) 11px, rgba(${AURORA_GREEN}, ${(CURTAIN_RAYS / 8).toFixed(3)}) 24px, rgba(${AURORA_GREEN}, ${(CURTAIN_RAYS / 2.6).toFixed(3)}) 36px, rgba(${AURORA_GREEN}, 0) 53px);
-  -webkit-mask: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.45) 40%, #000 88%, transparent 100%);
-  mask: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.45) 40%, #000 88%, transparent 100%);
+  -webkit-mask: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.45) 40%, #000 75%, transparent 100%);
+  mask: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.45) 40%, #000 75%, transparent 100%);
   animation: awc-aurora-rays var(--awc-ar, 31s) ease-in-out infinite alternate; animation-delay: var(--awc-ad, 0s); }
 .awc-rays + .awc-rays { background: repeating-linear-gradient(90deg, rgba(${AURORA_GREEN}, 0) 0, rgba(${AURORA_GREEN}, ${(CURTAIN_RAYS / 2.4).toFixed(3)}) 19px, rgba(${AURORA_GREEN}, 0) 41px, rgba(${AURORA_GREEN}, ${(CURTAIN_RAYS / 2).toFixed(3)}) 63px, rgba(${AURORA_GREEN}, 0) 89px); animation-direction: alternate-reverse; animation-duration: calc(var(--awc-ar, 31s) * 1.3); }
 @keyframes awc-aurora-sway { from { transform: translateX(-7%) skewX(-6deg); } to { transform: translateX(7%) skewX(6deg); } }
@@ -503,7 +509,7 @@ const CSS = `
 /* A shooting star: the bright end of a streak that tapers to nothing behind it, turned about its head; a bright one's train stays a moment */
 .awc-meteor { position: absolute; left: 0; top: 0; height: calc(1.6px * var(--awc-mk, 1)); margin-top: calc(-0.8px * var(--awc-mk, 1)); opacity: 0; will-change: transform, opacity; }
 .awc-meteor i { position: absolute; display: block; }
-.awc-meteor-tail { left: 0; right: 0; top: 0; bottom: 0; clip-path: polygon(0 50%, 100% 0, 100% 100%);
+.awc-meteor-tail { left: 0; right: 0; top: 0; bottom: 0; clip-path: polygon(0 50%, 93% 0, 100% 50%, 93% 100%);
   background: linear-gradient(90deg, rgba(196, 214, 255, 0) 0%, rgba(196, 214, 255, 0.18) 45%, rgba(230, 238, 255, 0.6) 85%, rgba(255, 251, 238, 0.95) 100%); }
 .awc-meteor-head { right: calc(-0.8px * var(--awc-mk, 1)); top: 50%; width: calc(2px * var(--awc-mk, 1)); height: calc(2px * var(--awc-mk, 1)); margin-top: calc(-1px * var(--awc-mk, 1)); border-radius: 50%;
   background: radial-gradient(circle, #fff 0%, rgba(255, 250, 235, 0.55) 35%, transparent 65%); }
@@ -1507,12 +1513,12 @@ class Overlay implements SeasonsOverlay {
                     el.remove();
                 },
             });
-            // It slows as it gets high, as anything far off seems to
-            tl.to(el, { y: open.top, duration: sec, ease: 'power1.out' }, 0)
+            // It slows a little as it gets high, as anything far off seems to, and is in and out quickly: half seen, its orange is mud
+            tl.to(el, { y: open.top, duration: sec, ease: LANTERN_EASE }, 0)
               .to(el, { x: x1, duration: sec, ease: 'sine.inOut' }, 0)
               .to(el, { scale: LANTERN_FAR_SCALE, duration: sec, ease: 'none' }, 0)
-              .to(el, { opacity: 0.55 + 0.4 * near, duration: 1.6, ease: 'power1.out' }, 0)
-              .to(el, { opacity: 0, duration: sec * 0.3, ease: 'power1.in' }, sec * 0.55);
+              .to(el, { opacity: 0.55 + 0.4 * near, duration: 0.5, ease: 'power1.out' }, 0)
+              .to(el, { opacity: 0, duration: sec * 0.12, ease: 'power2.in' }, sec * 0.88);
             this.timelines.add(tl);
             return true;
         }
@@ -1538,7 +1544,9 @@ class Overlay implements SeasonsOverlay {
         const k = lightsScale(w);
         const readings = this.host.element.querySelector('.weather-attributes, .fw-next')?.getBoundingClientRect();
         const open = want ? this.openSky(sky, h * 0.22, readings?.height ? readings.top - sky.getBoundingClientRect().top - 12 : h * 0.6, w) : undefined;
-        const left = open ? Math.round(Math.max(open.left, w * 0.3) + 22 * k) : 0;
+        // Across the whole of the sky beside them: only the lines level with them stand in their way
+        const low = open ? open.bottom - (open.bottom - open.top) * 0.4 : 0;
+        const left = open ? Math.round(Math.max(this.textEndX(sky, low - 14 * k, open.bottom), w * 0.06) + 22 * k) : 0;
         const right = Math.round(w - 22 * k);
         const made = open && right - left > 40 && open.bottom - open.top > 30 ? `${left}|${right}|${Math.round(open.top)}|${Math.round(open.bottom)}` : '';
         if (made === this.flies && (!made || this.fireflies?.isConnected)) return;
@@ -1553,11 +1561,11 @@ class Overlay implements SeasonsOverlay {
         for (let i = 0; i < count; i++) {
             const x = between([left, right]);
             // Low in the open sky, under the stars, where they'd be
-            const y = between([open.bottom - (open.bottom - open.top) * 0.4, open.bottom - 8 * k]);
+            const y = between([low, open.bottom - 8 * k]);
             // Each wanders about its place and flashes on its own beat; a small one is further off
             const size = between([0.6, 1.1]) * k;
-            // A short flash whatever its beat, every four to nine seconds, and no two on the same one
-            const cycle = 4 + Math.floor(Math.random() * 6);
+            // A short flash whatever its beat, every four to seven seconds, and no two on the same one
+            const cycle = 4 + Math.floor(Math.random() * 4);
             const wander = between([7, 13]);
             html += `<i class="awc-firefly" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;--awc-dx:${(between([8, 18]) * k).toFixed(1)}px;--awc-dy:${(between([3, 7]) * k).toFixed(1)}px;`
                 + `--awc-dx-s:${wander.toFixed(1)}s;--awc-dy-s:${between([5, 9]).toFixed(1)}s;--awc-dz-s:${(wander / 2.3).toFixed(1)}s;--awc-dd:${(-Math.random() * 12).toFixed(1)}s;`
@@ -1603,7 +1611,9 @@ class Overlay implements SeasonsOverlay {
         const { w, h } = this.size();
         const words = this.textEndX(sky, 0, h * 0.66);
         this.aurora.querySelectorAll<HTMLElement>('.awc-curtain').forEach((curtain, i) => {
-            curtain.style.opacity = (CURTAINS[i][0] / 100 * w < words ? CURTAIN_DIM : 1).toString();
+            // Coming up to its full light over the first of the open sky, so no line shows where the words end
+            const clear = Math.max(0, Math.min(1, (CURTAINS[i][0] / 100 * w - words) / (AURORA_RAMP_PX * lightsScale(w))));
+            curtain.style.opacity = (CURTAIN_DIM + (1 - CURTAIN_DIM) * clear).toFixed(2);
         });
         // As bright as it's strong: faint at the sensor's first word of it
         const light = (0.35 + 0.65 * strength).toFixed(2);
@@ -1709,10 +1719,10 @@ class Overlay implements SeasonsOverlay {
         // Somewhere in the upper sky with room to open, and off the moon
         let x = 0;
         let to = 0;
-        for (let tries = 0; tries < 8; tries++) {
+        for (let tries = 0; tries < 14; tries++) {
             x = between([radius * 0.8, Math.max(radius * 0.8, w - radius * 0.8)]);
             to = between([radius * 0.9, Math.max(radius * 0.9, h * 0.55)]);
-            const offMoon = !moon || Math.hypot(x + this.box.x - moon.x, to + this.box.y - moon.y) > moon.r + radius * 0.6;
+            const offMoon = !moon || Math.hypot(x + this.box.x - moon.x, to + this.box.y - moon.y) > radius + moon.r * 2.4;
             // And not on top of a shell already up
             if (offMoon && this.shells.every(other => Math.hypot(x - other.x, to - other.to) >= 0.9 * (radius + other.radius))) break;
         }

@@ -35,7 +35,7 @@ export function createGSAPLeaf(windLayer: Element, settings: any, scale: number,
     leaf.style.boxShadow = blossom ? '0 1px 2px rgba(0,0,0,0.14)' : '0 1px 3px rgba(0,0,0,0.3)';
 
     // A petal is smaller than a leaf
-    const leafSize = (Math.random() * 8 + 6) * scale * (blossom ? 0.62 : 1);
+    const leafSize = (Math.random() * 8 + 6) * scale * (blossom ? 0.75 : 1);
     leaf.style.width = leafSize + 'px';
     leaf.style.height = (blossom ? leafSize * 0.8 : leafSize) + 'px';
 
@@ -71,9 +71,9 @@ export function createGSAPLeaf(windLayer: Element, settings: any, scale: number,
         const aside = 8 / leafSize * 100;
         window.AnimatedWeatherCardGsap.set(leaf, { xPercent: -aside });
         tl.to(leaf, { xPercent: aside, duration: beat, ease: 'sine.inOut', repeat: beats, yoyo: true }, 0)
-          .to(leaf, { scaleY: 0.25, duration: beat, ease: 'sine.inOut', repeat: beats, yoyo: true }, 0);
+          .to(leaf, { scaleY: 0.45, duration: beat, ease: 'sine.inOut', repeat: beats, yoyo: true }, 0);
     }
-    tl.to(leaf, { opacity: blossom ? 0.95 : 0.85, duration: 0.25, ease: 'power1.out' }, 0)
+    tl.to(leaf, { opacity: blossom ? 0.95 : season === 'autumn' ? 0.72 : 0.85, duration: 0.25, ease: 'power1.out' }, 0)
       .to(leaf, { x: exitX, duration, ease: 'none' }, 0)
       .to(leaf, { y: startY + rise, duration, ease: blossom ? 'none' : isWeak ? 'sine.in' : 'sine.inOut' }, 0)
       .to(leaf, { rotation: `+=${120 + Math.random() * 180}`, duration, ease: 'none' }, 0);
