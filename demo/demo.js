@@ -5,7 +5,7 @@
 // over the old one. Each room is lit by its card's own sky.
 
 import {
-    AHEAD_ROWS, AWAY, CARD_ROWS, CONDITIONS, DASHBOARD, DEVICES, ENGINE, ENTITIES, HA, NOTE_FORECASTS, NOTE_VOICES, OPEN_METEO, PAINTS, PALETTES, PHASES, PRESETS, QUIET, SEASONS, SEASON_LIGHTS, WALL_MIN, presetYaml,
+    AHEAD_ROWS, AWAY, CARD_ROWS, CONDITIONS, DASHBOARD, DEVICES, ENGINE, ENTITIES, HA, NOTE_FORECASTS, NOTE_VOICES, OPEN_METEO, PAINTS, PALETTES, PHASES, PRESETS, QUIET, SEASONS, SEASON_LEAVES, SEASON_LIGHTS, WALL_MIN, presetYaml,
     STATION, SUN_TIMES, aheadYaml, buildHass, colorsYaml, conditionIcon, configYaml, customColors, dashboardLayout, dashboardSections, dashboardYaml,
     engineSettings, engineYaml, forgetNotes, formatEngineValue, liveReading, minutesFor, nextFlight, noteYaml, paletteOf, seasonHasLights, seasonOptions, seasonsYaml, SEASON_COLUMNS,
     phaseForHour, phaseForSun, placeName, quietOptions, rowsHeight, WEATHER_INPUTS, WEATHER_READINGS, formatWeatherInput, weatherInputs, weatherYaml,
@@ -2294,11 +2294,12 @@ function createLab({ section, condition, phase = null, config = () => ({}), data
     const light = stage.querySelector('.stage-light');
     const lab = { condition, current: null, pending: null, near: false, visible: false, revealed: false, stale: true };
     // A lab with a time of its own keeps the sample's sun; the rest follow the page's
+    const own = () => (typeof phase === 'function' ? phase() : phase);
     const hassNow = () => buildHass({
         conditionId: lab.condition,
-        phase: phase ?? state.phase,
-        sun: phase ? sunAt(minutesFor(phase)) : sunNow(state.minutes),
-        sunTimes: phase ? SUN_TIMES : sunTimes,
+        phase: own() ?? state.phase,
+        sun: own() ? sunAt(minutesFor(own())) : sunNow(state.minutes),
+        sunTimes: own() ? SUN_TIMES : sunTimes,
         ...data(lab.condition),
     });
     const place = (instant = false) => { if (lab.current) lightCard(light, lab.current.weather, scenesEl, instant); };
@@ -2688,15 +2689,17 @@ copyButton($('#note-copy'), () => noteText, $('#note-yaml'));
 // to show them at any hour of the page's clock. The season is set by name,
 // which is how a card shows one whatever the date; a new season or a new
 // string of lights is a new setup, and a new weather a live update.
-const seasonSetup = { season: 'christmas', lights: 'warm' };
+const seasonSetup = { season: 'christmas', lights: 'warm', leaves: 'autumn', weather: 'clear' };
 const seasonsLab = createLab({
     section: $('#seasons'),
     condition: 'clear',
-    phase: 'night',
+    // The seasons' night, and a windy day for the leaves
+    phase: () => (seasonSetup.season === 'leaves' ? 'day' : 'night'),
     config: () => seasonOptions(seasonSetup.season, seasonSetup.lights),
 });
 const seasonsEl = $('#seasons-pick');
 const seasonLightsEl = $('#season-lights');
+const seasonLeavesEl = $('#season-leaves');
 const renderSeasonsYaml = snippetRenderer($('#seasons-yaml'));
 let seasonsText = '';
 
@@ -2704,6 +2707,8 @@ seasonsEl.innerHTML = '<span class="segmented-thumb" aria-hidden="true"></span>'
     <label><input type="radio" name="season" value="${season.id}"${season.id === seasonSetup.season ? ' checked' : ''}><span>${season.label}</span></label>`).join('');
 seasonLightsEl.innerHTML = '<span class="segmented-thumb" aria-hidden="true"></span>' + SEASON_LIGHTS.map(style => `
     <label><input type="radio" name="season-lights" value="${style.id}"${style.id === seasonSetup.lights ? ' checked' : ''}><span>${style.label}</span></label>`).join('');
+seasonLeavesEl.innerHTML = '<span class="segmented-thumb" aria-hidden="true"></span>' + SEASON_LEAVES.map(time => `
+    <label><input type="radio" name="season-leaves" value="${time.id}"${time.id === seasonSetup.leaves ? ' checked' : ''}><span>${time.label}</span></label>`).join('');
 $('#season-weathers').innerHTML = ['clear', 'partlycloudy', 'snowy'].map(id => `
     <label class="weather-option">
         <input type="radio" name="season-weather" value="${id}"${id === 'clear' ? ' checked' : ''}>
@@ -2716,22 +2721,49 @@ function drawSeasons() {
     seasonsEl.style.setProperty('--row', Math.floor(index / SEASON_COLUMNS));
     seasonLightsEl.style.setProperty('--index', SEASON_LIGHTS.findIndex(style => style.id === seasonSetup.lights));
     $('#season-note').textContent = SEASONS[index].note;
-    // Only Christmas and Halloween string lights
+    seasonLeavesEl.style.setProperty('--index', SEASON_LEAVES.findIndex(time => time.id === seasonSetup.leaves));
+    // Only Christmas and Halloween string lights; the leaves have their time of year, and their own weather, the wind
+    const leaves = seasonSetup.season === 'leaves';
     $('#season-lights-field').hidden = !seasonHasLights(seasonSetup.season);
+    $('#season-leaves-field').hidden = !leaves;
+    $('#season-weather-field').hidden = leaves;
     seasonsText = seasonsYaml(seasonSetup.season, seasonSetup.lights);
     renderSeasonsYaml(seasonsText);
 }
 seasonsEl.addEventListener('change', (event) => {
     seasonSetup.season = event.target.value;
     drawSeasons();
+    seasonsLab.showWeather(seasonSetup.season === 'leaves' ? 'windy' : seasonSetup.weather);
     seasonsLab.mount();
 });
+seasonLeavesEl.addEventListener('change', (event) => {
+    seasonSetup.leaves = event.target.value;
+    drawSeasons();
+    holdLeaves();
+});
+/**
+ * The card takes its leaves from the date, which the page can't move for one card. So while Leaves is picked, the
+ * lab says which they are where the card says it (data-leaves, which the wind reads at each leaf), and says it
+ * again whenever the card writes its own
+ */
+function holdLeaves() {
+    if (seasonSetup.season !== 'leaves') return;
+    for (const card of seasonsLab.stage.querySelectorAll('.animated-weather-card')) {
+        if ((card.dataset.leaves ?? '') === seasonSetup.leaves) continue;
+        if (seasonSetup.leaves) card.dataset.leaves = seasonSetup.leaves;
+        else delete card.dataset.leaves;
+    }
+}
+new MutationObserver(holdLeaves).observe(seasonsLab.stage, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-leaves', 'class'] });
 seasonLightsEl.addEventListener('change', (event) => {
     seasonSetup.lights = event.target.value;
     drawSeasons();
     seasonsLab.mount();
 });
-$('#season-weathers').addEventListener('change', (event) => seasonsLab.showWeather(event.target.value));
+$('#season-weathers').addEventListener('change', (event) => {
+    seasonSetup.weather = event.target.value;
+    seasonsLab.showWeather(seasonSetup.weather);
+});
 copyButton($('#seasons-copy'), () => seasonsText, $('#seasons-yaml'));
 
 // ── Your weather: the first key ────────────────────────────────────────

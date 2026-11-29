@@ -945,7 +945,10 @@ export const SEASONS = [
     { id: 'national_day', label: 'National', note: 'The evening of your country\'s day. A fireworks display, a few volleys and then the dark.' },
     { id: 'lanterns', label: 'Lanterns', note: 'The evenings of Lunar New Year and Diwali. Sky lanterns rise one after another, carried aside by the wind.' },
     { id: 'fireflies', label: 'Fireflies', note: 'June, or December south of the equator. From dusk on a warm, dry evening, each flashing on its own beat.' },
+    { id: 'leaves', label: 'Leaves', note: 'Nothing to turn on: the wind\'s leaves follow the year on every card. Amber from September to November, blossom from March to May, the other way round south of the equator.' },
 ];
+/** The wind's leaves by the season, for the Leaves choice: the card's own names for them, and none for summer and winter's mix. */
+export const SEASON_LEAVES = [{ id: 'autumn', label: 'Autumn' }, { id: 'spring', label: 'Spring' }, { id: '', label: 'Summer' }];
 /** The picker is a grid this many wide. */
 export const SEASON_COLUMNS = 4;
 /** The lights' two styles, as the editor names them. */
@@ -956,11 +959,14 @@ export const seasonHasLights = season => season === 'christmas' || season === 'h
 
 /** A season's options for a card: the one the page shows by name, and the lights' colours when they're picked. */
 export function seasonOptions(season, lights = 'warm') {
+    // The leaves are the card's own, with no option
+    if (season === 'leaves') return {};
     return { seasonal: season, ...(lights === 'multi' && seasonHasLights(season) ? { seasonal_lights_style: 'multi' } : {}) };
 }
 
 /** The YAML for it: on a dashboard the calendar picks the season, and a name shows one whatever the date. */
 export function seasonsYaml(season, lights = 'warm') {
+    if (season === 'leaves') return '# Nothing to set: the wind\'s leaves follow the year by themselves\n';
     return `# Follows the calendar; "${season}" shows that season whatever the date\nseasonal: auto\n`
         + (lights === 'multi' && seasonHasLights(season) ? '# A string of colours in place of the warm white\nseasonal_lights_style: multi\n' : '');
 }
