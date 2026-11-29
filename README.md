@@ -354,7 +354,7 @@ cards:
 The cards size themselves in the sections view, and you can resize them freely:
 
 - **Weather card:** 12 columns × 4 rows by default, 12 × 5 with a note, or 12 × 2 compact. With the forecast, 12 × 8, or 12 × 5 when your weather entity has no hourly forecast, and one more with a note. As a nightstand, 12 × 6. The clock adds no rows.
-- **Forecast card:** 12 × 7, 12 × 5 with three days or fewer, or 12 × 2 as a strip. Without the hours, as many rows as its days need: five for a week.
+- **Forecast card:** 12 × 7, a row more for every two days past seven (12 × 9 for ten), 12 × 5 with three days or fewer, or 12 × 2 as a strip. Without the hours, as many rows as its days need: five for a week.
 - **Sun tracker:** 12 × 6 by default, or 12 × 2 compact.
 
 If you give a card fewer rows, it steps down to fit, and stops at the first layout that does:

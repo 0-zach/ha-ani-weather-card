@@ -175,7 +175,7 @@ export function attachForecastCard(host: ForecastHost): ForecastExtras {
     }
     function keyOf(): string {
         const f = host.forecast();
-        return `${f.settled}|${f.hourly?.length}|${f.hourly?.[0]?.datetime}|${f.hourly?.map(e => `${e.temperature}${e.condition}${e.precipitation_probability}`).join()}|${f.daily?.map(e => `${e.temperature}${e.templow}${e.condition}`).join()}|${host.current()}|${wide()}`;
+        return `${f.settled}|${f.hourly?.length}|${f.hourly?.[0]?.datetime}|${f.hourly?.map(e => `${e.temperature}${e.condition}${e.precipitation_probability}`).join()}|${f.daily?.[0]?.datetime}|${f.daily?.map(e => `${e.temperature}${e.templow}${e.condition}`).join()}|${host.current()}|${wide()}`;
     }
     // The hour passing: the row steps one column, the new hour becomes "Now"
     let hour = Math.floor(cardNow() / HOUR);

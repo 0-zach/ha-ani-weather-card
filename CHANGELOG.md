@@ -11,6 +11,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Seasonal effects for the weather card, off unless you turn them on. With `seasonal: auto`, the card follows the calendar where it is. From 1 December to 6 January a string of warm white fairy lights hangs along its top edge, unlit by day and lit from dusk to dawn, with a gust of wind running along it, or a string of colours with `seasonal_lights_style: multi`; while it really snows, snow settles on the string and banks up in a thin drift along the card's foot, and melts after; and a sleigh and its galloping team cross the moon now and then, more often on Christmas Eve night, when one bright star stands in a clear sky. From 25 to 31 October the string is orange lanterns, a few bats flit about the dusk sky, and a witch on her broom crosses the moon, more often on Halloween night. From five minutes before midnight to twenty past on New Year's Eve, fireworks rise and break in the open sky beside the temperature, their stars trailing, falling and glittering out. `seasonal: christmas`, `new_year` or `halloween` shows a season whatever the date, and `seasonal_lights`, `seasonal_snow`, `seasonal_flyovers` and `seasonal_sky` turn off the lights, the settled snow, the fly-overs, and the star with the fireworks. The sleigh and the fireworks keep to a night sky that could show them, and a still card keeps only the lights, lit and still. In the editor it's the Seasons drawer. The dev card has a Season choice that shows one on every card it drives, whatever the date, with a button that flies its sleigh or its witch, or fires a volley, at once; and the live demo has a section to try each. They ship in a file of their own, `animated-weather-card-seasons.js`, which a card loads only while a season runs, so the card is now seven files.
 
+## [1.4.1] - 2026-11-29
+
+### Fixed
+
+- **The forecast view opened from a compact card** drew its hours on top of each other. It now spaces them as on any other card ([#44](https://github.com/alexsto1an/ha-ani-weather-card/issues/44)).
+- **The forecast view on a tablet or a desktop** shows eight days and ten hours across, where it was laid out as a phone's.
+- **The forecast view's History and settings button** keeps a gap under the readings on a tablet or a desktop, where it sat against their last line.
+- **A forecast card with more than seven days** asks for the rows they need in a sections view. In a shorter frame its last days give way, where the buttons under the hours were squeezed.
+- **The days of a forecast that comes again on new dates** are drawn again. With the same figures as before, the forecast card and the weather card kept the old days, or none.
+
 ## [1.4.0] - 2026-11-25
 
 Thank you 🙏 to everyone who installed the card, put it on a dashboard and took the time to say what worked and what didn't, on GitHub and on Reddit. Your feedback is what makes the card flexible enough to fit setups I'd never have thought of, and that's the best part of building it in the open. Keep it coming!
@@ -212,7 +222,8 @@ The first public release: two cards for Home Assistant, the Animated Weather Car
 - **Try it first.** A [live demo](https://alexsto1an.github.io/ha-ani-weather-card/) runs the real card in your browser, on sample data or your own weather, and a [setup guide](https://alexsto1an.github.io/ha-ani-weather-card/setup/) walks through every step.
 - **Developer mode.** `dev_mode: true` shows sample weather with a panel for every condition, time of day and layer, and a Fly a plane button. Only a card in dev mode logs to the console.
 
-[Unreleased]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.4.1...HEAD
+[1.4.1]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.3.2...v1.4.0
 [1.3.2]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.3.0...v1.3.1

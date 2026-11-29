@@ -125,6 +125,34 @@ function readingsHtml(host: ForecastHost, W: FcWords, slot: Slot | null): string
  * the way to history and settings.
  */
 export function attachView(host: ForecastHost): ForecastExtras {
+    // Home Assistant's ha-card draws what's in it a moment after it's made, and until then nothing in the view has a
+    // size. The hours' spacing, and whether this is a tablet's view, come from the view's width, so it's built once
+    // the card has drawn; a view made on the tap that opens it (the compact card's) opens then
+    const drawn = (host.element.querySelector('ha-card') as (HTMLElement & { updateComplete?: PromiseLike<unknown> }) | null)?.updateComplete;
+    const root = host.element.querySelector('.animated-weather-card') as HTMLElement;
+    if (root.clientWidth > 0 || typeof drawn?.then !== 'function') return buildView(host);
+    let view: ForecastExtras | null = null, gone = false;
+    const build = () => {
+        if (gone || view || !host.element.isConnected) return;
+        view = buildView(host);
+        host.fit();
+    };
+    drawn.then(build, build);
+    return {
+        levels: () => view?.levels() ?? [],
+        setLevel: l => view?.setLevel(l),
+        levelOk: o => view?.levelOk(o) ?? true,
+        fitted: () => view?.fitted(),
+        update: () => view?.update(),
+        seen: v => view?.seen(v),
+        away: () => view?.away() ?? false,
+        conditionText: s => conditionNoun(s, host.hass(), x => host.conditionName(x)),
+        open: () => view?.open(),
+        destroy() { gone = true; view?.destroy(); view = null; },
+    };
+}
+
+function buildView(host: ForecastHost): ForecastExtras {
     const el = host.element as ViewElement;
     const root = el.querySelector('.animated-weather-card') as HTMLElement;
     const info = root.querySelector('.weather-info') as HTMLElement;
@@ -148,7 +176,8 @@ export function attachView(host: ForecastHost): ForecastExtras {
     const spec = (el as unknown as { awcViewSpec?: { pitch: number; chipsLevel: number; metric: Metric } }).awcViewSpec;
     let metric: Metric = spec?.metric ?? 'temp';
     if (model.hours.length) {
-        const w = fc.clientWidth || root.clientWidth - 48;
+        // Never a width of nothing or less: the hours would lie on top of each other
+        const w = fc.clientWidth || Math.max(240, root.clientWidth - 48);
         const pitch = tablet() ? w / 10 : spec?.pitch ?? w / 6;
         hourly = createHourly({
             hass: host.hass(), W, lang: model.lang, hours: model.hours, current: host.current(), metric, has: model.has, noun: model.noun,
