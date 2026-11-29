@@ -441,7 +441,8 @@ const VIEW_CSS = `
   .animated-weather-card[data-fc-view] .hero-meta > .awc-line { font-weight: 400; white-space: normal; text-wrap: balance; }
   .fv-list .fc-daily { --fc-d-row: 44px; --fc-d-size: 17px; --fc-d-lh: 22px; --fc-d-day: 48px; }
   .fv-readings { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 14px; }
-  .fv-more { margin-top: auto; flex: none; }
+  /* The column is as tall as what's in it, so an auto margin is none: its own gap, clear of a reading's second line */
+  .fv-more { margin-top: 20px; flex: none; }
   .fv-close { top: 22px; right: 22px; }
   .fv-grab { display: none; }
   .animated-weather-card[data-fc-view] :is(.sun, .moon-gsap) { top: 9%; left: 54%; }
