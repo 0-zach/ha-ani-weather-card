@@ -2162,13 +2162,17 @@ class AnimatedForecastCard extends AnimatedWeatherCard {
         super.setConfig(config);
     }
 
-    /** Sections view: seven rows for the hours and the week, five without the hours or with three days or fewer; the strip two */
+    /**
+     * Sections view: seven rows for the hours and the week, a row more for every two days past seven (32 px each
+     * under the 200 px of the lead, the hours and the chips), five with three days or fewer; without the hours, the
+     * lead and the days; the strip two
+     */
     gridRows(): number {
         if (this.config?.compact) return 2;
         const hourly = this.config?.show_hours !== false && forecastTypes(this.config?.entity ? this.hass?.states[this.config.entity] : undefined).includes('hourly');
         const days = Math.max(0, Math.min(10, this.config?.forecast_days ?? 7));
         if (!hourly) return Math.max(3, Math.ceil((58 + days * 32 + 20) / 64));
-        return days <= 3 ? 5 : 7;
+        return days <= 3 ? 5 : Math.max(7, Math.ceil((208 + days * 32) / 64));
     }
 
     getCardSize(): number {

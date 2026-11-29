@@ -520,6 +520,10 @@ describe('the forecast card', () => {
         expect(card.getGridOptions().rows).toBe(7);
         expect(mount({ compact: true }, makeHass(), 'animated-forecast-card').getGridOptions().rows).toBe(2);
         expect(mount({ forecast_days: 3 }, makeHass(), 'animated-forecast-card').getGridOptions().rows).toBe(5);
+        // More than a week asks for the rows its days need, a row for every two
+        expect(mount({ forecast_days: 8 }, makeHass(), 'animated-forecast-card').getGridOptions().rows).toBe(8);
+        expect(mount({ forecast_days: 9 }, makeHass(), 'animated-forecast-card').getGridOptions().rows).toBe(8);
+        expect(mount({ forecast_days: 10 }, makeHass(), 'animated-forecast-card').getGridOptions().rows).toBe(9);
     });
 
     it('renders Ukrainian forecast controls and screen reader labels', async () => {
