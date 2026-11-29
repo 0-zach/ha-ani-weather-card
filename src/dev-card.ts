@@ -71,8 +71,9 @@ const SEASON_NOTES: Record<DevSeason, string> = {
     christmas: 'Fairy lights, snow that settles while it snows, the star on a clear night and the sleigh, on every card driven.',
     new_year: 'Fireworks over a night sky, on every card driven.',
     halloween: 'Lanterns, bats at dusk and at night, and the witch, on every card driven.',
+    meteors: 'Shooting stars over a clear or partly cloudy night, on every card driven: the Perseids or the Geminids, whichever is nearer the date above.',
 };
-const SEASON_FLIES: Record<DevSeason, string> = { calendar: '', christmas: 'Fly the sleigh', new_year: 'Fire a volley', halloween: 'Fly the witch' };
+const SEASON_FLIES: Record<DevSeason, string> = { calendar: '', christmas: 'Fly the sleigh', new_year: 'Fire a volley', halloween: 'Fly the witch', meteors: 'Send a shooting star' };
 
 const path = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
 const ICONS = {
@@ -189,7 +190,7 @@ class DevPanel implements DevCardView {
             </details>
             <section class="sec" data-sim>
               <h3 id="dc-season">Season</h3>
-              ${seg<DevSeason>('season', 'Season', [['calendar', 'Calendar'], ['christmas', 'Christmas'], ['new_year', 'New Year'], ['halloween', 'Halloween']])}
+              ${seg<DevSeason>('season', 'Season', [['calendar', 'Calendar'], ['christmas', 'Christmas'], ['new_year', 'New Year'], ['halloween', 'Halloween'], ['meteors', 'Meteor showers']])}
               <p class="r-hint season-note"></p>
             </section>
             <section class="sec pair" data-sim>

@@ -1,16 +1,16 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { attachSeasons, LANTERN, LANTERN_COLORS, LIGHT_COLORS, lightsScale, snowDrift, stringLights, DRIFT_PX, LIGHTS_REACH_PX, LIGHT_COLOR, MAX_SHELLS, SWAG_MAX_PX, SWAG_MIN_PX } from '../../src/seasons-overlay';
-import type { SeasonsHost, SeasonsOverlay } from '../../src/seasons';
+import type { Season, SeasonsHost, SeasonsOverlay } from '../../src/seasons';
 
 let paused = false;
-function host(config: object = {}, { night = true, still = false, sky = 'clear-night', phase = 'night' } = {}) {
+function host(config: object = {}, { night = true, still = false, sky = 'clear-night', phase = 'night', month = 12, day = 10 } = {}) {
     paused = false;
     const element = document.createElement('div');
     element.innerHTML = `<div class="animated-weather-card ${sky}" data-phase="${phase}"><div class="animation-layer"></div><div class="main-weather-info"><div>Home</div></div></div>`;
     Object.defineProperty(element, 'clientWidth', { value: 353 });
     document.body.appendChild(element);
     const h: SeasonsHost = {
-        element, config: () => config as never, date: () => ({ month: 12, day: 10, hour: 21, minute: 0 }),
+        element, config: () => config as never, date: () => ({ month, day, hour: 21, minute: 0 }),
         night: () => night, still: () => still, paused: () => paused, wind: () => 12,
     };
     return h;
@@ -19,7 +19,7 @@ function host(config: object = {}, { night = true, still = false, sky = 'clear-n
 describe('the seasons\' drawings', () => {
     let overlay: SeasonsOverlay | undefined;
     let el: HTMLElement | undefined;
-    const start = (config: object, seasons: ('christmas' | 'new_year' | 'halloween')[], options = {}) => {
+    const start = (config: object, seasons: Season[], options = {}) => {
         const h = host(config, options);
         el = h.element;
         overlay = attachSeasons(h);
@@ -425,6 +425,40 @@ describe('the seasons\' drawings', () => {
         expect(card.querySelector('.awc-seasons-front')).toBe(lights);
         expect(card.querySelector('.awc-drift-back')).toBe(drift);
         expect(drift).not.toBeNull();
+    });
+
+    it('sends a shooting star now and then for the meteor showers, the Geminids or the Perseids by the date, across a clear or partly cloudy night alone', () => {
+        vi.useFakeTimers();
+        for (const [month, sky] of [[12, 'clear-night'], [12, 'partly-cloudy'], [8, 'clear-night']] as const) {
+            const element = start({ seasonal: 'meteors' }, ['meteors'], { sky, month });
+            // No lights of its own, and nothing before the first
+            expect(element.querySelector('.awc-bulb')).toBeNull();
+            expect(element.querySelector('.awc-meteor')).toBeNull();
+            // By name the first comes within seconds
+            vi.advanceTimersByTime(7500);
+            const star = element.querySelector<HTMLElement>('.awc-meteor');
+            expect(star, sky).not.toBeNull();
+            // In the sky's own layer, behind the clouds and the words
+            expect(star!.closest('.awc-season-sky')).not.toBeNull();
+            expect(parseFloat(star!.style.width)).toBeGreaterThan(10);
+            // The card restarting its weather takes it down
+            overlay!.land();
+            expect(element.querySelector('.awc-meteor, .awc-meteor-train')).toBeNull();
+            overlay!.destroy();
+            element.remove();
+        }
+        for (const [config, options] of [[{}, { night: false, phase: 'day', sky: 'sunny' }], [{}, { still: true }], [{ seasonal_sky: false }, {}], [{ color_palette: 'theme' }, {}], [{ compact: true }, {}], [{}, { sky: 'cloudy' }], [{}, { sky: 'foggy' }]] as [object, object][]) {
+            const element = start({ seasonal: 'meteors', ...config }, ['meteors'], options);
+            vi.advanceTimersByTime(120_000);
+            overlay!.show!();
+            expect(element.querySelector('.awc-meteor'), JSON.stringify([config, options])).toBeNull();
+            overlay!.destroy();
+            element.remove();
+        }
+        // The dev card's button sends one at once
+        const now = start({ seasonal: 'meteors' }, ['meteors']);
+        overlay!.show!();
+        expect(now.querySelectorAll('.awc-meteor')).toHaveLength(1);
     });
 
     it('holds its timers while the card is paused, and picks up again after', () => {

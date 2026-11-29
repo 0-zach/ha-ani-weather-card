@@ -511,7 +511,7 @@ flight_label: route</code></pre>
                     </div>
 
                     <h3 id="seasons">Seasons</h3>
-                    <p>The weather card can dress for the season. It's off unless you turn it on, under <b>Seasons</b> in the editor (with <b>Show all settings</b> on) or with <code>seasonal: auto</code>, which follows the calendar where the card is. From 1 December to 6 January, warm fairy lights hang along the card's top edge, snow settles on them and along the card's foot while it snows, and a sleigh crosses the night sky now and then, more often on Christmas Eve. Fireworks open in the night sky from five minutes before the new year to twenty past. From 25 October through Halloween night, the lights are lanterns, and a witch and bats cross the sky.</p>
+                    <p>The weather card can dress for the season. It's off unless you turn it on, under <b>Seasons</b> in the editor (with <b>Show all settings</b> on) or with <code>seasonal: auto</code>, which follows the calendar where the card is. From 1 December to 6 January, warm fairy lights hang along the card's top edge, snow settles on them and along the card's foot while it snows, and a sleigh crosses the night sky now and then, more often on Christmas Eve. On the nights of the Perseids, 12 and 13 August, and of the Geminids, 13 and 14 December, a shooting star crosses a clear or partly cloudy night sky now and then. Fireworks open in the night sky from five minutes before the new year to twenty past. From 25 October through Halloween night, the lights are lanterns, and a witch and bats cross the sky.</p>
                     <div class="code" data-lang="yaml">
                         <div class="code-bar"><span class="code-name">Card YAML</span><button type="button" class="copy"><span class="copy-icon" aria-hidden="true"></span><span class="copy-label">Copy</span></button></div>
                         <pre><code>type: custom:animated-weather-card
@@ -519,7 +519,7 @@ entity: weather.forecast_home
 sun_entity: sun.sun
 seasonal: auto</code></pre>
                     </div>
-                    <p>Set <code>seasonal: christmas</code>, <code>new_year</code> or <code>halloween</code> to show a season whatever the date, which is also how to try one out. Set <code>seasonal_lights_style: multi</code> for a string of colours in place of the warm white. The sleigh, the witch and the fireworks need a night sky that could show them, so there are none by day, in fog, in a storm or in heavy rain. Try each on the <a href="../#seasons">demo</a>.</p>
+                    <p>Set <code>seasonal: christmas</code>, <code>new_year</code>, <code>halloween</code> or <code>meteors</code> to show a season whatever the date, which is also how to try one out. Set <code>seasonal_lights_style: multi</code> for a string of colours in place of the warm white. The sleigh, the witch and the fireworks need a night sky that could show them, so there are none by day, in fog, in a storm or in heavy rain. Try each on the <a href="../#seasons">demo</a>.</p>
 
                     <h3 id="theme">Your theme</h3>
                     <p>The theme palette drops the sky and draws the weather in your dashboard's own colours, light or dark. The temperature and the rain take your theme's accent colour; set <code>temperature_color</code> and <code>rain_color</code> under <code>custom_colors</code> to keep them white, or any colour.</p>

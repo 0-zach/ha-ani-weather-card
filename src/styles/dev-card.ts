@@ -49,7 +49,7 @@ h3 { margin: 0 0 8px; font-size: 12px; line-height: 16px; font-weight: 600; colo
 [data-off] [data-off] { opacity: 1; }
 
 /* A segmented switch: the picked option in the theme's ink */
-.seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--dc-well); }
+.seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; box-sizing: border-box; gap: 2px; padding: 2px; border-radius: 9px; background: var(--dc-well); }
 .seg button {
   border: 0; border-radius: 7px; padding: 6px 12px; background: transparent; cursor: pointer;
   font-size: 13px; line-height: 18px; font-weight: 500; white-space: nowrap;

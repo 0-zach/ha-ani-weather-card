@@ -7,7 +7,7 @@
 import {
     AHEAD_ROWS, AWAY, CARD_ROWS, CONDITIONS, DASHBOARD, DEVICES, ENGINE, ENTITIES, HA, NOTE_FORECASTS, NOTE_VOICES, OPEN_METEO, PAINTS, PALETTES, PHASES, PRESETS, QUIET, SEASONS, SEASON_LIGHTS, WALL_MIN, presetYaml,
     STATION, SUN_TIMES, aheadYaml, buildHass, colorsYaml, conditionIcon, configYaml, customColors, dashboardLayout, dashboardSections, dashboardYaml,
-    engineSettings, engineYaml, forgetNotes, formatEngineValue, liveReading, minutesFor, nextFlight, noteYaml, paletteOf, seasonOptions, seasonsYaml,
+    engineSettings, engineYaml, forgetNotes, formatEngineValue, liveReading, minutesFor, nextFlight, noteYaml, paletteOf, seasonHasLights, seasonOptions, seasonsYaml,
     phaseForHour, phaseForSun, placeName, quietOptions, rowsHeight, WEATHER_INPUTS, WEATHER_READINGS, formatWeatherInput, weatherInputs, weatherYaml,
     solarAt, solarTimes, stationStates, stationReadings, STATION_OPTIONS, sunAt, trackerYaml, trackerHass, TRACKER_COMPARE, SAMPLE_PLACE, weatherState, wmoCondition,
 } from './scene.mjs';
@@ -2698,8 +2698,8 @@ function drawSeasons() {
     seasonsEl.style.setProperty('--index', index);
     seasonLightsEl.style.setProperty('--index', SEASON_LIGHTS.findIndex(style => style.id === seasonSetup.lights));
     $('#season-note').textContent = SEASONS[index].note;
-    // The new year has no lights of its own
-    $('#season-lights-field').hidden = seasonSetup.season === 'new_year';
+    // Only Christmas and Halloween string lights
+    $('#season-lights-field').hidden = !seasonHasLights(seasonSetup.season);
     seasonsText = seasonsYaml(seasonSetup.season, seasonSetup.lights);
     renderSeasonsYaml(seasonsText);
 }

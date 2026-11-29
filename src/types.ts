@@ -250,7 +250,7 @@ export interface AnimatedWeatherCardConfig {
     // Plane fly-overs: a Flightradar24 area sensor with a `flights` attribute
     flights_entity?: string;
     /** Seasonal effects: off (default), auto (the calendar decides), or one season whatever the date */
-    seasonal?: 'off' | 'auto' | 'christmas' | 'new_year' | 'halloween' | boolean;
+    seasonal?: 'off' | 'auto' | 'christmas' | 'new_year' | 'halloween' | 'meteors' | boolean;
     /** The season's lights along the card's top edge (default true, with `seasonal`) */
     seasonal_lights?: boolean;
     /** The lights: warm (default), one warm white, or multi, a string of colours */

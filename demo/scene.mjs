@@ -938,20 +938,24 @@ export function noteYaml(tone = 'snarky') {
 export const SEASONS = [
     { id: 'halloween', label: 'Halloween', note: '25 to 31 October. Lanterns along the top, bats about the sky, and a witch across the moon.' },
     { id: 'christmas', label: 'Christmas', note: '1 December to 6 January. Fairy lights, snow that settles while it snows, a sleigh across the moon, and one bright star on Christmas Eve.' },
+    { id: 'meteors', label: 'Meteors', note: 'Meteor showers: the Perseids on the nights of 12 and 13 August, the Geminids on those of 13 and 14 December. A shooting star now and then across a clear or partly cloudy night.' },
     { id: 'new_year', label: 'New Year', note: 'Five minutes before midnight to twenty past. Fireworks in the open sky beside the temperature.' },
 ];
 /** The lights' two styles, as the editor names them. */
 export const SEASON_LIGHTS = [{ id: 'warm', label: 'Warm white' }, { id: 'multi', label: 'Colors' }];
 
+/** Only Christmas and Halloween string lights. */
+export const seasonHasLights = season => season === 'christmas' || season === 'halloween';
+
 /** A season's options for a card: the one the page shows by name, and the lights' colours when they're picked. */
 export function seasonOptions(season, lights = 'warm') {
-    return { seasonal: season, ...(lights === 'multi' && season !== 'new_year' ? { seasonal_lights_style: 'multi' } : {}) };
+    return { seasonal: season, ...(lights === 'multi' && seasonHasLights(season) ? { seasonal_lights_style: 'multi' } : {}) };
 }
 
 /** The YAML for it: on a dashboard the calendar picks the season, and a name shows one whatever the date. */
 export function seasonsYaml(season, lights = 'warm') {
     return `# Follows the calendar; "${season}" shows that season whatever the date\nseasonal: auto\n`
-        + (lights === 'multi' && season !== 'new_year' ? '# A string of colours in place of the warm white\nseasonal_lights_style: multi\n' : '');
+        + (lights === 'multi' && seasonHasLights(season) ? '# A string of colours in place of the warm white\nseasonal_lights_style: multi\n' : '');
 }
 
 /** `custom_colors:` for the colours that are set, or nothing. */

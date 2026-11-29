@@ -7,7 +7,7 @@
 // beside the words, never over them. They need a night sky that could show them; the still sky (reduced motion,
 // animate: false) keeps the lights, lit and still, and nothing else.
 
-import { christmasNight, halloweenNight, pastMidnight, seasonalOf, type Season, type SeasonsHost, type SeasonsOverlay } from './seasons';
+import { christmasNight, halloweenNight, meteorShower, pastMidnight, seasonalOf, type Season, type SeasonsHost, type SeasonsOverlay, type ShowerName } from './seasons';
 import type { GSAPTimeline } from './types';
 
 /**
@@ -108,6 +108,52 @@ const RESUME_WAIT_MS = 2000;
 const OPEN_SKIES = ['clear-night', 'sunny', 'partly-cloudy', 'cloudy', 'windy', 'snowy', 'light-rain'];
 /** Under these the fireworks are dimmer */
 const VEILED_SKIES = ['cloudy', 'snowy', 'light-rain'];
+
+/** A shower's shooting stars need stars to shoot among: a clear night, or one with a little cloud */
+const METEOR_SKIES = ['clear-night', 'partly-cloudy'];
+/** Seconds between them: through the shower's nights, and with the season set by name (and before the first then) */
+const METEOR_GAP: [number, number] = [14, 50];
+const METEOR_NAMED: [number, number] = [7, 22];
+const METEOR_FIRST: [number, number] = [3, 7];
+/** Now and then a second one follows the first, this many seconds after */
+const METEOR_PAIR_SHARE = 0.2;
+const METEOR_PAIR_SEC: [number, number] = [0.5, 1.6];
+/** How far one goes, in px on a phone's card, and the least that still reads as one */
+const METEOR_PX: [number, number] = [56, 110];
+const METEOR_MIN_PX = 46;
+/** The shortest still takes this long, in seconds, or it's over before it's seen */
+const METEOR_MIN_SEC = 0.15;
+/** It burns out this far short of the open sky's foot and its right edge, so they don't all end on one line */
+const METEOR_SHORT_PX = 8;
+/** No two alike: how bright each gets at its peak, and a second one close behind keeps this far from the first's track */
+const METEOR_PEAK: [number, number] = [0.45, 1];
+const METEOR_APART_PX = 40;
+/** It keeps this many of the moon's radii from its middle, out of its halo, and this far in px from the hero's lines */
+const METEOR_MOON = 1.8;
+const METEOR_WORDS_PX = 24;
+
+/**
+ * A meteor shower, as the card draws it. Each has its own radiant, the one point of the sky its meteors all come
+ * from (off the card, above its words, as shares of its size), so every path points back to the same place, and
+ * its own character
+ */
+interface Shower {
+    radiant: { x: number; y: number };
+    /** A meteor's pace, px a second on a phone's card */
+    speed: [number, number];
+    /** How much further its meteors go than the Geminids', and the tail as a share of the way */
+    reach: number;
+    tail: number;
+    /** The share that are bright ones, which go further still and leave a faint train, and how long that lingers in seconds */
+    bright: number;
+    train: number;
+}
+const SHOWER_OF: Record<ShowerName, Shower> = {
+    // The Geminids are slow for meteors, and steep from a radiant high overhead
+    geminids: { radiant: { x: 0.12, y: -0.55 }, speed: [300, 460], reach: 1, tail: 0.55, bright: 0.16, train: 1.1 },
+    // The Perseids are fast, long and shallow, and known for their trains
+    perseids: { radiant: { x: -0.4, y: -0.2 }, speed: [430, 640], reach: 1.2, tail: 0.7, bright: 0.3, train: 1.7 },
+};
 
 /** The shells' colours (red, green, blue of each): gold, rose, blue and red, saturated enough to read as colour at 1 px */
 const SHELL_COLORS: readonly [number, number, number][] = [[255, 190, 92], [255, 120, 150], [150, 205, 255], [255, 96, 80]];
@@ -350,6 +396,18 @@ const CSS = `
 @keyframes awc-ray-h { 0%, 100% { transform: scaleX(1); } 23% { transform: scaleX(0.84); } 31% { transform: scaleX(0.97); } 58% { transform: scaleX(0.8); } }
 @keyframes awc-star-glow { from { opacity: 0.75; } to { opacity: 1; } }
 
+/* A shooting star: the bright end of a streak that tapers to nothing behind it, turned about its head; a bright one's train stays a moment */
+.awc-meteor { position: absolute; left: 0; top: 0; height: calc(1.6px * var(--awc-mk, 1)); margin-top: calc(-0.8px * var(--awc-mk, 1)); opacity: 0; will-change: transform, opacity; }
+.awc-meteor i { position: absolute; display: block; }
+.awc-meteor-tail { left: 0; right: 0; top: 0; bottom: 0; clip-path: polygon(0 50%, 100% 0, 100% 100%);
+  background: linear-gradient(90deg, rgba(196, 214, 255, 0) 0%, rgba(196, 214, 255, 0.18) 45%, rgba(230, 238, 255, 0.6) 85%, rgba(255, 251, 238, 0.95) 100%); }
+.awc-meteor-head { right: calc(-0.8px * var(--awc-mk, 1)); top: 50%; width: calc(2px * var(--awc-mk, 1)); height: calc(2px * var(--awc-mk, 1)); margin-top: calc(-1px * var(--awc-mk, 1)); border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, rgba(255, 250, 235, 0.55) 35%, transparent 65%); }
+.awc-meteor[data-bright] { height: calc(2.4px * var(--awc-mk, 1)); margin-top: calc(-1.2px * var(--awc-mk, 1)); }
+.awc-meteor[data-bright] .awc-meteor-head { right: calc(-1.4px * var(--awc-mk, 1)); width: calc(3.5px * var(--awc-mk, 1)); height: calc(3.5px * var(--awc-mk, 1)); margin-top: calc(-1.75px * var(--awc-mk, 1)); }
+.awc-meteor-train { position: absolute; left: 0; top: 0; height: 1px; margin-top: -0.5px; opacity: 0; will-change: transform, opacity;
+  background: linear-gradient(90deg, rgba(196, 236, 218, 0) 0%, rgba(196, 236, 218, 0.5) 30%, rgba(196, 236, 218, 0.5) 85%, rgba(196, 236, 218, 0) 100%); }
+
 /* The sleigh: pale against the sky, and a dark shape where it crosses the moon */
 .awc-sleigh { position: absolute; top: 0; left: 0; color: #c9d3ea; will-change: transform, opacity; }
 .awc-sleigh-body { position: relative; line-height: 0; }
@@ -448,6 +506,11 @@ class Overlay implements SeasonsOverlay {
     private batTimer?: number;
     private flocked = false;
     private volleyTimer?: number;
+    private meteorTimer?: number;
+    /** A shooting star has crossed: with the season set by name, the first comes sooner than the rest */
+    private shot = false;
+    /** The last one's start, its way and when, so a second close behind doesn't run beside it */
+    private lastMeteor?: { x: number; y: number; ux: number; uy: number; at: number };
     private shellTimers = new Set<number>();
     private flown = false;
     private timelines = new Set<GSAPTimeline>();
@@ -475,6 +538,7 @@ class Overlay implements SeasonsOverlay {
         this.syncSleigh();
         this.syncBats();
         this.syncFireworks();
+        this.syncMeteors();
     }
 
     /** The card pauses its own tweens; what waits here is the next pass, the next volley and the fireworks' own clock */
@@ -491,7 +555,7 @@ class Overlay implements SeasonsOverlay {
     land(): void {
         this.timelines.forEach(tl => tl.kill());
         this.timelines.clear();
-        this.sky?.querySelectorAll('.awc-sleigh, .awc-bat, .awc-moon-clip').forEach(el => el.remove());
+        this.sky?.querySelectorAll('.awc-sleigh, .awc-bat, .awc-moon-clip, .awc-meteor, .awc-meteor-train').forEach(el => el.remove());
     }
 
     destroy(): void {
@@ -507,6 +571,7 @@ class Overlay implements SeasonsOverlay {
         if (this.seasons.includes('christmas')) this.fly(SLEIGH);
         else if (this.seasons.includes('halloween') && !this.fly(WITCH)) this.flyBats();
         if (this.seasons.includes('new_year')) this.volley();
+        if (this.shower()) this.meteor();
     }
 
     /** Say something of both roots, the sky's and the lights' */
@@ -578,6 +643,8 @@ class Overlay implements SeasonsOverlay {
         this.strung = '';
         this.flown = false;
         this.flocked = false;
+        this.shot = false;
+        this.lastMeteor = undefined;
         this.sleighDue = undefined;
     }
 
@@ -585,6 +652,8 @@ class Overlay implements SeasonsOverlay {
         clearTimeout(this.flyTimer);
         clearTimeout(this.batTimer);
         clearTimeout(this.volleyTimer);
+        clearTimeout(this.meteorTimer);
+        this.meteorTimer = undefined;
         this.shellTimers.forEach(t => clearTimeout(t));
         this.shellTimers.clear();
         cancelAnimationFrame(this.frame);
@@ -1103,6 +1172,143 @@ class Overlay implements SeasonsOverlay {
         tl.to(bat, { opacity: 1, duration: 0.3, ease: 'power1.out' }, wait)
           .to(bat, { opacity: 0, duration: 0.3, ease: 'power1.in' }, wait + life - 0.3);
         this.timelines.add(tl);
+    }
+
+    // The meteor showers: the Geminids and the Perseids
+
+    /** The shower that's running: the one whose nights these are, or with the season set by name, the nearer one */
+    private shower(): Shower | undefined {
+        return this.seasons.includes('meteors') ? SHOWER_OF[meteorShower(this.host.date())] : undefined;
+    }
+
+    /** A shooting star now and then, while the shower's nights last and the sky could show one */
+    private syncMeteors(): void {
+        const config = this.host.config();
+        const want = !!this.shower() && config?.seasonal_sky !== false && !this.host.still()
+            // A theme's plain background has no night sky to cross, and the strip no room
+            && config?.color_palette !== 'theme' && !this.compact();
+        if (!want || this.host.paused()) {
+            clearTimeout(this.meteorTimer);
+            this.meteorTimer = undefined;
+            return;
+        }
+        if (this.meteorTimer !== undefined) return;
+        const named = seasonalOf(config?.seasonal) === 'meteors';
+        const wait = named ? (this.shot ? METEOR_NAMED : METEOR_FIRST) : METEOR_GAP;
+        this.meteorTimer = window.setTimeout(() => {
+            this.meteorTimer = undefined;
+            if (this.meteor()) {
+                this.shot = true;
+                if (Math.random() < METEOR_PAIR_SHARE) {
+                    const timer = window.setTimeout(() => { this.shellTimers.delete(timer); this.meteor(); }, between(METEOR_PAIR_SEC) * 1000);
+                    this.shellTimers.add(timer);
+                }
+            }
+            this.syncMeteors();
+        }, between(wait) * 1000);
+    }
+
+    /**
+     * One shooting star, away from the radiant: its head crosses a short way of the open sky at a steady pace, its
+     * tail growing behind it, and it burns out where it stops, the tail catching up as it fades. Never over the
+     * words, the lights or the moon. A bright one goes further and leaves a train
+     */
+    private meteor(): boolean {
+        const gsap = window.AnimatedWeatherCardGsap;
+        const sky = this.sky;
+        const card = this.card();
+        const config = this.host.config();
+        const shower = this.shower();
+        if (!shower || !gsap || !sky || !card || this.host.paused() || this.host.still() || this.quiet()) return false;
+        if (config?.seasonal_sky === false || config?.color_palette === 'theme' || this.compact()) return false;
+        if (!this.host.night() || !METEOR_SKIES.some(c => card.classList.contains(c))) return false;
+        const { w, h } = this.size();
+        const k = lightsScale(w);
+        const open = this.openSky(sky, LIGHTS_REACH_PX * k + 4, h * 0.5, w);
+        const left = Math.max(open.left, w * 0.3) + 6;
+        const right = w - 10;
+        if (right - left < 60 || open.bottom - open.top < 24) return false;
+        const moon = this.moonDisc(sky);
+        const from = { x: w * shower.radiant.x, y: h * shower.radiant.y };
+        const bright = Math.random() < shower.bright;
+        const last = this.lastMeteor && performance.now() - this.lastMeteor.at < 2500 ? this.lastMeteor : undefined;
+        let length = between(METEOR_PX) * k * shower.reach * (bright ? 1.35 : 1);
+        for (let attempt = 0; attempt < 14; attempt++) {
+            // Where no start has room for it, a shorter one
+            if (attempt > 5) length = Math.max(METEOR_MIN_PX * k, length * 0.9);
+            // It starts in the upper part of the open sky, goes on the way it came, and burns out inside it
+            const sx = between([left, right - 24]);
+            const sy = between([open.top, open.top + (open.bottom - open.top) * 0.55]);
+            const far = Math.hypot(sx - from.x, sy - from.y);
+            const ux = (sx - from.x) / far;
+            const uy = (sy - from.y) / far;
+            const ex = sx + ux * length;
+            const ey = sy + uy * length;
+            if (ex > right - METEOR_SHORT_PX || ey > open.bottom - METEOR_SHORT_PX) continue;
+            // Clear of the lines it passes beside
+            if (sx < this.textEndX(sky, sy - 8, ey + 4) + METEOR_WORDS_PX) continue;
+            if (moon) {
+                // How near its way passes the moon's middle
+                const along = Math.max(0, Math.min(length, (moon.x - sx) * ux + (moon.y - sy) * uy));
+                if (Math.hypot(sx + ux * along - moon.x, sy + uy * along - moon.y) < moon.r * METEOR_MOON) continue;
+            }
+            // And of the track of one that has only just gone
+            if (last && Math.abs((sx - last.x) * last.uy - (sy - last.y) * last.ux) < METEOR_APART_PX * k) continue;
+            this.lastMeteor = { x: sx, y: sy, ux, uy, at: performance.now() };
+
+            const turn = Math.atan2(uy, ux) * 180 / Math.PI;
+            // A pace, not a time: a short one is over sooner
+            const sec = Math.max(METEOR_MIN_SEC, length / (between(shower.speed) * k));
+            const tail = length * shower.tail;
+            // Its magnitude: how bright it gets, and as thick as it's bright
+            const peak = bright ? 1 : between(METEOR_PEAK);
+            const star = document.createElement('div');
+            star.className = 'awc-meteor';
+            star.toggleAttribute('data-bright', bright);
+            star.style.width = `${tail.toFixed(1)}px`;
+            // As thick on a wall as it's long there
+            star.style.setProperty('--awc-mk', (k * (0.65 + 0.35 * peak)).toFixed(2));
+            star.innerHTML = '<i class="awc-meteor-tail"></i><i class="awc-meteor-head"></i>';
+            const streak = star.firstElementChild as HTMLElement;
+            const head = star.lastElementChild as HTMLElement;
+            sky.appendChild(star);
+            let train: HTMLElement | undefined;
+            if (bright) {
+                train = document.createElement('div');
+                train.className = 'awc-meteor-train';
+                train.style.width = `${length.toFixed(1)}px`;
+                sky.insertBefore(train, star);
+                gsap.set(train, { x: sx, y: sy, rotation: turn, transformOrigin: '0% 50%', scaleX: 0, opacity: 0.6 });
+            }
+            // Turned about its head, which is the tail's far end; the tail alone is stretched, so the head stays round
+            gsap.set(star, { x: sx - tail, y: sy, rotation: turn, transformOrigin: '100% 50%', opacity: 0 });
+            gsap.set(streak, { scaleX: 0, transformOrigin: '100% 50%' });
+            const tl = gsap.timeline({
+                onComplete: () => {
+                    this.timelines.delete(tl);
+                    star.remove();
+                    train?.remove();
+                },
+            });
+            // The head keeps one pace to the end. The tail grows with the way flown; the light rises, peaks past
+            // the middle and is gone as the head stops, the tail drawing in behind it
+            tl.to(star, { x: ex - tail, y: ey, duration: sec, ease: 'none' }, 0)
+              .to(star, { opacity: peak * 0.7, duration: 0.04, ease: 'none' }, 0)
+              .to(star, { opacity: peak, duration: Math.max(0.01, sec * 0.6 - 0.04), ease: 'none' }, 0.04)
+              .to(star, { opacity: 0, duration: sec * 0.3, ease: 'power2.in' }, sec * 0.7)
+              .to(streak, { scaleX: 1, duration: sec * 0.55, ease: 'none' }, 0)
+              .to(streak, { scaleX: 0.35, duration: sec * 0.3, ease: 'power2.in' }, sec * 0.7);
+            if (train) {
+                // A bright one flares once before it goes, and its train lingers
+                tl.to(head, { scale: 1.5, duration: 0.05, ease: 'power1.out' }, sec * 0.85 - 0.05)
+                  .to(head, { scale: 1, duration: 0.05, ease: 'power1.in' }, sec * 0.85)
+                  .to(train, { scaleX: 1, duration: sec, ease: 'none' }, 0)
+                  .to(train, { opacity: 0, duration: shower.train, ease: 'power1.out' }, sec * 0.6);
+            }
+            this.timelines.add(tl);
+            return true;
+        }
+        return false;
     }
 
     // The fireworks

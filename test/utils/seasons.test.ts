@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { SEASONS, christmasNight, dateParts, halloweenNight, pastMidnight, seasonalOf, seasonsOn, type DateParts } from '../../src/seasons';
+import { SEASONS, christmasNight, dateParts, halloweenNight, meteorShower, pastMidnight, seasonalOf, seasonsOn, type DateParts } from '../../src/seasons';
 
 const at = (month: number, day: number, hour = 12, minute = 0): DateParts => ({ month, day, hour, minute });
 
@@ -51,6 +51,37 @@ describe('the seasons\' calendar', () => {
         expect(halloweenNight(at(10, 31, 18))).toBe(true);
         expect(halloweenNight(at(11, 1, 5))).toBe(true);
         expect(halloweenNight(at(10, 30, 22))).toBe(false);
+    });
+
+    it('runs the meteor showers on the Perseids\' nights, 12 and 13 August, and the Geminids\', 13 and 14 December', () => {
+        const on = (d: DateParts) => seasonsOn('auto', d).includes('meteors');
+        expect(on(at(8, 12, 11, 59))).toBe(false);
+        expect(on(at(8, 12, 12, 0))).toBe(true);
+        expect(on(at(8, 13, 2))).toBe(true);
+        expect(on(at(8, 14, 4))).toBe(true);
+        expect(on(at(8, 14, 12, 0))).toBe(false);
+        expect(on(at(12, 13, 11, 59))).toBe(false);
+        expect(on(at(12, 13, 12, 0))).toBe(true);
+        expect(on(at(12, 14, 22))).toBe(true);
+        expect(on(at(12, 15, 5))).toBe(true);
+        expect(on(at(12, 15, 12, 0))).toBe(false);
+        expect(on(at(12, 12, 23))).toBe(false);
+        // Alone in August, with Christmas in December
+        expect(seasonsOn('auto', at(8, 13, 1))).toEqual(['meteors']);
+        expect(seasonsOn('auto', at(12, 13, 23))).toEqual(['christmas', 'meteors']);
+        expect(seasonsOn('meteors', at(3, 15))).toEqual(['meteors']);
+    });
+
+    it('shows the shower whose nights these are, and by name the one nearer in the year', () => {
+        expect(meteorShower(at(8, 13, 1))).toBe('perseids');
+        expect(meteorShower(at(12, 14, 1))).toBe('geminids');
+        expect(meteorShower(at(11, 29))).toBe('geminids');
+        expect(meteorShower(at(1, 20))).toBe('geminids');
+        expect(meteorShower(at(3, 15))).toBe('geminids');
+        expect(meteorShower(at(5, 1))).toBe('perseids');
+        expect(meteorShower(at(7, 1))).toBe('perseids');
+        expect(meteorShower(at(10, 1))).toBe('perseids');
+        expect(meteorShower(at(10, 25))).toBe('geminids');
     });
 
     it('shows a season set by name whatever the date, and only that one', () => {
