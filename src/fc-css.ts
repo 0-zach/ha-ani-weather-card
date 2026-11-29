@@ -330,6 +330,8 @@ const FCARD_CSS = `
 .animated-weather-card[data-fc-card]:has(.fc-fcard[data-variant="wide"]) .sky { --awc-sky-glow-layer: radial-gradient(20% 70% at 55% -42%, var(--awc-sky-glow), transparent 72%); }
 .fc-fcard { position: relative; box-sizing: border-box; height: 100%; padding: 18px var(--awc-pad) 0; --fc-bleed: var(--awc-pad); --fc-mid-h: 110px; --fc-cols-h: 42px; overflow: hidden; }
 .fc-fcard[data-variant="regular"] { display: flex; flex-direction: column; }
+/* The lead, the hours and the chips keep their height in a frame too short for everything: the days give way (fitted) */
+.fc-fcard[data-variant="regular"] > :is(.fc-lead, .fc-hourly, .fc-chips) { flex: none; }
 /* The lead: the turning line at the forecast card's size (20/26, weight 500, full strength). Away from now it leads
    with the needle's hour, and the way home sits at its end. */
 /* show_summary: false. A narrow card keeps the lead's room (26 px and its 14 px margin): any higher, the row's full-strength

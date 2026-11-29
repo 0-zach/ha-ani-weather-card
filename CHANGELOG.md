@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The forecast view opened from a compact card** drew its hours on top of each other. It now spaces them as on any other card ([#44](https://github.com/alexsto1an/ha-ani-weather-card/issues/44)).
+- **The forecast view on a tablet or a desktop** shows eight days and ten hours across, where it was laid out as a phone's.
+- **A forecast card with more than seven days** asks for the rows they need in a sections view. In a shorter frame its last days give way, where the buttons under the hours were squeezed.
+- **The days of a forecast that comes again on new dates** are drawn again. With the same figures as before, the forecast card and the weather card kept the old days, or none.
+
 ## [1.4.0] - 2026-11-25
 
 Thank you 🙏 to everyone who installed the card, put it on a dashboard and took the time to say what worked and what didn't, on GitHub and on Reddit. Your feedback is what makes the card flexible enough to fit setups I'd never have thought of, and that's the best part of building it in the open. Keep it coming!
