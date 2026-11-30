@@ -309,7 +309,7 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             row('seasonal_lights', select('seasonal_lights', 'Fairy lights', 'A string along the card\'s top edge, lit from dusk to dawn: warm white at Christmas, orange at Halloween')),
             row('seasonal_snow', sw('seasonal_snow', 'Settled snow', c.seasonal_snow !== false, 'At Christmas, while it really snows, snow gathers on the lights and along the card\'s foot, and melts after')),
             row('seasonal_flyovers', sw('seasonal_flyovers', 'Fly-overs', c.seasonal_flyovers !== false, 'The sleigh at Christmas, a witch and bats at Halloween, and fireflies on a warm evening in midsummer\'s month')),
-            row('seasonal_sky', sw('seasonal_sky', 'Stars, fireworks and lanterns', c.seasonal_sky !== false, 'Christmas Eve\'s star, the meteor showers\' shooting stars, fireworks as the new year starts and on your country\'s day, and sky lanterns on Lunar New Year and Diwali')),
+            row('seasonal_sky', sw('seasonal_sky', 'Stars, fireworks and lanterns', c.seasonal_sky !== false, 'Christmas Eve\'s star, the meteor showers\' shooting stars, fireworks on New Year\'s Eve and on your country\'s day, and sky lanterns on Lunar New Year and Diwali')),
             row('country', textField({ id: 'country', label: 'Country', value: c.country, hint: 'This card is set to another place: its two-letter country code, such as FR, for the fireworks on its national day' })),
             row('aurora_entity', picker('aurora_entity', 'Aurora', c.aurora_entity, 'The Aurora integration\'s sensor. A clear night shows the aurora while it\'s on, or as strong as its percentage, with or without the seasons')),
           ].join(''), 4)}

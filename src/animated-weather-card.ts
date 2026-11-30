@@ -1750,6 +1750,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
             wind: () => this.currentWindSpeedValue,
             celsius: () => this.seasonCelsius(),
             aurora: () => this.auroraStrength(),
+            darkHours: () => this.seasonDarkHours(),
         });
         this.seasons.update(on);
     }
@@ -1775,6 +1776,18 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         const away = this.config?.latitude !== undefined && this.config?.longitude !== undefined;
         const own = typeof this.config?.country === 'string' ? this.config.country.trim() : '';
         return { south: typeof latitude === 'number' && latitude < 0, country: own || (away ? undefined : this._hass?.config?.country) };
+    }
+
+    /** Hours since the sun set, while it's down: from the day/night cycle's sunset hour, else the sun entity's next setting, a day before it */
+    private seasonDarkHours(): number | undefined {
+        if (this.timeOfDayManager?.isEnabled()) {
+            const date = this.seasonDate();
+            return (date.hour + date.minute / 60 - (this.config?.sunset_hour || 20) + 24) % 24;
+        }
+        const sun = this._hass?.states[this.config?.sun_entity || 'sun.sun'];
+        const next = Date.parse(sun?.attributes?.next_setting);
+        if (sun?.state !== 'below_horizon' || !Number.isFinite(next)) return undefined;
+        return 24 - (next - cardNow()) / 3_600_000;
     }
 
     /** The weather entity's temperature in °C, where it reports one */

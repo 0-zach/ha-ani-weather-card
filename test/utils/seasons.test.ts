@@ -24,12 +24,14 @@ describe('the seasons\' calendar', () => {
         expect(on(at(7, 15))).toBe(false);
     });
 
-    it('runs the new year from five minutes before midnight to twenty past', () => {
+    it('runs the new year from New Year\'s Eve\'s evening to a quarter past midnight', () => {
         const on = (d: DateParts) => seasonsOn('auto', d).includes('new_year');
-        expect(on(at(12, 31, 23, 54))).toBe(false);
-        expect(on(at(12, 31, 23, 55))).toBe(true);
-        expect(on(at(1, 1, 0, 19))).toBe(true);
-        expect(on(at(1, 1, 0, 20))).toBe(false);
+        expect(on(at(12, 31, 16, 59))).toBe(false);
+        expect(on(at(12, 31, 17, 0))).toBe(true);
+        expect(on(at(12, 31, 23, 59))).toBe(true);
+        expect(on(at(1, 1, 0, 14))).toBe(true);
+        expect(on(at(1, 1, 0, 15))).toBe(false);
+        expect(on(at(1, 1, 18))).toBe(false);
         expect(on(at(12, 30, 23, 58))).toBe(false);
         // Both at once as the year turns
         expect(seasonsOn('auto', at(1, 1, 0, 5))).toEqual(['christmas', 'new_year']);
@@ -96,6 +98,16 @@ describe('the seasons\' calendar', () => {
         expect(on(at(7, 4, 21), 'US')).toBe(true);
         expect(on(at(7, 4, 16, 59), 'US')).toBe(false);
         expect(on(at(7, 5, 21), 'US')).toBe(false);
+        // Into the small hours, where summer's dark comes late: they're the evening before's
+        expect(on(at(7, 5, 1, 59), 'US')).toBe(true);
+        expect(on(at(7, 5, 2, 0), 'US')).toBe(false);
+        expect(on(at(7, 4, 1), 'US')).toBe(false);
+        expect(on(at(5, 1, 1), 'NL')).toBe(false);
+        expect(on(at(4, 28, 0, 30), 'NL')).toBe(true);
+        // Across a month's end
+        expect(on(at(9, 1, 0, 30), 'MY')).toBe(true);
+        expect(on(at(8, 1, 23), 'CH')).toBe(true);
+        expect(on(at(8, 2, 1), 'CH')).toBe(true);
         expect(on(at(7, 4, 21), 'FR')).toBe(false);
         expect(on(at(7, 14, 22), 'fr')).toBe(true);
         expect(on(at(11, 5, 19), 'GB')).toBe(true);

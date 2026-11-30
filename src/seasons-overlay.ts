@@ -7,7 +7,8 @@
 // beside the words, never over them. They need a night sky that could show them; the still sky (reduced motion,
 // animate: false) keeps the lights, lit and still, and nothing else.
 
-import { christmasNight, halloweenNight, meteorShower, pastMidnight, seasonalOf, type SeasonEffect, type SeasonsHost, type SeasonsOverlay, type ShowerName } from './seasons';
+import { cardNow } from './clock';
+import { christmasNight, halloweenNight, meteorShower, NEW_YEAR_AFTER_MIN, pastMidnight, seasonalOf, type SeasonEffect, type SeasonsHost, type SeasonsOverlay, type ShowerName } from './seasons';
 import type { GSAPTimeline } from './types';
 
 /**
@@ -111,11 +112,85 @@ const VEILED_SKIES = ['cloudy', 'snowy', 'light-rain'];
 
 /** The fireworks' sky starts this far past the hero's lines, in px on a phone's card, so a burst doesn't crowd the temperature */
 const FIREWORKS_CLEAR_PX = 40;
-/** A national day's display: the seconds of dark between its phrases, as a town's is seen from a window */
-const DISPLAY_REST: [number, number] = [20, 40];
-/** A display comes in phrases: this many volleys, this many seconds apart, then the dark */
-const DISPLAY_PHRASE: [number, number] = [3, 5];
-const DISPLAY_BEAT: [number, number] = [2.5, 4];
+/** On the hour, three volleys of this many shells, the last shell the largest, this many seconds apart, then the dark until the next hour */
+const HOUR_VOLLEYS = [2, 2, 3];
+const HOUR_BEATS = [3, 2.4];
+const GRAND_SIZE = 1.15;
+/** The hour's other shells are this share of a full one, so its last is the largest */
+const GRAND_LEAD = 0.8;
+/** A full shell's radius in px on a phone's card: any in the range, the hour's last at its top */
+const SHELL_PX: [number, number] = [34, 52];
+/** A shell the sky had no room for is tried again this many seconds later, a few times */
+const RETRY_SEC = 0.4;
+const RETRIES = 3;
+/** The hour's shells are tried longer, so each of them goes up */
+const HOUR_RETRIES = 9;
+/** A card that comes into view this many minutes into the hour still has the hour's volleys */
+const HOUR_WINDOW_MIN = 10;
+/** A national day's volleys keep to the hours this soon after sunset; where the card doesn't know the sun's, to the clock's from this hour */
+const NATIONAL_DARK_HOURS = 4.5;
+const NATIONAL_FROM_HOUR = 20;
+/**
+ * Midnight's show, seconds between its volleys: the first minute and the last two are the busy ones, with more shells
+ * up at once where the sky has the room
+ */
+const SHOW_BEAT: [number, number] = [2.5, 5];
+const SHOW_BUSY_BEAT: [number, number] = [1.5, 2.6];
+const SHOW_FINALE_MIN = 2;
+/** The busy minutes' most at once, and their shells' share of a full one's size: on a phone's sky, and on one this wide in px or wider */
+const SHOW_SHELLS = 4;
+const SHOW_SHELLS_WIDE = 5;
+const SHOW_SIZE = 0.8;
+const SHOW_SIZE_WIDE = 0.7;
+const SHOW_WIDE_PX = 320;
+/** Midnight's own salvo, a shell for each the sky holds, left to right, this many seconds apart, each this share of a full one */
+const SALVO_GAP: [number, number] = [0.2, 0.3];
+const SALVO_SIZE: [number, number] = [0.7, 0.85];
+/** On a card narrower than this, midnight's salvo is this many shells, none right of the moon's middle */
+const SALVO_PHONE_PX = 400;
+const SALVO_PHONE = 3;
+/**
+ * The show's last minute closes with a salvo of gold and white at this second, across the sky at two heights, each this share
+ * of a full shell, and then one alone, the largest of the show; no other shell goes up from the second before it, so the sky is its own, and nothing after
+ */
+const SHOW_CLOSE_SEC = 52;
+const SHOW_QUIET_SEC = 49.5;
+const SHOW_END_SEC = 56;
+const CLOSE_GAP = 0.4;
+const CLOSE_SIZE = 0.8;
+const CLOSE_SPAN: [number, number] = [0.12, 0.85];
+const CLOSE_HEIGHTS = [0.3, 0.62];
+const CLOSE_LAST_AT = 0.3;
+/** A shell's stars keep this many of the moon's radii from its middle: a shell beside it is smaller, down to this share of itself */
+const MOON_CLEAR = 2;
+const SHELL_LEAST = 0.6;
+/** A shell opens this far in px, on a phone's card, across from the last two; where it can't at its size, it's tried at these shares of it */
+const SHELL_APART_PX = 35;
+const SHELL_SHRINKS = [1, 0.85, 0.72];
+/** No shell is smaller than this in px on a phone's card, unless it's meant to be */
+const SHELL_MIN_PX = 18;
+/** A shell doesn't open further than this share of its radius into another: it waits for the room */
+const SHELL_INTO = 0.25;
+/** A sky lower than this in px has a phone's show, however wide: fewer shells at once, each larger */
+const LOW_SKY_PX = 110;
+/** The confetti shell opens this many of the moon's radii, and its own radius, from the moon's middle, out of its glow: on a phone's card, and wider */
+const CONFETTI_MOON = [2, 3];
+/** A star's trail starts this far in px from where its shell broke, where they'd all cross and add up to a blot */
+const BREAK_CLEAR_PX = 6;
+/** A willow's stars are out this far in px above the sky's foot, over this much */
+const WILLOW_FOOT_PX = 18;
+const WILLOW_FADE_PX = 14;
+/** The confetti shell needs this much sky under it, in px, to come down in, and opens no lower than this share of it */
+const CONFETTI_MIN_PX = 100;
+const CONFETTI_TOP = 0.32;
+/** A slip of paper's long side in px at the least (its short side is half), and the last of the sky it fades over */
+const FLECK_PX = 3.2;
+const FLECK_FOOT_PX = 24;
+/** A fleck's fall in px a second on a phone's card, and the side they all drift to */
+const FLECK_FALL = 27;
+const FLECK_DRIFT: [number, number] = [6, 10];
+/** A preview by name: a national day's every fourth volley ends in the confetti shell */
+const PREVIEW_CONFETTI_EVERY = 4;
 
 /** Sky lanterns: seconds between them (and before the first with the season set by name), and the most up at once */
 const LANTERN_GAP: [number, number] = [5, 14];
@@ -582,6 +657,29 @@ interface Spark {
     keep: number;
     /** How fast it glitters as it dies, in Hz, and where in that it starts */
     flicker: number; phase: number;
+    /** A fleck of the confetti shell, a slip of paper: how far it swings aside in px as it comes down, turning with the swing */
+    fleck?: number;
+    /** A fleck's own share of the fall, and how it lies */
+    sink?: number; turn?: number;
+}
+
+/** One shell to send up: its share of a full one's size and light, where across the sky (0 to 1), and what kind */
+interface ShellPlan {
+    size?: number; light?: number; at?: number;
+    /** No further across the sky than this share of it */
+    most?: number;
+    /** At this share of the sky's height */
+    up?: number;
+    /** A full shell in the show's busy minutes too: the closing salvo's */
+    whole?: boolean;
+    /** Into another shell if it must: an hour's shell on its last try */
+    loose?: boolean;
+    /** The hour's last: as large as a shell comes */
+    grand?: boolean;
+    confetti?: boolean; willow?: boolean;
+    rgb?: readonly [number, number, number];
+    /** Whatever is up already: the salvos', and the confetti's */
+    force?: boolean;
 }
 
 /** One shell: rising, then broken into its stars */
@@ -591,6 +689,10 @@ interface Shell {
     radius: number; light: number;
     rgb: readonly [number, number, number];
     willow: boolean;
+    /** The shell that ends a national day's volleys: it breaks into flecks of every colour, which flutter down */
+    confetti?: boolean;
+    /** The side its flecks drift to, in px a second */
+    wind?: number;
     sparks: Spark[];
 }
 
@@ -618,8 +720,20 @@ class Overlay implements SeasonsOverlay {
     private volleyTimer?: number;
     private meteorTimer?: number;
     private lanternTimer?: number;
-    /** Volleys left in the display's phrase */
+    /** Volleys left of the hour's few */
     private phrase = 0;
+    /** The hour whose volleys have been fired, as day × 24 + hour */
+    private firedHour = -1;
+    /** The volley timer is only waiting for the next minute, with nothing due */
+    private watching = false;
+    /** Volleys fired, for a preview's every fourth */
+    private fired = 0;
+    /** Midnight's show is in one of its busy minutes */
+    private busy = false;
+    /** The show's closing salvo has gone up */
+    private closed = false;
+    /** Where the last two shells opened, across the sky */
+    private lastX: number[] = [];
     /** A lantern has gone up: with the season set by name, the first rises sooner than the rest */
     private risen = false;
     private fireflies?: HTMLElement;
@@ -786,6 +900,7 @@ class Overlay implements SeasonsOverlay {
         cancelAnimationFrame(this.frame);
         this.frame = 0;
         this.flyTimer = this.batTimer = this.volleyTimer = undefined;
+        this.watching = false;
     }
 
     private compact(): boolean {
@@ -1633,45 +1748,165 @@ class Overlay implements SeasonsOverlay {
             this.volleyTimer = undefined;
             return;
         }
-        if (this.volleyTimer !== undefined) return;
+        // A wait for the next minute is set again, so a clock the dev card moved is read at once
+        if (this.volleyTimer !== undefined && !this.watching) return;
+        clearTimeout(this.volleyTimer);
+        const next = this.next();
+        this.watching = !next;
         this.volleyTimer = window.setTimeout(() => {
             this.volleyTimer = undefined;
-            this.volley();
+            next?.fire();
             this.syncFireworks();
-        }, this.rest() * 1000);
+            // Nothing due: look again as the next minute starts, so the hour's volleys and midnight's come on time
+        }, next ? next.wait * 1000 : 60_050 - (cardNow() % 60_000));
     }
 
-    /** Seconds of dark sky before the next volley: the early few before midnight, the show after it, a preview by name */
-    private rest(): number {
+    /**
+     * What goes up next and in how many seconds, or nothing while none is due: three volleys as each hour of the
+     * evening starts, the new year's show from midnight, a preview by name
+     */
+    private next(): { wait: number; fire: () => void } | undefined {
         const date = this.host.date();
         const named = seasonalOf(this.host.config()?.seasonal);
-        if (named === 'new_year' || named === 'national_day') return between(this.shells.length || this.canvas ? [4, 8] : [1, 2.5]);
-        // A national day's display, without the new year's own minutes
-        if (!this.seasons.includes('new_year')) {
-            if (this.phrase > 0) { this.phrase--; return between(DISPLAY_BEAT); }
-            this.phrase = Math.round(between(DISPLAY_PHRASE)) - 1;
-            return between(DISPLAY_REST);
+        const national = this.seasons.includes('national_day');
+        this.busy = false;
+        if (named === 'new_year' || named === 'national_day') {
+            this.phrase = 0;
+            return { wait: between(this.shells.length || this.canvas ? [4, 8] : [1, 2.5]), fire: () => this.volley({ confetti: national && ++this.fired % PREVIEW_CONFETTI_EVERY === 0 }) };
         }
-        if (!pastMidnight(date)) return between([6, 10]);
-        return between(date.hour === 0 && date.minute < 1 ? [2, 3] : [2.5, 5]);
+        if (this.seasons.includes('new_year') && pastMidnight(date)) {
+            const minute = date.hour * 60 + date.minute;
+            if (minute >= NEW_YEAR_AFTER_MIN) return undefined;
+            const second = (cardNow() % 60_000) / 1000;
+            const struck = this.firedHour !== 0;
+            this.firedHour = this.phrase = 0;
+            if (struck) this.closed = false;
+            this.busy = minute < 1 || minute >= NEW_YEAR_AFTER_MIN - SHOW_FINALE_MIN;
+            // Midnight strikes: a salvo goes up with it
+            if (struck && minute < 1 && second < 5) return { wait: 0.05, fire: () => this.salvo(false) };
+            const beat = struck ? 0.05 : between(this.busy ? SHOW_BUSY_BEAT : SHOW_BEAT);
+            // The last minute ends on a closing salvo, and then the dark
+            const last = minute === NEW_YEAR_AFTER_MIN - 1;
+            const close = last ? SHOW_CLOSE_SEC - second : Infinity;
+            if (!last || SHOW_QUIET_SEC - second > beat) return { wait: beat, fire: () => this.volley() };
+            if (this.closed || second >= SHOW_END_SEC) return undefined;
+            return { wait: Math.max(0.05, close), fire: () => { this.closed = true; this.salvo(true); } };
+        }
+        const fire = (i: number) => () => {
+            this.phrase--;
+            const last = this.phrase === 0;
+            this.volley({ count: HOUR_VOLLEYS[i], grand: last, confetti: last && national, tries: HOUR_RETRIES, size: GRAND_LEAD });
+        };
+        if (this.phrase > 0) {
+            const i = HOUR_VOLLEYS.length - this.phrase;
+            return { wait: HOUR_BEATS[i - 1] + between([-0.2, 0.2]), fire: fire(i) };
+        }
+        const hour = date.day * 24 + date.hour;
+        if (date.minute >= HOUR_WINDOW_MIN || hour === this.firedHour || !this.openNight() || !this.hourDue(date.hour)) return undefined;
+        this.firedHour = hour;
+        this.phrase = HOUR_VOLLEYS.length;
+        return { wait: between([0.2, 0.8]), fire: fire(0) };
     }
 
-    /** A volley: two or three shells a moment apart, one of them far off. Before midnight, one small shell */
-    private volley(): void {
+    /** New Year's Eve has its volleys on every hour of the dark; a national day on the hours of the first of the night */
+    private hourDue(hour: number): boolean {
+        if (this.seasons.includes('new_year')) return true;
+        const dark = this.host.darkHours?.();
+        return dark === undefined ? hour >= NATIONAL_FROM_HOUR : dark <= NATIONAL_DARK_HOURS;
+    }
+
+    /** Do something in a while, unless the card pauses or the overlay comes down first */
+    private later(seconds: number, run: () => void): void {
+        const timer = window.setTimeout(() => { this.shellTimers.delete(timer); run(); }, seconds * 1000);
+        this.shellTimers.add(timer);
+    }
+
+    /** Send a shell up, and where the sky has no room for it yet, try again in a moment */
+    private send(plan: ShellPlan, tries = RETRIES, sure = false): void {
+        if (this.launch(plan) || this.host.paused()) return;
+        // The hour's shells all go up: the last try takes a place inside another's
+        if (tries <= 0) { if (sure) this.launch({ ...plan, loose: true }); return; }
+        this.later(RETRY_SEC, () => this.send(plan, tries - 1, sure));
+    }
+
+    /**
+     * A volley: two or three shells a moment apart (or `count`), one of them far off; in the busy minutes of
+     * midnight's show, one more. A `grand` one ends on its largest shell. With `confetti`, the confetti shell goes up
+     * after them, alone
+     */
+    private volley({ count = 2 + Math.floor(Math.random() * 2) + (this.busy ? 1 : 0), grand = false, confetti = false, tries = RETRIES, size = 1 } = {}): void {
         if (this.host.paused() || !this.openNight() || !this.frameSky()) return;
-        const early = this.seasons.includes('new_year') && !pastMidnight(this.host.date()) && seasonalOf(this.host.config()?.seasonal) !== 'new_year';
-        if (early) { this.launch(0.8, 1); return; }
-        const count = 2 + Math.floor(Math.random() * 2);
-        const far = Math.floor(Math.random() * count);
+        const far = Math.floor(Math.random() * (grand ? count - 1 : count));
         let wait = 0;
         for (let i = 0; i < count; i++) {
-            const size = i === far ? 0.6 : 1;
-            const light = i === far ? 0.6 : 1;
-            if (i === 0) { this.launch(size, light); continue; }
+            const plan: ShellPlan = i === far ? { size: 0.6, light: 0.6 } : grand && i === count - 1 ? { size: GRAND_SIZE, grand: true } : { size };
+            const sure = tries > RETRIES;
+            if (i === 0) { this.send(plan, tries, sure); continue; }
             wait += between([0.35, 0.9]);
-            const timer = window.setTimeout(() => { this.shellTimers.delete(timer); this.launch(size, light); }, wait * 1000);
-            this.shellTimers.add(timer);
+            this.later(wait, () => this.send(plan, tries, sure));
         }
+        if (confetti && this.box.h >= CONFETTI_MIN_PX) this.later(wait + 0.3, () => this.confettiWhenClear());
+    }
+
+    /** The confetti shell waits for the sky to go dark, so it has it to itself as it comes down */
+    private confettiWhenClear(looks = 40): void {
+        if (this.shells.length) {
+            if (looks > 0) this.later(0.25, () => this.confettiWhenClear(looks - 1));
+            return;
+        }
+        // Towards the middle of the sky, where it has room to spread and come down
+        this.later(0.6, () => { if (this.frameSky()) this.launch({ confetti: true, force: true, at: between([0.25, 0.5]) }); });
+    }
+
+    /**
+     * A salvo: a shell for each the sky holds in a busy minute, close together, left to right across the sky.
+     * Midnight's is in colours, and on a phone's card three shells that keep left of the moon's middle; the show's
+     * closing one is a shell more, gold willows and warm white by turns
+     */
+    private salvo(closing: boolean): void {
+        if (this.host.paused() || !this.openNight() || !this.frameSky()) return;
+        const phone = this.size().w < SALVO_PHONE_PX;
+        const count = closing ? this.most() + 1 : phone ? SALVO_PHONE : this.most();
+        const moon = this.sky ? this.moonDisc(this.sky) : undefined;
+        const { w, h, scale } = this.box;
+        const middle = moon ? (moon.x - this.box.x) / w : 2;
+        const span = phone && moon ? Math.min(1, Math.max(0.5, middle)) : 1;
+        // Wider, under a low sky, the places step over the moon's column, where a shell would have no room to open;
+        // a tall one has the room under the moon
+        const under = moon ? h * 0.68 - (moon.y - this.box.y) : Infinity;
+        const gap = moon && !phone && under < moon.r * MOON_CLEAR + 30 * scale ? (moon.r * MOON_CLEAR + 16 * scale) / w : 0;
+        const from = Math.max(0, middle - gap);
+        const column = Math.max(0, Math.min(1, middle + gap) - from);
+        const place = (share: number) => { const across = share * (1 - column); return across > from ? across + column : across; };
+        let wait = 0;
+        for (let i = 0; i < count; i++) {
+            const last = i === count - 1;
+            // The closing one: gold willows high and warm white low by turns across the sky, then the largest alone
+            const slot = CLOSE_SPAN[0] + (CLOSE_SPAN[1] - CLOSE_SPAN[0]) * i / Math.max(1, count - 2);
+            const gold = last || i % 2 === 0;
+            const plan: ShellPlan = closing
+                ? {
+                    size: last ? GRAND_SIZE : CLOSE_SIZE, grand: last, whole: true, force: true, willow: gold, rgb: gold ? WILLOW : WARM_WHITE,
+                    at: last ? CLOSE_LAST_AT : phone ? slot : place(slot), up: last ? undefined : CLOSE_HEIGHTS[i % 2],
+                }
+                : { size: between(SALVO_SIZE), force: true, at: phone ? (i + 0.5) / count * span : place((i + 0.5) / count), most: phone ? span : undefined, willow: false };
+            if (i === 0) { this.launch(plan); continue; }
+            wait += closing ? CLOSE_GAP : between(SALVO_GAP);
+            this.later(wait, () => this.launch(plan));
+        }
+    }
+
+    /** The moment before the show's closing salvo, when no other shell goes up */
+    private hushed(): boolean {
+        if (!this.busy) return false;
+        const date = this.host.date();
+        return pastMidnight(date) && date.hour * 60 + date.minute === NEW_YEAR_AFTER_MIN - 1 && (cardNow() % 60_000) / 1000 >= SHOW_QUIET_SEC;
+    }
+
+    /** The most shells up at once: more in midnight's busy minutes, and more again where the sky is wide */
+    private most(): number {
+        if (!this.busy) return MAX_SHELLS;
+        return this.box.w >= SHOW_WIDE_PX && this.box.h >= LOW_SKY_PX ? SHOW_SHELLS_WIDE : SHOW_SHELLS;
     }
 
     /**
@@ -1708,33 +1943,76 @@ class Overlay implements SeasonsOverlay {
         return true;
     }
 
-    /** Send one shell up: `size` and `light` are its share of a full one's, for the small and the far */
-    private launch(size: number, light: number): boolean {
+    /** Send one shell up, as its plan says */
+    private launch({ size = 1, light = 1, at, most = 1, up, grand = false, confetti = false, willow = !confetti && Math.random() < 0.25, rgb, force = false, whole: unshared = false, loose = false }: ShellPlan = {}): boolean {
         const card = this.card();
         const canvas = this.canvas;
-        if (!card || !canvas?.isConnected || this.host.paused() || !this.openNight() || this.shells.length >= MAX_SHELLS) return false;
+        if (!card || !canvas?.isConnected || this.host.paused() || !this.openNight()) return false;
+        if (!force && (this.shells.length >= this.most() || this.hushed())) return false;
         const { w, h, scale } = this.box;
-        const radius = Math.min(between([34, 52]) * scale * size, Math.min(w, h) * 0.44);
+        // Midnight's busy minutes have more up at once, each smaller
+        const share = this.busy && !unshared ? (this.box.w >= SHOW_WIDE_PX && h >= LOW_SKY_PX ? SHOW_SIZE_WIDE : SHOW_SIZE) : 1;
+        const whole = Math.min((grand ? SHELL_PX[1] : between(SHELL_PX)) * scale * size * share, Math.min(w, h) * 0.44 * Math.min(1, size));
         const moon = this.sky ? this.moonDisc(this.sky) : undefined;
-        // Somewhere in the upper sky with room to open, and off the moon
+        const halo = (moon?.r ?? 0) * MOON_CLEAR;
+        // Somewhere in the sky with room to open: off the moon, off the shells already up, and across from where the
+        // last two opened. Where there's no such place for it at its size, it's smaller, sooner than it opens where
+        // the last did; the hour's last keeps its size, and a salvo's shell its place, give or take. A willow opens high, since it weeps a long way down, and never over the moon, which it would
+        // fall onto; the confetti shell high too, with the sky under it to come down in
         let x = 0;
         let to = 0;
-        for (let tries = 0; tries < 14; tries++) {
-            x = between([radius * 0.8, Math.max(radius * 0.8, w - radius * 0.8)]);
-            to = between([radius * 0.9, Math.max(radius * 0.9, h * 0.55)]);
-            const offMoon = !moon || Math.hypot(x + this.box.x - moon.x, to + this.box.y - moon.y) > radius + moon.r * 2.4;
-            // And not on top of a shell already up
-            if (offMoon && this.shells.every(other => Math.hypot(x - other.x, to - other.to) >= 0.9 * (radius + other.radius))) break;
+        let full = whole;
+        let fromMoon = Infinity;
+        let best = -1;
+        let inside = 0;
+        const least = SHELL_MIN_PX * scale;
+        for (let step = 0; step < SHELL_SHRINKS.length && best < 3e6; step++) {
+            // The hour's last, and the show's, is never smaller for its place
+            const r = grand ? whole : Math.max(whole * SHELL_SHRINKS[step], Math.min(whole, least));
+            const low = h * (confetti ? CONFETTI_TOP : willow ? 0.42 : 0.68);
+            const high = confetti ? Math.min(r * 0.9, low) : r * 0.9;
+            for (let tries = 0; tries < 14; tries++) {
+                const tx = at !== undefined
+                    ? Math.min(w - r * 0.65, most * w, Math.max(r * 0.65, at * w + between([-1, 1]) * (6 + tries * 5)))
+                    : between([r * 0.65, Math.max(r * 0.65, w - r * 0.65)]);
+                const ty = up !== undefined
+                    ? Math.min(Math.max(high, low), Math.max(high, up * h + between([-1, 1]) * (3 + tries * 2)))
+                    : between([high, Math.max(high, low)]);
+                const moonward = moon ? Math.hypot(tx + this.box.x - moon.x, ty + this.box.y - moon.y) : Infinity;
+                // How far it would open into the nearest shell already up, as a share of itself: none, when under 0
+                // A willow takes more room than its radius, as it weeps
+                const into = Math.max(-1, ...this.shells.map(other => (r + other.radius * (other.willow ? 1.25 : 1) - Math.hypot(tx - other.x, ty - other.to)) / r));
+                // The hour's last opens over the others of its volley sooner than it's smaller for them
+                const apart = into <= 0 || grand;
+                const over = !!moon && willow && Math.abs(tx + this.box.x - moon.x) < r + moon.r * 2 && ty + this.box.y < moon.y + moon.r;
+                const offMoon = !over && moonward >= (confetti && moon ? r + moon.r * CONFETTI_MOON[this.size().w < SALVO_PHONE_PX ? 0 : 1] : Math.max(r * SHELL_LEAST, Math.min(r, least)) + halo);
+                const across = Math.min(w, ...this.lastX.map(last => Math.abs(tx - last)));
+                // Any place far enough across is as good as another: the furthest would be the sky's edges, by turns.
+                // The hour's last goes where it can open whole, off the moon's halo
+                const far = grand ? moonward >= r + halo : at !== undefined || across >= SHELL_APART_PX * scale;
+                // With no room among the shells up, anywhere off the moon that isn't deep in one of them
+                const score = !offMoon ? Math.min(moonward, 1e5)
+                    : apart ? (far ? 3e6 : 2e6 - step * 1e5 + across) + (into <= 0 ? 5e5 : 0)
+                    : 1e6 + (into <= SHELL_INTO ? 2e5 : 0) + (far ? 1e5 : 0) + Math.random() * 100;
+                if (score > best) { x = tx; to = ty; full = r; fromMoon = moonward; inside = into; best = score; }
+            }
         }
-        const willow = Math.random() < 0.25;
+        // With no place but deep in another shell, it waits for the room
+        if (!force && !grand && !loose && inside > SHELL_INTO) return false;
+        // Beside the moon a shell is smaller, so its stars stop short of the halo
+        const radius = Math.max(full * SHELL_LEAST, Math.min(full, least), Math.min(full, fromMoon - halo));
+        this.lastX = [...this.lastX.slice(-1), x];
         const veiled = VEILED_SKIES.some(c => card.classList.contains(c));
         this.shells.push({
             x, to, from: Math.min(h - 4, to + between([60, 90]) * scale), drift: between([-3, 3]),
             age: 0, broke: -1, radius, light: light * (veiled ? 0.45 : 0.9),
-            rgb: willow ? WILLOW : SHELL_COLORS[Math.floor(Math.random() * SHELL_COLORS.length)],
-            willow, sparks: [],
+            rgb: rgb ?? (confetti ? WARM_WHITE : willow ? WILLOW : SHELL_COLORS[Math.floor(Math.random() * SHELL_COLORS.length)]),
+            // Its slips drift to the side with more sky
+            willow, confetti, wind: between(FLECK_DRIFT) * scale * (x < w / 2 ? 1 : -1), sparks: [],
         });
         canvas.dataset.shells = String(this.shells.length);
+        canvas.dataset.sent = String(Number(canvas.dataset.sent ?? 0) + 1);
+        if (confetti) canvas.dataset.confetti = String(Number(canvas.dataset.confetti ?? 0) + 1);
         this.run();
         return true;
     }
@@ -1742,6 +2020,7 @@ class Overlay implements SeasonsOverlay {
     /** The shell breaks: its stars fly out in every direction of a sphere, so the disc fills and its rim is denser */
     private open(shell: Shell): void {
         const { scale } = this.box;
+        if (shell.confetti) { this.scatter(shell); return; }
         const count = Math.round(44 + (72 - 44) * Math.min(1, Math.max(0, (scale - 1) / 0.9)));
         // Fast out and slowing in the air, to about the shell's radius
         const speed = 1.6 * shell.radius;
@@ -1758,6 +2037,34 @@ class Overlay implements SeasonsOverlay {
                 rgb: inner ? WARM_WHITE : shell.rgb,
                 trail: [], keep: shell.willow ? 0.45 : 0.28,
                 flicker: between([8, 14]), phase: Math.random() * 6.28,
+            });
+        }
+    }
+
+    /**
+     * The confetti shell breaks: fewer stars than a shell's, slips of paper in the shells' colours, paler, thrown wide
+     * and stopped by the air, which then come down each at its own pace, swinging aside and turning with the swing,
+     * so each shows its face and then its edge
+     */
+    private scatter(shell: Shell): void {
+        const { scale } = this.box;
+        const count = Math.round(18 + 8 * Math.min(1, Math.max(0, (scale - 1) / 0.9)));
+        // The air stops it at about 1.3 of the shell's radius
+        const speed = 3.4 * shell.radius;
+        const pale = (c: number) => Math.round(c + (255 - c) * 0.3);
+        for (let i = 0; i < count; i++) {
+            const z = Math.random() * 2 - 1;
+            const turn = Math.random() * Math.PI * 2;
+            const flat = Math.sqrt(1 - z * z);
+            const v = speed * between([0.4, 1]);
+            const [r, g, b] = SHELL_COLORS[i % SHELL_COLORS.length];
+            shell.sparks.push({
+                x: shell.x, y: shell.to, vx: Math.cos(turn) * flat * v, vy: Math.sin(turn) * flat * v,
+                age: 0, life: between([2.8, 3.8]),
+                rgb: i % 5 === 4 ? WARM_WHITE : [pale(r), pale(g), pale(b)],
+                trail: [], keep: 0,
+                flicker: between([0.6, 1]), phase: Math.random() * 6.28,
+                fleck: between([3, 6]) * scale, sink: between([0.7, 1.4]), turn: Math.random() * 3.14,
             });
         }
     }
@@ -1786,17 +2093,28 @@ class Overlay implements SeasonsOverlay {
                 if (shell.age >= RISE_SEC + HUSH_SEC) { shell.broke = shell.age; this.open(shell); }
                 continue;
             }
-            const drag = Math.exp(-(shell.willow ? 1.2 : 1.6) * dt);
+            // Confetti is paper: the air stops it almost at once
+            const drag = Math.exp(-(shell.confetti ? 2.6 : shell.willow ? 1.2 : 1.6) * dt);
             // A willow weeps; any other shell is out before its stars turn straight down
             const fall = (shell.willow ? 60 : 45) * scale * dt;
             for (const s of shell.sparks) {
                 s.age += dt;
                 s.vx *= drag;
+                if (s.fleck) {
+                    // A slip of paper: once the throw is spent it drifts with the others and comes down at its own
+                    // pace, sliding aside face-on and dropping as it turns its edge
+                    s.vy *= drag;
+                    const swing = s.phase + s.age * s.flicker * 6.28;
+                    const settled = Math.min(1, s.age / 0.5);
+                    s.x += (s.vx + settled * ((shell.wind ?? 0) + s.fleck * s.flicker * 6.28 * Math.cos(swing))) * dt;
+                    s.y += (s.vy + settled * FLECK_FALL * scale * (s.sink ?? 1) * (0.75 + 0.5 * Math.abs(Math.cos(swing)))) * dt;
+                    continue;
+                }
                 s.vy = s.vy * drag + fall;
                 s.x += s.vx * dt;
                 s.y += s.vy * dt;
                 // The trail is the last moments, by the clock, so it's as long on any screen
-                s.trail.push(s.x, s.y, s.age);
+                if (Math.hypot(s.x - shell.x, s.y - shell.to) >= BREAK_CLEAR_PX * scale) s.trail.push(s.x, s.y, s.age);
                 while (s.trail.length > 3 && s.age - s.trail[2] > s.keep) s.trail.splice(0, 3);
             }
             shell.sparks = shell.sparks.filter(s => s.age < s.life);
@@ -1852,18 +2170,43 @@ class Overlay implements SeasonsOverlay {
             }
             // The break: a white heart for a moment, and the shell's own colour blooming round it
             const since = shell.age - shell.broke;
-            glow(shell.x, shell.to, 10 * scale, [255, 255, 255], 0.5 * shell.light * (1 - since / 0.18));
+            glow(shell.x, shell.to, 6 * scale, [255, 255, 255], 0.3 * shell.light * (1 - since / 0.18));
             // The bloom is no wider than the sky it has, so the canvas's edge never cuts it
             glow(shell.x, shell.to, Math.min(shell.radius * 1.6, shell.x, shell.to, w - shell.x, h - shell.to), shell.rgb, 0.1 * shell.light * (1 - since / 0.5));
             for (const s of shell.sparks) {
                 const u = s.age / s.life;
+                if (s.fleck) {
+                    // A slip seen as it turns: its face, then its edge, with the swing; white-hot as the shell breaks
+                    const facing = Math.abs(Math.cos(s.phase + s.age * s.flicker * 6.28));
+                    // On a phone's card a slip is a few pixels, so it's larger for its card there and brighter, edge-on too
+                    const small = 2.6 * scale < FLECK_PX;
+                    const lit = small ? 0.9 * (0.6 + 0.4 * facing) : 0.8 * (0.45 + 0.55 * facing);
+                    const foot = Math.min(edge(s.x, s.y), Math.max(0, (h - s.y) / FLECK_FOOT_PX));
+                    const alpha = lit * shell.light * foot * (u < 0.66 ? 1 : (1 - u) / 0.34);
+                    if (alpha <= 0.01 || typeof ctx.rotate !== 'function') continue;
+                    const hot = 1 - Math.min(1, Math.max(0, (s.age - 0.04) / 0.12));
+                    const mix = (c: number) => Math.round(c + (255 - c) * hot);
+                    ctx.fillStyle = `rgba(${mix(s.rgb[0])},${mix(s.rgb[1])},${mix(s.rgb[2])},${alpha.toFixed(3)})`;
+                    ctx.save();
+                    ctx.translate(s.x, s.y);
+                    ctx.rotate((s.turn ?? 0) + s.age * 0.8);
+                    const long = Math.max(FLECK_PX, 2.6 * scale);
+                    const short = long / 2 * Math.max(0.12, facing);
+                    ctx.fillRect(-long / 2, -short / 2, long, short);
+                    ctx.restore();
+                    continue;
+                }
                 // White-hot for an instant, its own colour by 0.2 s
                 const hot = 1 - Math.min(1, Math.max(0, (s.age - 0.06) / 0.14));
                 const r = Math.round(s.rgb[0] + (255 - s.rgb[0]) * hot);
                 const gr = Math.round(s.rgb[1] + (250 - s.rgb[1]) * hot);
                 const b = Math.round(s.rgb[2] + (240 - s.rgb[2]) * hot);
                 // Full, then a little less, then glitter: it flickers as it goes out
-                const alpha = shell.light * edge(s.x, s.y) * (u < 0.55 ? 1 : u < 0.65 ? 1 - (u - 0.55) : 0.9 * (1 - (u - 0.65) / 0.35));
+                // A willow's stars are out well above the readings
+                const foot = shell.willow ? Math.min(1, Math.max(0, (h - WILLOW_FOOT_PX - s.y) / WILLOW_FADE_PX)) : 1;
+                // At the break the stars are all in one place, where their light would add up to a blot
+                const born = Math.min(1, Math.max(0, (Math.hypot(s.x - shell.x, s.y - shell.to) - 2 * scale) / (BREAK_CLEAR_PX * scale)));
+                const alpha = shell.light * born * foot * edge(s.x, s.y) * (u < 0.55 ? 1 : u < 0.65 ? 1 - (u - 0.55) : 0.9 * (1 - (u - 0.65) / 0.35));
                 // Glitter is on or off: a sparkle, not a shimmer
                 if (u >= 0.65 && Math.sin(s.phase + s.age * s.flicker * 6.28) <= 0) continue;
                 if (alpha <= 0.01) continue;

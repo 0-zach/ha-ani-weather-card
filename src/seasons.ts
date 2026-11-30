@@ -41,9 +41,10 @@ export function dateParts(ms: number, timeZone?: string): DateParts {
 /** Minutes into the day */
 const minutes = (d: DateParts) => d.hour * 60 + d.minute;
 
-/** Fireworks start five minutes before midnight and go on for twenty after */
-export const NEW_YEAR_BEFORE_MIN = 5;
-export const NEW_YEAR_AFTER_MIN = 20;
+/** The new year's fireworks: a few volleys on each hour of New Year's Eve's evening, then this many minutes of them from midnight */
+export const NEW_YEAR_AFTER_MIN = 15;
+/** A national day's evening runs on to this hour of the next morning, for where summer's dark comes late */
+export const NATIONAL_LATE_HOUR = 2;
 
 /** The meteor showers the card knows, in the year's order */
 export const SHOWERS = ['quadrantids', 'perseids', 'geminids'] as const;
@@ -92,6 +93,15 @@ const own = <T>(table: Record<string | number, T>, key: unknown): T | undefined 
 const monthDay = (d: DateParts) => d.month * 100 + d.day;
 /** An evening: fireworks and lanterns wait for it, and the sky says when it's dark */
 const evening = (d: DateParts) => d.hour >= 17;
+const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+/** The day an evening belongs to, as month and day: the small hours before `late` are the evening before's */
+function eveningOf(d: DateParts, late: number): number | undefined {
+    if (evening(d)) return monthDay(d);
+    if (d.hour >= late) return undefined;
+    if (d.day > 1) return d.month * 100 + d.day - 1;
+    const month = d.month === 1 ? 12 : d.month - 1;
+    return month * 100 + MONTH_DAYS[month - 1] + (month === 2 && d.year !== undefined && d.year % 4 === 0 ? 1 : 0);
+}
 
 /**
  * The night each country lights fireworks for itself, by Home Assistant's country code: its national day, or for
@@ -126,18 +136,18 @@ export function leafSeason(d: DateParts, south = false): 'autumn' | 'spring' | u
     return first === south ? 'autumn' : 'spring';
 }
 
-/** Each season's days, and for the new year, its minutes */
+/** Each season's days, and for the fireworks, their hours */
 const RUNS: Record<Season, (d: DateParts, place: SeasonPlace) => boolean> = {
     // 1 December to 6 January, Epiphany
     christmas: d => d.month === 12 || (d.month === 1 && d.day <= 6),
-    new_year: d => (d.month === 12 && d.day === 31 && minutes(d) >= 1440 - NEW_YEAR_BEFORE_MIN)
-        || (d.month === 1 && d.day === 1 && minutes(d) < NEW_YEAR_AFTER_MIN),
+    // New Year's Eve's evening, and the first minutes of the year
+    new_year: d => (d.month === 12 && d.day === 31 && evening(d)) || (d.month === 1 && d.day === 1 && minutes(d) < NEW_YEAR_AFTER_MIN),
     // The week to 31 October, and its night through to six the next morning
     halloween: d => (d.month === 10 && d.day >= 25) || halloweenNight(d),
     // The year's two great meteor showers, each on its two best nights
     meteors: d => SHOWERS.some(shower => showerNights(shower, d)),
-    // The evening of the country's own day
-    national_day: (d, place) => evening(d) && nationalDay(place.country) === monthDay(d),
+    // The evening of the country's own day, into the small hours
+    national_day: (d, place) => { const day = eveningOf(d, NATIONAL_LATE_HOUR); return day !== undefined && nationalDay(place.country) === day; },
     // The evenings of Lunar New Year and of Diwali
     lanterns: d => evening(d) && !!own(LANTERN_DAYS, d.year)?.includes(monthDay(d)),
     // The month of midsummer, where the card is
@@ -162,7 +172,7 @@ export function halloweenNight(d: DateParts): boolean {
     return (d.month === 10 && d.day === 31 && d.hour >= 18) || (d.month === 11 && d.day === 1 && d.hour < 6);
 }
 
-/** Midnight has struck: the fireworks before it are the early few */
+/** Midnight has struck: the fireworks before it are the hours' few volleys */
 export function pastMidnight(d: DateParts): boolean {
     return d.month === 1;
 }
@@ -185,6 +195,8 @@ export interface SeasonsHost {
     celsius?(): number | undefined;
     /** How strong the aurora is, 0 to 1, from the card's aurora_entity */
     aurora?(): number;
+    /** Hours since the sun set, while it's down, where the card knows: a national day's fireworks keep to the first of the night */
+    darkHours?(): number | undefined;
 }
 
 /** What the overlay draws: the seasons, and the aurora, which a sensor turns on, not the calendar */
