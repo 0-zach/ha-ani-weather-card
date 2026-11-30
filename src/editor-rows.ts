@@ -135,6 +135,9 @@ export const ROWS: Readonly<Record<string, RowSpec>> = {
     layout: { tier: 'all', keys: ['compact', 'layout'] },
     color_palette: { tier: 'basic', keys: ['color_palette'] },
     temperature_decimals: { tier: 'all', keys: ['temperature_decimals'] },
+    // The card's own units (units.ts)
+    temperature_unit: { tier: 'all', keys: ['temperature_unit'] },
+    wind_speed_unit: { tier: 'all', keys: ['wind_speed_unit'] },
 
     // Text size (text-size.ts): each a named step, or a percentage with its own field
     ...sizeRow('temperature_size', c => !nightstand(c)),
@@ -237,7 +240,7 @@ export const ROWS: Readonly<Record<string, RowSpec>> = {
 export const SECTIONS: Readonly<Record<string, readonly string[]>> = {
     start: ['preset'],
     weather: ['entity', 'name', 'show_location', 'outdoor_sensor_entity', 'feels_like_entity', 'another_place', 'place_fields'],
-    look: ['layout', 'color_palette', 'temperature_decimals'],
+    look: ['layout', 'color_palette', 'temperature_decimals', 'temperature_unit', 'wind_speed_unit'],
     nightstand: ['why_nightstand_only', 'alarm_entity', 'wake_time', 'night', 'night_sensor', 'night_lux', 'bed_time', 'night_red'],
     forecast: ['why_forecast_nightstand', 'show_forecast', 'forecast_days', 'forecast_metric', 'show_chips', 'forecast_graph', 'time_date', 'hero'],
     note: ['note', 'why_note_compact', 'why_note_nightstand', 'note_tone', 'note_ai_task_entity', 'note_calendar', 'note_entity', 'note_attribute', 'note_max_age'],
@@ -318,6 +321,8 @@ export const FORECAST_TABLE: RowTable = {
         show_chips: { tier: 'all', keys: ['show_chips'], when: c => !strip(c) && hoursShown(c) },
         forecast_graph: { tier: 'all', keys: ['forecast_graph'], when: hoursShown },
         ...sizeRow<Config>('forecast_size'),
+        temperature_unit: { tier: 'all', keys: ['temperature_unit'] },
+        wind_speed_unit: { tier: 'all', keys: ['wind_speed_unit'] },
         weather_effects: { tier: 'all', keys: ['weather_effects'] },
         sun_entity: { tier: 'all', keys: ['sun_entity'] },
         another_place: { tier: 'all', keys: ['latitude', 'longitude', 'time_zone'] },
@@ -328,7 +333,7 @@ export const FORECAST_TABLE: RowTable = {
     },
     sections: {
         forecast: ['entity', 'layout', 'color_palette', 'forecast_metric'],
-        shows: ['show_summary', 'show_hours', 'forecast_days', 'show_chips', 'forecast_graph', 'forecast_size', 'forecast_size_custom', 'weather_effects'],
+        shows: ['show_summary', 'show_hours', 'forecast_days', 'show_chips', 'forecast_graph', 'forecast_size', 'forecast_size_custom', 'temperature_unit', 'wind_speed_unit', 'weather_effects'],
         sky: ['sun_entity', 'another_place', 'place_fields'],
         interactions: ['actions'],
         dev: ['dev_mode'],

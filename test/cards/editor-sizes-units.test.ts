@@ -1,8 +1,8 @@
 import { describe, it, expect, afterEach, beforeEach } from 'vitest';
 import '../../src/animated-weather-card-editor';
 
-// The text sizes' lists and their custom percentage, in the weather card's editor and the forecast card's: what each
-// choice writes to the card
+// The text sizes' lists and their custom percentage, and the units' lists, in the weather card's editor and the
+// forecast card's: what each choice writes to the card
 
 if (!customElements.get('ha-select')) customElements.define('ha-select', class extends HTMLElement {});
 
@@ -99,5 +99,34 @@ describe('the editors\' text sizes', () => {
         expect(last().forecast_size).toBe(110);
         pick('forecast_size', 'medium');
         expect('forecast_size' in last()).toBe(false);
+    });
+});
+
+describe('the editors\' units', () => {
+    it('are Home Assistant\'s until one is picked, and write nothing for Home Assistant\'s', async () => {
+        await open('animated-weather-card-editor', WEATHER);
+        const temperature = $<HTMLElement & { options: Array<{ value: string }>; value: string }>('#temperature_unit');
+        expect(temperature.options.map(o => o.value)).toEqual(['auto', 'C', 'F', 'both']);
+        expect(temperature.value).toBe('auto');
+        expect($<HTMLElement & { options: Array<{ value: string }> }>('#wind_speed_unit').options.map(o => o.value)).toEqual(['auto', 'km/h', 'mph', 'm/s', 'kn', 'ft/s']);
+        pick('temperature_unit', 'F');
+        expect(last().temperature_unit).toBe('F');
+        pick('wind_speed_unit', 'm/s');
+        expect(last()).toMatchObject({ temperature_unit: 'F', wind_speed_unit: 'm/s' });
+        pick('temperature_unit', 'both');
+        expect(last().temperature_unit).toBe('both');
+        pick('temperature_unit', 'auto');
+        expect('temperature_unit' in last()).toBe(false);
+        pick('wind_speed_unit', 'auto');
+        expect('wind_speed_unit' in last()).toBe(false);
+    });
+
+    it('offer the forecast card °C or °F, with no both: it has no big temperature', async () => {
+        await open('animated-forecast-card-editor', { type: 'custom:animated-forecast-card', entity: 'weather.home', temperature_unit: 'F' });
+        const temperature = $<HTMLElement & { options: Array<{ value: string }>; value: string }>('#temperature_unit');
+        expect(temperature.options.map(o => o.value)).toEqual(['auto', 'C', 'F']);
+        expect(temperature.value).toBe('F');
+        pick('wind_speed_unit', 'mph');
+        expect(last()).toMatchObject({ temperature_unit: 'F', wind_speed_unit: 'mph' });
     });
 });

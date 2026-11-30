@@ -5,7 +5,7 @@ import {
     DISSOLVING_PROPERTIES, dissolveTransition, SKY_DISSOLVE_SEC, SKY_DISSOLVE_EASE, SKY_LIGHT_MAX_PX, glowOn,
     type GlowGeometry,
 } from '../../src/sky';
-import { getMainCardStyles, CLOUD_OVERHANG_PX, UV_TINTS, AQI_TINTS, DEV_MARKER, SUN_TOP } from '../../src/styles/card';
+import { getMainCardStyles, CLOUD_OVERHANG_PX, UV_TINTS, AQI_TINTS, DEV_MARKER, SUN_TOP, UNIT_LIGHT_EDGE } from '../../src/styles/card';
 import { GLYPH_CONTRAST } from '../../src/fc-glyphs';
 import { AURORA_GREEN, AURORA_MAX } from '../../src/seasons-overlay';
 
@@ -72,6 +72,27 @@ describe('sky palettes', () => {
                         const bg = sampleSkyAt(condition, phase, x, y, glow);
                         const ratio = contrastRatio(rendered(bg, false), bg);
                         expect(ratio, `${condition}/${phase} ${zone} note at x=${x}, y=${y}`).toBeGreaterThanOrEqual(4.5);
+                    }
+                }
+            });
+        }
+    }
+
+    // temperature_unit: the unit's letter at the big temperature's shoulder, and with `both` the other unit's figure
+    // after it, as measured in Chrome: on a narrow card from 0.3 of its width to UNIT_LIGHT_EDGE, past which the card
+    // takes them out (keepUnitsFromLight), from 0.15 of its height with the forecast on to 0.6 in a five-row frame; on
+    // a wide card in the hero's column. Full-strength text, as the big temperature is
+    const NARROW_UNIT = grid([0.3, 0.4, 0.5, 0.6, UNIT_LIGHT_EDGE], [0.15, 0.25, 0.35, 0.45, 0.6]);
+    const WIDE_UNIT = grid([0.15, 0.3, 0.45, 0.55], [0.4, 0.55, 0.7, 0.85]);
+
+    for (const condition of SKY_CONDITIONS) {
+        for (const phase of SKY_PHASES) {
+            it(`${condition} / ${phase}: the temperature's unit and the other unit's figure stay AA where they sit`, () => {
+                for (const [zone, points, glow] of [['narrow', NARROW_UNIT, SKY_GLOW], ['wide', WIDE_UNIT, SKY_GLOW_WIDE]] as const) {
+                    for (const [x, y] of points) {
+                        const bg = sampleSkyAt(condition, phase, x, y, glow);
+                        const ratio = contrastRatio(rendered(bg, false), bg);
+                        expect(ratio, `${condition}/${phase} ${zone} unit at x=${x}, y=${y}`).toBeGreaterThanOrEqual(4.5);
                     }
                 }
             });

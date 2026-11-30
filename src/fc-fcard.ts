@@ -18,6 +18,7 @@
 // dragging this one takes the weather card along. Without hours of its own,
 // its days, its sky and its weather follow, as the weather card shows them.
 
+import { convertTemperature } from './units';
 import { STRIP_SIZE_MAX, textScale } from './text-size';
 import type { ForecastExtras, ForecastHost } from './forecast-host';
 import { HOUR, Slot, esc, ownControl } from './fc-core';
@@ -255,7 +256,9 @@ export function attachForecastCard(host: ForecastHost): ForecastExtras {
     const unlink = onHour(l => {
         if (l.source === el || l.entity !== cfg().entity || (slide && model?.tl?.unit === 'hour')) return;
         if (l.at === null || slide?.active()) { daily?.follow(null); followSky(null); followWeather(null); followAmounts(null); return; }
-        daily?.follow({ at: l.at, temperature: l.temperature });
+        // A card in another unit sends its temperature in its own
+        const mine = /F/.test(String(host.hass()?.states[cfg().entity ?? '']?.attributes?.temperature_unit ?? '')) ? '°F' : '°C';
+        daily?.follow({ at: l.at, temperature: l.temperature !== null && l.unit ? convertTemperature(l.temperature, l.unit, mine) : l.temperature });
         followSky(cfg().color_palette === 'theme' ? null : l.sky);
         followWeather(l.weather);
         followAmounts(l.weather ? l.amounts : null);

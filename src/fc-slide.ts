@@ -421,6 +421,7 @@ export function attachSlide(o: SlideOptions): Slide {
     /** The hour's amounts the card shows (auto mode), which the needle carries to the cards that follow it */
     let shownAmounts: import('./types').EngineAmounts | null = null;
     /** Between now's reading and the next hour's value in the first hour, between two hours' values after it */
+    const temperatureUnit = () => { const u = host.hass()?.states[host.config().entity ?? '']?.attributes?.temperature_unit; return typeof u === 'string' ? u : undefined; };
     function temperatureAt(h: number): number | null {
         const lo = Math.floor(h), f = h - lo;
         const now = host.current();
@@ -441,7 +442,7 @@ export function attachSlide(o: SlideOptions): Slide {
         const h = slotsAt(state.offset);
         linked = true;
         sendHour({
-            source: host.element, ...link, at: cardNow() + h * tl.slotMs, temperature: temperatureAt(h),
+            source: host.element, ...link, at: cardNow() + h * tl.slotMs, temperature: temperatureAt(h), unit: temperatureUnit(),
             sky: host.config().color_palette === 'theme' ? null : skyCss, weather: weatherShown(), amounts: shownAmounts,
         });
     }

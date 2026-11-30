@@ -21,7 +21,7 @@ import { mountActionsEditor, updateActionsEditor } from './action-editor';
 import { DRAWERS, ROWS, WEATHER_TABLE, isChanged, tapDefault, type RowContext } from './editor-rows';
 import { PRESETS, PRESET_KEYS, WALL_MIN, presetById, presetOf, type PresetId } from './presets';
 import { PRESET_ART } from './preset-art';
-import { CHEVRON, INFO, allSaid, allSwitch, bindSize, sizeRows, picker, raf, reveal, row, section, sectionIcon, seg as kitSeg, select, storeAll, storedAll, sw, syncRows, why, type SectionIcon } from './editor-kit';
+import { CHEVRON, INFO, allSaid, allSwitch, bindSize, bindUnits, sizeRows, unitRows, picker, raf, reveal, row, section, sectionIcon, seg as kitSeg, select, storeAll, storedAll, sw, syncRows, why, type SectionIcon } from './editor-kit';
 import { readingsOf } from './readings';
 import { seasonalOf, type Season } from './seasons';
 
@@ -232,6 +232,7 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             row('layout', seg('layout', 'Layout', [['default', 'Regular'], ['compact', 'Compact'], ['nightstand', 'Nightstand']], layout)),
             row('color_palette', seg('color_palette', 'Colors', [['default', 'Sky'], ['theme', 'Theme']], c.color_palette === 'theme' ? 'theme' : 'default')),
             row('temperature_decimals', sw('temperature_decimals', 'One decimal', Number(c.temperature_decimals) === 1, '21.5° rather than 22°')),
+            unitRows(true),
         ].join(''))}
 
         ${section('nightstand', ['nightstand', 'Nightstand'], [
@@ -590,6 +591,7 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             // None keeps what the tags say, for when they come back
             this._set(value === 'none' ? { show_flight_labels: false } : { show_flight_labels: undefined, flight_label: value === 'flight' ? undefined : value });
         });
+        bindUnits(this, c1, true, patch => this._set(patch as Record<string, unknown>));
         for (const key of TEXT_SIZE_OPTIONS) bindSize(this, key, c1[key], size => this._set({ [key]: size }));
         // The usual pace, or slower so a plane and its tag can be followed; YAML takes any value from 0.25 to 2
         const speed = String(c1.plane_speed ?? 1);

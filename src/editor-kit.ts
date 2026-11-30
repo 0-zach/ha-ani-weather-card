@@ -8,6 +8,7 @@ import {
     mdiMessageTextOutline, mdiPaletteOutline, mdiShapeOutline, mdiStringLights, mdiWeatherPartlyCloudy, mdiWeatherWindy, mdiWhiteBalanceSunny,
 } from '@mdi/js';
 import { escapeHtml, textField } from './utils';
+import { WIND_UNITS, temperatureChoice, windChoice, type UnitsConfig } from './units';
 import { TEXT_SIZE_RANGE, isCustomSize, sizeChoice, textScale, type TextSize } from './text-size';
 import { rowChanged, rowShown, sectionShown, type RowContext, type RowTable } from './editor-rows';
 
@@ -59,6 +60,18 @@ export const sw = (id: string, label: string, checked: boolean, help = '') =>
 export const picker = (id: string, label: string, value: unknown, helper = '') =>
     `<ha-entity-picker id="${id}" label="${escapeHtml(label)}" value="${escapeHtml(String(value ?? ''))}"${helper ? ` helper="${escapeHtml(helper)}"` : ''} allow-custom-entity></ha-entity-picker>`;
 export const select = (id: string, label: string, help = '') => `<ha-select id="${id}" label="${escapeHtml(label)}"></ha-select>${help ? `<p class="help">${help}</p>` : ''}`;
+/** The card's own units (units.ts): Home Assistant's unless one is picked. `both` only where a card has a big temperature */
+const TEMPERATURE_UNITS = [{ value: 'auto', label: 'Home Assistant\'s' }, { value: 'C', label: '°C' }, { value: 'F', label: '°F' }];
+const WIND_UNIT_CHOICES = [{ value: 'auto', label: 'Home Assistant\'s' }, ...WIND_UNITS.map(u => ({ value: u as string, label: u as string }))];
+export const unitRows = (both: boolean) => row('temperature_unit', select('temperature_unit', 'Temperatures in', both ? 'Both shows the other unit\'s temperature beside the big one' : ''))
+    + row('wind_speed_unit', select('wind_speed_unit', 'Wind in'));
+export function bindUnits(root: ParentNode, config: UnitsConfig, both: boolean, onChange: (patch: UnitsConfig) => void): void {
+    const temperature = temperatureChoice(config.temperature_unit);
+    bindSelect(root, 'temperature_unit', both ? [...TEMPERATURE_UNITS, { value: 'both', label: 'Both' }] : TEMPERATURE_UNITS,
+        temperature && (both || temperature !== 'both') ? temperature : 'auto', v => onChange({ temperature_unit: v === 'auto' ? undefined : v }));
+    bindSelect(root, 'wind_speed_unit', WIND_UNIT_CHOICES, windChoice(config.wind_speed_unit) ?? 'auto', v => onChange({ wind_speed_unit: v === 'auto' ? undefined : v }));
+}
+
 /** A text size (text-size.ts): a list of the named steps and Custom, and under it the percentage a custom size is */
 const SIZE_CHOICES = [
     { value: 'xsmall', label: 'Extra small' }, { value: 'small', label: 'Small' }, { value: 'medium', label: 'Default' },

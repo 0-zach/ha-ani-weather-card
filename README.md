@@ -632,6 +632,7 @@ cards:
 | `show_chips` | `true` | The chips under the hours, which change what the hours and the days show. `false` leaves them out, so the card stays on `forecast_metric`; the view on tap keeps them |
 | `forecast_graph` | `line` | The hours' graph, the same for every metric: `line`, `area` (the line over a soft fill), `bars`, or `none` (the values alone) |
 | `forecast_size` | `medium` | The size of the hours, their figures and the days: `xsmall`, `small`, `medium`, `large`, `xlarge`, or a percentage of the card's own size from 50 to 250. Larger hours stand further apart, so the row shows fewer of them; on the strip they take the icons' room, up to `xlarge` |
+| `temperature_unit`, `wind_speed_unit` | your Home Assistant's | The card's temperatures, `C` or `F`, and its winds, `km/h`, `mph`, `m/s`, `kn` or `ft/s`, as on the weather card |
 | `color_palette` | `default` | `default` for the sky, or `theme` for your dashboard's colours |
 | `dev_mode` | `false` | The card always runs on the [dev card](#the-dev-card)'s simulated weather, and needs no `entity`, as the weather card's `dev_mode` |
 | `tap_action` | `forecast` | What a tap does. By default it opens the view that opens on tap. Takes the same actions as the weather card |
@@ -720,6 +721,26 @@ indoor_style: icon
 show_attribute_labels: false
 show_attribute_icons: false
 ```
+
+### Another unit
+
+A card shows its temperatures and winds in the units Home Assistant gives them in. `temperature_unit` and `wind_speed_unit` give one card its own, whatever your Home Assistant uses: a card in °F beside one in °C, or the wind in m/s.
+
+```yaml
+type: custom:animated-weather-card
+entity: weather.forecast_home
+temperature_unit: F        # C, F or both
+wind_speed_unit: mph       # km/h, mph, m/s, kn or ft/s
+```
+
+- **Everything on the card follows:** the temperature, feels like, the dew point, the indoor reading, today's high and low, the forecast's hours and days, the wind and its gusts, and your own sensors, each converted from its own unit.
+- **The card says which unit it's in.** With `temperature_unit` set, the big temperature carries its letter, `70°F`.
+- **`both`** keeps Home Assistant's unit and puts the other's temperature beside the big one, `21°C` and `70°F`. The compact strip has it on its quiet line.
+- **Two cards on one weather can differ,** a full card in °F over a strip in °C. Dragging one through the hours still takes the other along.
+- **A note written by your AI** is in the card's units, and a card in units of its own keeps a note of its own.
+- **The forecast card** takes both options; the sun tracker has no temperatures.
+
+In the editor they're **Temperatures in** and **Wind in**, with **Show all settings** on.
 
 ### Larger or smaller text
 
@@ -839,6 +860,8 @@ sunset_hour: 19
 | --- | --- | --- |
 | `compact` | `false` | One line about 88 px tall: the temperature and condition, with the location and "feels like" beside them. Two rows in the sections view |
 | `temperature_decimals` | `0` | `1` shows the temperature, "feels like" and the indoor temperature to one decimal, `21.5°`, in your language's format. `0` rounds them to whole degrees |
+| `temperature_unit` | your Home Assistant's | The card's temperatures: `C` or `F`, whatever Home Assistant gives them in, or `both` for Home Assistant's own with the other unit's temperature beside the big one. With it set, the big temperature says its unit, `21°C`. See [Another unit](#another-unit) |
+| `wind_speed_unit` | your Home Assistant's | The card's wind speeds and gusts: `km/h`, `mph`, `m/s`, `kn` or `ft/s` |
 | `temperature_size`, `clock_size`, `condition_size`, `readings_size`, `forecast_size` | `medium` | The size of the temperature, the time and date, the condition, the readings' values, and the forecast's hours, figures and days: `xsmall`, `small`, `medium`, `large`, `xlarge`, or a number, a percentage of the card's own size from 50 to 250. See [Larger or smaller text](#larger-or-smaller-text). The wall, the nightstand and the view on tap size their text by their frame |
 | `show_location` | `true` | Show the location name |
 | `show_attributes` | `true` | Show the readings' row |

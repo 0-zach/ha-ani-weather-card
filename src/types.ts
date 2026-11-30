@@ -311,6 +311,10 @@ export interface AnimatedWeatherCardConfig {
     show_date?: boolean;
     /** The big value: the temperature (default), or the time, with the temperature leading the condition's line */
     hero?: 'temperature' | 'clock';
+    /** The card's temperatures: C or F, or both for Home Assistant's own with the other beside it (units.ts). Home Assistant's own when left out */
+    temperature_unit?: 'C' | 'F' | 'both';
+    /** The card's wind speeds: km/h, mph, m/s, kn or ft/s. Home Assistant's own when left out */
+    wind_speed_unit?: 'km/h' | 'mph' | 'm/s' | 'kn' | 'ft/s';
     /** The temperature's size: a named step or a percentage of the card's own (text-size.ts). The big value, or beside the condition with hero: clock */
     temperature_size?: TextSize;
     /** The time's and the date's size: on the location line, or as the big value with hero: clock */

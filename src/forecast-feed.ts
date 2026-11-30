@@ -10,6 +10,12 @@ export interface ForecastWants {
     daily: boolean;
 }
 
+/** The card's own units (units.ts): the forecast comes in the entity's, so the card's copy is converted. `key` changes with them */
+export interface ForecastUnits {
+    key: string;
+    convert(entries: ForecastEntry[] | null): ForecastEntry[] | null;
+}
+
 export class ForecastFeed {
     hourly: ForecastEntry[] | null = null;
     daily: ForecastEntry[] | null = null;
@@ -28,12 +34,12 @@ export class ForecastFeed {
      * again with the same entity and wants does nothing, so it can run on
      * every Home Assistant update.
      */
-    sync(hass: HomeAssistant | undefined, entityId: string | undefined, wants: ForecastWants): void {
+    sync(hass: HomeAssistant | undefined, entityId: string | undefined, wants: ForecastWants, inUnits?: ForecastUnits): void {
         const weather = entityId ? hass?.states[entityId] : undefined;
         const types = forecastTypes(weather);
         const hourly = wants.hourly && types.includes('hourly');
         const dailyType = wants.daily ? dailyTypeFor(weather) : null;
-        const key = `${entityId}|${hourly}|${dailyType}`;
+        const key = `${entityId}|${hourly}|${dailyType}|${inUnits?.key ?? ''}`;
         if (!hass?.connection || !entityId || !weather) {
             if (this.key) this.stop();
             return;
@@ -47,7 +53,7 @@ export class ForecastFeed {
         this.settled = this.pending.size === 0;
         const listen = (type: ForecastType, store: (entries: ForecastEntry[] | null) => void) => {
             this.stops.push(subscribeForecast(hass, entityId, type, update => {
-                if (!update.failed) store(update.forecast);
+                if (!update.failed) store(inUnits ? inUnits.convert(update.forecast) : update.forecast);
                 this.pending.delete(type);
                 this.settled = this.pending.size === 0;
                 this.changed();
