@@ -92,7 +92,11 @@
 
     --gutter: clamp(20px, 4vw, 64px);
     --page: 1360px;
-    --section: clamp(104px, 13vh, 168px);
+    /* Between a chapter's features, and between chapters */
+    --section: clamp(72px, 10vh, 104px);
+    --chapter: clamp(112px, 16vh, 168px);
+    /* The top bar's height: everything that sticks or lands under it reads this */
+    --bar: 56px;
     color-scheme: dark;
     transition: --page-sky 1.4s var(--ease-out-quint);
 }
@@ -153,15 +157,27 @@ a { color: inherit; }
 .toggle input:focus-visible,
 .forecast-option input:focus-visible { outline: none; }
 
-/* ── Top bar ─────────────────────────────────────────────────────────── */
+/* ── Top bar ───────────────────────────────────────────────────────────
+   It stays with you down the page: the chapters, where you are among them,
+   the index of everything, and the way to install. Clear over the top of
+   the page, the wall's own colour once the page has moved under it. */
 .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    padding-top: env(safe-area-inset-top);
+    border-bottom: 1px solid transparent;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+.topbar.is-scrolled { background: var(--ink); border-bottom-color: var(--hairline); }
+.topbar-inner {
     max-width: var(--page);
+    height: var(--bar);
     margin: 0 auto;
-    padding: 24px var(--gutter) 0;
+    padding: 0 var(--gutter);
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 24px;
+    gap: 20px;
 }
 .wordmark {
     display: inline-flex;
@@ -171,6 +187,8 @@ a { color: inherit; }
     font-weight: 600;
     letter-spacing: -0.012em;
     text-decoration: none;
+    white-space: nowrap;
+    margin-right: auto;
 }
 .wordmark-glyph { width: 26px; height: 26px; flex: none; }
 /* The mark (logo.mjs) holds every sky; it shows the one <html data-logo> names, and
@@ -194,36 +212,128 @@ a { color: inherit; }
     .js .logo-mark .logo-light,
     .js .logo-mark .logo-rim { animation: none; }
 }
-.topnav { display: flex; gap: clamp(18px, 2.4vw, 32px); }
+.topnav { display: flex; gap: 24px; }
 .topnav a {
     font-size: 14px;
     font-weight: 500;
     color: var(--text-3);
     text-decoration: none;
+    white-space: nowrap;
     transition: color 0.2s ease;
 }
-.topnav a:hover { color: var(--text); }
-/* The last section link to join the bar steps out first, so the wordmark keeps its line */
-@media (max-width: 799px) {
-    .topnav a.nav-wider { display: none; }
+.topnav a:hover { color: var(--text-2); }
+.topnav a[aria-current] { color: var(--text); }
+/* The index: every feature on the page, by chapter. Its button says Index beside the chapters, and where you are once they've stepped out. */
+.index-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 8px 0 12px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--raised);
+    color: var(--text-2);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.18s ease, color 0.18s ease, transform 0.16s var(--ease-out-quart);
+}
+.index-button:active { transform: scale(var(--press)); }
+.index-button[aria-expanded="true"] { background: var(--higher); color: var(--text); }
+@media (hover: hover) and (pointer: fine) {
+    .index-button:hover { background: var(--high); color: var(--text); }
+}
+.index-here { display: none; }
+.index-chevron { display: grid; width: 16px; height: 16px; }
+.index-chevron svg { width: 16px; height: 16px; fill: currentColor; transition: transform 0.2s var(--ease-out-quint); }
+.index-button[aria-expanded="true"] .index-chevron svg { transform: rotate(180deg); }
+.bar-install { padding: 0 14px; height: 32px; font-size: 14px; white-space: nowrap; }
+.index {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: max(var(--gutter), calc((100vw - var(--page)) / 2 + var(--gutter)));
+    width: min(880px, calc(100vw - 2 * var(--gutter)));
+    max-height: calc(100dvh - var(--bar) - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 18px;
+    background: color-mix(in oklch, var(--ink), oklch(1 0 0) 6%);
+    box-shadow: 0 0 0 1px var(--hairline-strong), 0 24px 64px oklch(0 0 0 / 0.5);
+    /* From its button, in the bar's top right */
+    transform-origin: calc(100% - 96px) 0;
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+    transition: opacity 0.14s ease, transform 0.14s ease;
+}
+.index[data-open] { opacity: 1; transform: none; transition: opacity 0.2s var(--ease-out-quart), transform 0.2s var(--ease-out-quart); }
+.index-inner {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 28px 24px;
+    padding: 24px 28px 26px;
+}
+.index-group { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.index a {
+    padding: 5px 0;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--text-quiet);
+    text-decoration: none;
+    transition: color 0.15s ease;
+}
+.index a:hover { color: var(--text); }
+.index a.index-chapter { margin-bottom: 4px; font-weight: 600; color: var(--text); }
+/* The chapters step out of the bar together, and the index's button says where you are */
+@media (max-width: 1139px) {
+    .topnav { display: none; }
+    .index-here { display: inline; }
+    .index-all { display: none; }
+    .index { width: min(560px, calc(100vw - 2 * var(--gutter))); }
+    .index-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+    .topbar-inner { gap: 10px; }
+    .wordmark > span { display: none; }
+    .wordmark-glyph { width: 30px; height: 30px; }
+    .index { left: 12px; right: 12px; width: auto; transform-origin: 50% 0; }
+    .index-inner { padding: 18px 20px 20px; gap: 22px 16px; }
+    .index a { padding: 7px 0; }
 }
 
 /* ── Hero ────────────────────────────────────────────────────────────── */
 /* Two tracks, shared with the instrument below: the lede and the console
    stand on one edge, the headline and the card on the other */
 .hero {
-    --console: 352px;
+    --console: 400px;
     max-width: var(--page);
     margin: 0 auto;
-    padding: clamp(40px, 6vh, 72px) var(--gutter) 0;
+    padding: clamp(20px, 3.5vh, 40px) var(--gutter) 0;
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--console);
     column-gap: 64px;
+    align-items: start;
 }
+.hero-main { grid-column: 1; grid-row: 1; min-width: 0; }
+.hero-side { grid-column: 2; grid-row: 1; min-width: 0; }
+/* Under the card: the palette and the plane, then the page's YAML at the card's width */
+.console-more {
+    display: grid;
+    grid-template-columns: minmax(0, 352px) minmax(0, 1fr);
+    gap: 26px 48px;
+    align-items: start;
+    margin-top: 36px;
+}
+/* A control's name where it isn't a fieldset's legend */
+.field-label { display: block; margin-bottom: 10px; font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: -0.006em; color: var(--text-2); }
+.hero .hero-code { width: 100%; }
+.hero-code pre { max-height: 480px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.hero-code .y-line { padding-left: 4ch; text-indent: -4ch; }
 
+/* The card is the hero; the headline is the first line of its console */
 .headline {
-    grid-column: 1;
-    align-self: end;
     margin: 0;
     font-family: var(--font-display);
     font-size: clamp(2.4rem, 1rem + 3.6vw, 4rem);
@@ -231,6 +341,7 @@ a { color: inherit; }
     line-height: 1;
     letter-spacing: -0.032em;
 }
+.hero .headline { font-size: 40px; line-height: 44px; letter-spacing: -0.03em; }
 .line {
     display: block;
     overflow: hidden;
@@ -241,13 +352,10 @@ a { color: inherit; }
 .line > span { display: inline-block; }
 .line-quiet { color: var(--text-quiet); }
 
-.intro {
-    grid-column: 2;
-    align-self: end;
-}
+.intro { margin-top: 16px; }
 .lede {
     margin: 0;
-    max-width: 34ch;
+    max-width: 40ch;
     font-size: 17px;
     line-height: 1.6;
     color: var(--text-2);
@@ -287,16 +395,6 @@ a { color: inherit; }
 .button-quiet span { display: inline-block; transition: transform 0.3s var(--ease-out-quart); }
 .button-quiet:hover { color: var(--text); }
 .button-quiet:hover span { transform: translateX(3px); }
-
-/* ── Instrument: the card and its console ───────────────────────────── */
-.instrument {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--console);
-    column-gap: 64px;
-    align-items: stretch;
-    margin-top: clamp(28px, 4vh, 56px);
-}
 
 /* A room is lit by the card in it: by its sky, or by the card itself when
    it follows the theme */
@@ -424,7 +522,10 @@ a { color: inherit; }
     display: flex;
     flex-direction: column;
     gap: 26px;
+    margin-top: 32px;
 }
+.hero-code { margin-top: 26px; }
+.hero-code:not([data-open]) .hero-code-note { display: none; }
 .field {
     position: relative;
     min-width: 0;
@@ -464,7 +565,7 @@ a { color: inherit; }
 /* The weather: keys. The chosen one is white. */
 .weather-picker {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 6px;
 }
 .weather-option { position: relative; display: block; }
@@ -542,8 +643,8 @@ a { color: inherit; }
     left: 3px;
     width: calc((100% - 6px) / var(--count));
     border-radius: 8px;
-    background: var(--higher);
-    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.06), 0 1px 2px oklch(0 0 0 / 0.3);
+    background: var(--button);
+    box-shadow: 0 1px 2px oklch(0 0 0 / 0.3);
     transform: translateX(calc(var(--index) * 100%));
     transition: transform 0.36s var(--ease-out-quint);
 }
@@ -570,7 +671,8 @@ a { color: inherit; }
     transition: color 0.2s ease;
 }
 .segmented label:hover span { color: var(--text-2); }
-.segmented input:checked + span { color: var(--text); }
+.segmented label:hover input:checked + span,
+.segmented input:checked + span { color: var(--button-ink); }
 
 /* What a control needs beyond Home Assistant itself, under or beside it */
 .field-note {
@@ -617,10 +719,10 @@ a { color: inherit; }
     border-radius: 50%;
     background: oklch(0.98 0.004 290);
     box-shadow: 0 1px 3px oklch(0 0 0 / 0.4);
-    transition: transform 0.3s var(--ease-out-quint);
+    transition: transform 0.3s var(--ease-out-quint), background-color 0.25s ease;
 }
-.toggle input:checked + .toggle-track { background: var(--sun); }
-.toggle input:checked + .toggle-track .toggle-thumb { transform: translateX(17px); }
+.toggle input:checked + .toggle-track { background: var(--button); }
+.toggle input:checked + .toggle-track .toggle-thumb { transform: translateX(17px); background: var(--button-ink); box-shadow: none; }
 .toggle input:checked ~ span:last-child { color: var(--text); }
 
 .plane-button {
@@ -671,6 +773,31 @@ a { color: inherit; }
     line-height: 1.6;
     color: var(--text-2);
 }
+/* A chapter opens on a hairline and its name, then its title; the features in it are a step down */
+.chapter-head {
+    max-width: var(--page);
+    margin: var(--chapter) auto 0;
+    padding: 0 var(--gutter);
+    scroll-margin-top: calc(var(--bar) + 2px);
+}
+.chapter-label {
+    margin: 0;
+    padding-top: 18px;
+    border-top: 1px solid var(--hairline);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    color: var(--text-quiet);
+}
+.chapter-title { margin-top: 40px; }
+.chapter-lede { max-width: 58ch; }
+.chapter-head .actions { margin-top: 26px; }
+main .chapter-head + section { margin-top: 40px; }
+.hero + .chapter-head { margin-top: calc(var(--chapter) - 48px); }
+main .chapter-head + .dash { margin-top: 24px; }
+.feature-title { font-size: clamp(1.375rem, 1rem + 1vw, 1.75rem); line-height: 1.16; letter-spacing: -0.022em; }
+main section[id], .ahead-slot, .ahead-hero, .field, .field-actions { scroll-margin-top: calc(var(--bar) + 24px); }
+.yours-panel[id] { scroll-margin-top: calc(var(--bar) + 84px); }
 .section-lede a { color: var(--text); text-underline-offset: 3px; text-decoration-color: var(--hairline-strong); }
 .section-lede a:hover { text-decoration-color: currentColor; }
 
@@ -681,13 +808,12 @@ a { color: inherit; }
     margin: var(--section) auto 0;
     padding: 0 var(--gutter);
     display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--console);
-    column-gap: 64px;
-    align-items: end;
+    grid-template-columns: minmax(0, 1fr);
 }
-.dash-title { grid-column: 1; }
-.dash-copy { grid-column: 2; }
-.dash-copy .section-lede { margin: 0 0 18px; }
+.dash-copy { margin-top: 0; }
+.dash-copy .section-lede { max-width: 58ch; }
+.dash-copy .section-lede { margin: 0 0 20px; }
+.dash-copy .segmented { max-width: 352px; }
 .dash-note { margin: 0; font-size: 13px; color: var(--text-3); }
 /* The frame is the page's width; the screen's outline sits in from it by
    half the difference, on the same --inset curve the tracker's uses, and
@@ -965,15 +1091,13 @@ a { color: inherit; }
     margin: var(--section) auto 0;
     padding: 0 var(--gutter);
     display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--console);
-    column-gap: 64px;
-    align-items: end;
+    grid-template-columns: minmax(0, 1fr);
 }
-.layouts-title { grid-column: 1; }
-.layouts-copy { grid-column: 2; }
+.layouts-copy { margin-top: 14px; }
+.layouts-copy .section-lede { max-width: 58ch; }
 .layouts-copy .section-lede { margin: 0; }
-.layouts-picker { grid-column: 1 / -1; min-width: 0; margin: 56px 0 0; padding: 0; border: 0; }
-.layout-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.layouts-picker { grid-column: 1 / -1; min-width: 0; margin: 28px 0 0; padding: 0; border: 0; }
+.layout-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .layout-chip { position: relative; display: block; }
 .layout-chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .layout-chip span {
@@ -1000,7 +1124,7 @@ a { color: inherit; }
     margin: 40px 0 0;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
+    justify-items: start;
 }
 /* The scenes stack in one cell, so a new layout dissolves over the old */
 .layouts-scenes {
@@ -1008,13 +1132,13 @@ a { color: inherit; }
     z-index: 1;
     display: grid;
     width: 100%;
-    justify-items: center;
+    justify-items: start;
     overflow-x: clip;
     overflow-clip-margin: 12px;
 }
-.layouts-scene { grid-area: 1 / 1; width: auto; max-width: 100%; justify-self: center; }
+.layouts-scene { grid-area: 1 / 1; width: auto; max-width: 100%; justify-self: start; }
 /* Out of flow: the scene on its way in, until it's shown, and then the one on its way out (swapSized) */
-.layouts-scene.is-out { position: absolute; top: 0; left: 0; right: 0; margin-inline: auto; width: fit-content; }
+.layouts-scene.is-out { position: absolute; top: 0; left: 0; width: fit-content; }
 .layouts-scene .cards { align-items: center; }
 .layouts-box { max-width: 100%; }
 .layouts-box > * { display: block; height: 100%; }
@@ -1039,22 +1163,26 @@ a { color: inherit; }
     margin: var(--section) auto 0;
     padding: 0 var(--gutter);
     display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--console);
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto 1fr;
     column-gap: 64px;
-    align-items: end;
-}
-.ahead-title { grid-column: 1; }
-.ahead-copy { grid-column: 2; }
-.ahead-copy .section-lede { margin: 0; }
-.ahead-stage {
-    grid-column: 1 / -1;
-    margin-top: 64px;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 353px), 353px));
-    justify-content: center;
     align-items: start;
-    gap: 64px clamp(32px, 4vw, 56px);
 }
+/* The title over the row; under it the words and the lead card's two controls on the left, the weather card
+   leading beside them, and the forecast card over its strip beside that */
+.ahead-title { grid-column: 1 / -1; grid-row: 1; }
+.ahead-copy { grid-column: 1; grid-row: 2; margin-top: 24px; position: sticky; top: calc(var(--bar) + 32px); }
+.ahead-copy .section-lede { margin: 0; max-width: 44ch; }
+.ahead-stage {
+    grid-column: 2;
+    grid-row: 2;
+    margin-top: 28px;
+    display: grid;
+    grid-template-columns: repeat(2, 353px);
+    align-items: start;
+    gap: 48px clamp(32px, 4vw, 56px);
+}
+.ahead-slot[data-slot="hours"] { grid-row: 1 / span 2; }
 .ahead-slot {
     position: relative;
     min-width: 0;
@@ -1080,7 +1208,7 @@ a { color: inherit; }
 .ahead-hero { position: relative; z-index: 1; }
 /* The big value, temperature or time, and the week, with the section's words, where a taller card can't move them:
    a label and two choices on one line each */
-.ahead-hero { display: flex; align-items: center; gap: 14px; margin-top: 18px; }
+.ahead-hero { display: flex; align-items: center; gap: 14px; margin-top: 26px; }
 .ahead-hero-label { font-size: 14px; font-weight: 500; color: var(--text-2); white-space: nowrap; min-width: 4.6em; }
 .ahead-hero .segmented { flex: 0 1 220px; }
 /* The week, under the big value: a switch, as every on and off on the page is */
@@ -1103,14 +1231,12 @@ a { color: inherit; }
     margin: var(--section) auto 0;
     padding: 0 var(--gutter);
     display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--console);
-    column-gap: 64px;
-    align-items: end;
+    grid-template-columns: minmax(0, 1fr);
 }
-.tracker-title { grid-column: 1; }
-.tracker-copy { grid-column: 2; }
-.tracker-copy .section-lede { margin: 0 0 18px; }
-.tracker-copy .compare-picker { margin-top: 18px; }
+.tracker-copy { margin-top: 14px; }
+.tracker-copy .section-lede { max-width: 58ch; }
+.tracker-copy { display: grid; grid-template-columns: repeat(2, minmax(0, 352px)); gap: 18px 32px; align-items: end; }
+.tracker-copy .section-lede { grid-column: 1 / -1; margin: 0 0 2px; }
 /* Where the words take the page's width, the pickers keep the width they have beside the title */
 .tracker-copy .segmented { max-width: 352px; }
 .compare-picker .segmented span { padding-inline: 6px; }
@@ -1236,6 +1362,32 @@ a { color: inherit; }
     transition: color 0.18s ease;
 }
 .code-toggle:hover { color: var(--text); }
+/* The rest of a long list, under its first rows */
+.more-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    min-height: 44px;
+    margin: 6px 0 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-2);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: color 0.18s ease;
+}
+.more-toggle:hover { color: var(--text); }
+.more-toggle[aria-expanded="true"] .code-toggle-icon svg { transform: rotate(180deg); }
+.readings:not([data-all]) .reading-group:nth-child(2) .reading:nth-child(n + 6),
+.readings:not([data-all]) .reading-group:nth-child(n + 3),
+.paints:not([data-all]) .paint-group:nth-child(n + 2) { display: none; }
+.readings:not([data-all]) .reading-group:nth-child(2) .reading:nth-child(5) { border-bottom: 1px solid var(--hairline); }
+.readings[data-all] .reading-group:nth-child(2) .reading:nth-child(n + 6),
+.readings[data-all] .reading-group:nth-child(n + 3),
+.paints[data-all] .paint-group:nth-child(n + 2) { animation: fade-in 0.24s var(--ease-out-quart) both; }
 .code-toggle-icon { display: grid; width: 16px; height: 16px; }
 .code-toggle-icon svg { width: 16px; height: 16px; fill: currentColor; transition: transform 0.3s var(--ease-out-quint); }
 .snippet-slot[data-open] .code-toggle-icon svg,
@@ -1336,11 +1488,83 @@ a { color: inherit; }
 .y-val { color: var(--text); }
 .y-punct, .y-dash { color: var(--text-3); }
 .y-comment { color: var(--text-3); font-style: italic; }
-/* On a phone a comment's line wraps under its own words, so none is cut at the block's edge. Copy takes the text
+/* A comment's line wraps under its own words, so none is cut at the block's edge. Copy takes the text
    itself, where each is still one line. */
-@media (max-width: 640px) {
-    .y-line:has(> .y-comment:only-child) { white-space: pre-wrap; padding-left: 2ch; text-indent: -2ch; }
+.y-line:has(> .y-comment:only-child) { white-space: pre-wrap; padding-left: 2ch; text-indent: -2ch; }
+
+/* ── Make it yours: one rail of tabs, one option's card at a time ─────────
+   The rail stays under the top bar while you work down a panel. Each panel
+   is a section of its own with its own card, shown when its tab is picked. */
+.tabs-bar {
+    position: sticky;
+    top: var(--bar);
+    z-index: 10;
+    max-width: var(--page);
+    margin: 28px auto 0;
+    padding: 8px var(--gutter);
+    pointer-events: none;
 }
+/* Once a panel runs under it, the rail stands on a band of the wall, edge to edge */
+.tabs-bar::before {
+    content: '';
+    position: absolute;
+    inset: 0 -100vw;
+    background: var(--ink);
+    box-shadow: 0 1px 0 var(--hairline);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+.tabs-bar.is-stuck::before { opacity: 1; }
+.tabs-bar { transition: opacity 0.2s ease, visibility 0.2s; }
+.tabs-bar.is-past { opacity: 0; visibility: hidden; }
+.tabs-bar.is-stuck .tabs { box-shadow: 0 0 0 1px var(--hairline); }
+.tabs {
+    position: relative;
+    display: inline-grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, auto);
+    padding: 4px;
+    border-radius: 999px;
+    background: color-mix(in oklch, var(--ink), oklch(1 0 0) 8%);
+    box-shadow: 0 0 0 1px var(--hairline);
+    pointer-events: auto;
+    transition: box-shadow 0.2s ease;
+}
+.tabs-thumb {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 0;
+    width: var(--w, 0px);
+    border-radius: 999px;
+    background: var(--button);
+    transform: translateX(var(--x, 0px));
+    transition: transform 0.3s var(--ease-out-quint), width 0.3s var(--ease-out-quint);
+}
+.tabs:not(.is-ready) .tabs-thumb { transition: none; }
+.tab {
+    position: relative;
+    min-height: 36px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--text-quiet);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 0.2s ease;
+}
+.tab[aria-selected="true"] { color: var(--button-ink); }
+@media (hover: hover) and (pointer: fine) {
+    .tab:not([aria-selected="true"]):hover { color: var(--text); }
+}
+main .tabs-bar + section, main .yours-panel { margin-top: 36px; }
+.js .yours-panel[hidden] { display: none; }
+/* A panel arrives under the rail: a short fade, no travel */
+.js .yours-panel.is-arriving > * { animation: fade-in 0.28s var(--ease-out-quart) both; }
 
 /* ── Your station: the card stays, the readings run beside it ────────── */
 .station {
@@ -1355,13 +1579,13 @@ a { color: inherit; }
 .station-title { grid-column: 1 / -1; grid-row: 1; }
 /* The card stays in view while you work down the readings */
 .station-stage {
-    grid-column: 1 / span 6;
+    grid-column: 7 / span 6;
     grid-row: 2 / span 2;
     position: sticky;
-    top: max(24px, calc(50vh - 260px));
-    margin-top: 44px;
+    top: max(calc(var(--bar) + 76px), calc(50vh - 260px));
+    margin-top: 28px;
     display: grid;
-    justify-items: start;
+    justify-items: end;
 }
 .station-stage .stage-light { opacity: 1; }
 .station-stage .cards {
@@ -1371,13 +1595,13 @@ a { color: inherit; }
     overflow-x: clip;
     overflow-clip-margin: 12px;
 }
-.station-copy { grid-column: 8 / span 5; grid-row: 2; margin-top: 44px; }
+.station-copy { grid-column: 1 / span 5; grid-row: 2; margin-top: 28px; }
 .station-copy .section-lede { margin: 0; }
 .station-switch { margin-top: 26px; }
-.readings { grid-column: 8 / span 5; grid-row: 3; margin-top: 36px; }
+.readings { grid-column: 1 / span 5; grid-row: 3; margin-top: 36px; }
 
 .reading-group + .reading-group { margin-top: 26px; }
-.reading-group h3 {
+.reading-group h4 {
     margin: 0 0 2px;
     font-size: 13px;
     font-weight: 600;
@@ -1410,11 +1634,12 @@ a { color: inherit; }
 .reading-entity {
     overflow: hidden;
     font-family: var(--mono);
-    font-size: 12.5px;
+    font-size: 12px;
     line-height: 18px;
     color: var(--text-3);
-    /* Whole, on a second line where the column is narrow: an id cut short can't be read or copied */
-    overflow-wrap: anywhere;
+    /* Whole, on a second line where the column is narrow, breaking after a dot or an underscore (demo.js). A phone
+       keeps it to one line, cut short, so the rows under its pinned card are one height */
+    overflow-wrap: break-word;
 }
 .reading-value {
     overflow: hidden;
@@ -1497,20 +1722,20 @@ a { color: inherit; }
     align-items: start;
 }
 .lab-title { grid-column: 1 / -1; grid-row: 1; }
-.lab-copy { grid-row: 2; margin-top: 44px; }
+.lab-copy { grid-row: 2; margin-top: 28px; }
 .lab-copy .section-lede { margin: 0; }
 .lab-controls { grid-row: 3; margin-top: 32px; }
 .lab-stage {
     grid-row: 2 / span 2;
     position: sticky;
-    top: max(24px, calc(50vh - 260px));
-    margin-top: 44px;
+    top: max(calc(var(--bar) + 76px), calc(50vh - 260px));
+    margin-top: 28px;
     display: grid;
 }
 .tune .lab-copy, .tune .lab-controls { grid-column: 1 / span 5; }
 .tune .lab-stage { grid-column: 7 / span 6; justify-items: end; }
-.paint .lab-stage { grid-column: 1 / span 6; justify-items: start; }
-.paint .lab-copy, .paint .lab-controls { grid-column: 8 / span 5; }
+.paint .lab-stage { grid-column: 7 / span 6; justify-items: end; }
+.paint .lab-copy, .paint .lab-controls { grid-column: 1 / span 5; }
 .note-lab .lab-copy, .note-lab .lab-controls { grid-column: 1 / span 5; }
 .note-lab .lab-stage { grid-column: 7 / span 6; justify-items: end; }
 .note-lab .field + .field { margin-top: 26px; }
@@ -1531,8 +1756,8 @@ a { color: inherit; }
 .lab-stage.is-shown .stage-light.is-placing { transition: opacity var(--light) 0.2s; }
 
 .sliders-head,
-.quiet h3,
-.paint-group h3 {
+.quiet h4,
+.paint-group h4 {
     margin: 0 0 2px;
     font-size: 13px;
     font-weight: 600;
@@ -1542,7 +1767,7 @@ a { color: inherit; }
 /* The tune lab's amounts: the weather's own, or by hand */
 .tune-mode { margin-bottom: 22px; }
 .sliders-head { display: flex; justify-content: space-between; align-items: baseline; }
-.sliders-head h3 { margin: 0; font: inherit; color: inherit; }
+.sliders-head h4 { margin: 0; font: inherit; color: inherit; }
 .reset {
     padding: 0;
     border: 0;
@@ -1697,33 +1922,17 @@ a { color: inherit; }
 .paint-row.is-set .paint-hex { color: var(--text); }
 .paint-row:has(input:focus-visible) .swatch { outline: 2px solid var(--text); outline-offset: 3px; }
 
-/* ── Your card, in YAML ──────────────────────────────────────────────── */
-.config {
-    max-width: var(--page);
-    margin: var(--section) auto 0;
-    padding: 0 var(--gutter);
-    display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    column-gap: clamp(24px, 3vw, 48px);
-    align-items: start;
-}
-.config-copy { grid-column: 1 / span 4; }
-.code { grid-column: 6 / span 7; }
-.code .code-bar { padding: 10px 10px 10px 22px; }
-.code pre { padding: 20px 22px 24px; }
-
 /* ── What you need, and the colophon ─────────────────────────────────── */
 .needs {
     max-width: var(--page);
-    margin: var(--section) auto 0;
-    padding: 36px var(--gutter) 0;
+    margin: 64px auto 0;
+    padding: 0 var(--gutter);
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
     column-gap: clamp(24px, 3vw, 48px);
     row-gap: 28px;
     font-size: 14px;
     line-height: 1.55;
-    border-top: 1px solid var(--hairline);
 }
 .needs-head { grid-column: 1 / span 2; }
 .needs-title { margin: 0; font-size: 15px; font-weight: 600; }
@@ -1732,7 +1941,7 @@ a { color: inherit; }
 .needs-more a:hover { color: var(--text); }
 .needs-group { grid-column: span 5; }
 .needs-group:first-of-type { grid-column: 3 / span 5; }
-.needs-group h3 { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: var(--text-2); }
+.needs-group h4 { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: var(--text-2); }
 .needs dl { display: grid; gap: 10px; margin: 0; }
 .needs dl > div { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); column-gap: 12px; }
 .needs dt { color: var(--text-2); }
@@ -1775,50 +1984,66 @@ a { color: inherit; }
 @keyframes fade-in { from { opacity: 0; } }
 
 /* ── Narrower screens ────────────────────────────────────────────────── */
-@media (max-width: 1199px) {
-    .hero, .dash, .ahead, .tracker, .layouts { --console: 312px; column-gap: 48px; }
-    .instrument { column-gap: 48px; }
+/* The layouts: the words and the chips beside the stage, as a panel's are, where the page has the room */
+@media (min-width: 1240px) {
+    .layouts { grid-template-columns: 400px minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 64px; align-items: start; }
+    .layouts-title, .layouts-copy, .layouts-picker { grid-column: 1; }
+    .layouts-slot { grid-column: 2; grid-row: 1 / span 3; margin-top: 0; }
+    /* As tall as the wall with its caption, so a layout picked here moves nothing under the section */
+    .layouts-slot { min-height: 696px; align-content: start; }
 }
-
-/* Below this the card no longer fits beside the console: the console
-   becomes a panel of two columns under it */
-@media (max-width: 1117px) {
-    .instrument { grid-template-columns: minmax(0, 1fr); }
-    .stage { padding-top: 8px; }
-    .console {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 28px 48px;
+@media (max-width: 1299px) {
+    .hero { --console: 352px; column-gap: 48px; }
+    .console-more { grid-template-columns: minmax(0, 1fr); }
+    .ahead { column-gap: 48px; }
+}
+/* The three forecast cards no longer fit beside the words: the words go over them */
+@media (max-width: 1239px) {
+    .ahead { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+    .ahead-title, .ahead-copy, .ahead-stage { grid-column: 1; grid-row: auto; }
+    .ahead-copy { position: static; }
+    .ahead-copy .section-lede { max-width: 58ch; }
+    .ahead-stage {
         margin-top: 44px;
-        padding-top: 28px;
-        border-top: 1px solid var(--hairline);
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 353px), 353px));
+        justify-content: start;
     }
 }
 
+/* Below this the card no longer fits beside the console: the headline, the
+   card, then everything that sets it, in two columns, and the lede after */
+@media (max-width: 899px) {
+    .hero { grid-template-columns: minmax(0, 1fr); }
+    .hero-main, .hero-side { display: contents; }
+    .hero .headline, .intro, .hero .stage, .console, .console-more, .hero-code { grid-column: 1; }
+    .hero .headline { order: 1; }
+    .hero .stage { order: 2; margin-top: 24px; }
+    .console {
+        order: 3;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 28px 48px;
+        margin-top: 36px;
+    }
+    .console-more { order: 4; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 28px; }
+    .hero-code { order: 5; }
+    .intro { order: 6; margin-top: 36px; }
+}
+
 @media (max-width: 900px) {
-    .hero, .dash, .ahead, .tracker, .layouts { grid-template-columns: minmax(0, 1fr); }
-    .dash-title, .dash-copy, .frame-stage,
-    .layouts-title, .layouts-copy,
-    .ahead-title, .ahead-copy, .ahead-stage,
-    .tracker-title, .tracker-copy { grid-column: 1 / -1; }
-    .dash-copy, .ahead-copy, .tracker-copy, .layouts-copy { margin-top: 22px; }
-    .layouts-picker { margin-top: 36px; }
-    .ahead-stage { margin-top: 44px; row-gap: 48px; }
+    .ahead-stage { row-gap: 48px; justify-content: center; }
+    .tracker-copy { grid-template-columns: minmax(0, 352px); }
     .station-title, .station-copy, .readings, .station-stage { grid-column: 1 / -1; grid-row: auto; }
     .station-copy { margin-top: 22px; }
-    .station-stage { position: relative; top: auto; order: 1; margin-top: 36px; justify-items: center; }
+    .station-stage { position: relative; top: auto; order: 1; margin-top: 36px; justify-items: start; }
     .readings { order: 2; }
     .lab-title, .lab-copy, .lab-controls, .lab-stage,
     .tune .lab-copy, .tune .lab-controls, .tune .lab-stage,
     .paint .lab-copy, .paint .lab-controls, .paint .lab-stage,
     .note-lab .lab-copy, .note-lab .lab-controls, .note-lab .lab-stage { grid-column: 1 / -1; grid-row: auto; }
     .lab-copy { margin-top: 22px; }
-    .lab-stage { position: relative; top: auto; order: 1; margin-top: 36px; justify-items: center; }
+    .lab-stage { position: relative; top: auto; order: 1; margin-top: 36px; justify-items: start; }
     .lab-controls { order: 2; }
-    .headline { grid-column: 1 / -1; }
-    .intro { grid-column: 1 / -1; margin-top: 22px; }
-    .config-copy, .code { grid-column: 1 / -1; }
-    .code { margin-top: 28px; }
     .needs-head, .needs-group, .needs-group:first-of-type { grid-column: 1 / -1; }
     .needs { row-gap: 24px; }
 }
@@ -1831,20 +2056,35 @@ a { color: inherit; }
    Once it sticks, a band of the room sits behind it, and the content
    scrolls up under a soft edge (demo.js sets is-stuck). */
 @media (max-width: 640px) {
-    /* A phone keeps the way to the other page and to the code; the rest are a scroll away */
-    .topnav a.nav-wide { display: none; }
-    .hero { padding-top: 28px; }
-    .instrument { margin-top: 28px; }
+    /* The first screen: the headline, the card, the weather keys and the dial. The lede follows the console. */
+    .hero { padding-top: 12px; }
+    .hero .headline { font-size: 34px; line-height: 36px; }
+    .hero .stage { margin-top: 16px; padding-top: 12px; }
+    .console-more { grid-template-columns: minmax(0, 1fr); margin-top: 22px; }
+    /* Under the pinned card a row is one line of name and one of id, cut short where it must be */
+    .reading-entity { white-space: nowrap; text-overflow: ellipsis; }
+    /* Under the pinned card: no taller than the room it leaves */
+    .hero-code pre { max-height: 320px; }
+
     .stage,
     .station-stage,
     .lab-stage {
         position: sticky;
-        top: 0;
+        top: calc(var(--bar) + env(safe-area-inset-top));
         z-index: 3;
         margin-inline: calc(var(--gutter) * -1);
-        padding: max(12px, env(safe-area-inset-top)) var(--gutter) 12px;
+        padding: 12px var(--gutter) 12px;
         transition: background-color 0.2s ease;
     }
+    /* Under the tabs, which stay with the bar */
+    .yours-panel .station-stage,
+    .yours-panel .lab-stage { top: calc(var(--bar) + env(safe-area-inset-top) + 52px); }
+    .tabs-bar { margin-top: 24px; padding-block: 4px; }
+    .tabs { display: flex; }
+    .tabs { padding: 3px; }
+    .tabs-thumb { top: 3px; bottom: 3px; }
+    .tab { flex: 1 1 auto; padding: 0 6px; font-size: 14px; min-height: 40px; }
+    .chapter-title { margin-top: 28px; }
     .stage::after,
     .station-stage::after,
     .lab-stage::after {
@@ -1862,8 +2102,6 @@ a { color: inherit; }
     .is-stuck { background-color: var(--ink); }
     .is-stuck::after { opacity: 1; }
     .station-stage, .lab-stage { margin-top: 28px; }
-    .code .code-bar { padding: 8px 8px 8px 18px; }
-    .code pre { padding: 16px 18px 18px; }
     .scrub-label time { display: none; }
     /* The frame is the phone: full width and square corners. Its box keeps
        the card layout's height, so the page under it doesn't move; the
@@ -1891,13 +2129,16 @@ a { color: inherit; }
     .reading { column-gap: 12px; }
     /* The band is the backdrop: no light around the card */
     .stage-light { display: none; }
-    .console { display: flex; flex-direction: column; gap: 24px; margin-top: 24px; padding-top: 0; border-top: 0; }
+    .console { display: flex; flex-direction: column; gap: 22px; margin-top: 20px; padding-top: 0; border-top: 0; }
 }
 
 /* ── Reduced motion: still where it moved, quick dissolves where it fades ─ */
 @media (prefers-reduced-motion: reduce) {
     :root { transition: none; }
     .segmented-thumb,
+    .tabs-thumb,
+    .index,
+    .index-chevron svg,
     .toggle-thumb,
     .stage-light,
     .slider-thumb,
@@ -1919,12 +2160,14 @@ a { color: inherit; }
     .frame-after, .tracker-stage .frame-after { transition-duration: 0.2s; transition-delay: 0s; }
     /* Planes never take off under reduced motion, and the plane button is
        that row's only control */
-    .field-actions { display: none !important; }
+    .field-actions, .plane-field { display: none !important; }
 }
 
 /* Fingers: every control the page adds is at least 44 px tall */
 @media (pointer: coarse) {
     .segmented label span { min-height: 44px; }
+    .tab { min-height: 44px; }
+    .index-button, .bar-install { height: 40px; }
     .layout-chip span, .chip { min-height: 44px; }
     .stepper { width: 44px; height: 44px; }
     .station-switch, .quiet-switch { min-height: 44px; }

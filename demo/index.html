@@ -27,42 +27,125 @@
 </head>
 <body>
     <header class="topbar">
-        <a class="wordmark" href="./" aria-label="Animated Weather Card">
-            %LOGO%
-            <span>Animated Weather Card</span>
-        </a>
-        <nav class="topnav" aria-label="Project">
-            <a class="nav-wide" href="#layouts">Layouts</a>
-            <a class="nav-wide" href="#ahead">Forecast</a>
-            <a class="nav-wide" href="#station">Sensors</a>
-            <a class="nav-wide nav-wider" href="#seasons">Seasons</a>
-            <a class="nav-wide" href="#tracker">Sun tracker</a>
-            <a href="./setup/">Set up</a>
-            <a href="https://github.com/alexsto1an/ha-ani-weather-card">GitHub</a>
+        <div class="topbar-inner">
+            <a class="wordmark" href="./" aria-label="Animated Weather Card">
+                %LOGO%
+                <span>Animated Weather Card</span>
+            </a>
+            <nav class="topnav" aria-label="On this page">
+                <a href="#sky" data-spy="sky">The sky</a>
+                <a href="#hours" data-spy="hours">The hours ahead</a>
+                <a href="#dashboard" data-spy="dashboard">On your dashboard</a>
+                <a href="#yours" data-spy="yours">Make it yours</a>
+                <a href="#setup" data-spy="setup">Set up</a>
+            </nav>
+            <button type="button" class="index-button" id="index-button" aria-expanded="false" aria-controls="index">
+                <span class="index-here" id="index-here">The sky</span>
+                <span class="index-all">Index</span>
+                <span class="index-chevron" aria-hidden="true"></span>
+            </button>
+            <a class="button-primary bar-install" href="./setup/#quick-start">Install</a>
+        </div>
+        <nav class="index" id="index" aria-label="Everything on this page" hidden>
+            <div class="index-inner">
+                <div class="index-group">
+                    <a class="index-chapter" href="#sky">The sky</a>
+                    <a href="#sky">Every weather, and your own</a>
+                    <a href="#sky">Dawn, day, dusk and night</a>
+                    <a href="#sky" data-pick="condition:aurora">The aurora</a>
+                    <a href="#sky">Light and dark themes</a>
+                    <a href="#sky">Planes overhead</a>
+                </div>
+                <div class="index-group">
+                    <a class="index-chapter" href="#hours">The hours ahead</a>
+                    <a href="#ahead-hours">The forecast on the card</a>
+                    <a href="#ahead-hero">The clock as the big value</a>
+                    <a href="#ahead-card">The forecast card</a>
+                    <a href="#ahead-strip">The forecast strip</a>
+                </div>
+                <div class="index-group">
+                    <a class="index-chapter" href="#dashboard">On your dashboard</a>
+                    <a href="#dashboard">Phone, tablet and desktop</a>
+                    <a href="#dashboard">Another place</a>
+                    <a href="#layouts">Seven layouts</a>
+                    <a href="#layouts" data-pick="layout-preset:bedside">The bedside clock</a>
+                    <a href="#layouts" data-pick="layout-preset:wall">The wall panel</a>
+                    <a href="#tracker">The sun tracker</a>
+                </div>
+                <div class="index-group">
+                    <a class="index-chapter" href="#yours">Make it yours</a>
+                    <a href="#station">Your sensors and readings</a>
+                    <a href="#note">The AI weather note</a>
+                    <a href="#tune">How much weather</a>
+                    <a href="#paint">Your own colours</a>
+                    <a href="#seasons">Seasons and the year's leaves</a>
+                </div>
+                <div class="index-group">
+                    <a class="index-chapter" href="#setup">Set up</a>
+                    <a href="#needs">What you need</a>
+                    <a href="./setup/">The setup guide</a>
+                    <a href="https://github.com/alexsto1an/ha-ani-weather-card">GitHub</a>
+                </div>
+            </div>
         </nav>
     </header>
 
     <main>
-        <section class="hero" aria-labelledby="title">
-            <h1 class="headline" id="title">
-                <span class="line"><span>Live weather,</span></span>
-                <span class="line line-quiet"><span>on your dashboard.</span></span>
-            </h1>
-            <div class="intro">
-                <p class="lede">A Home Assistant card that turns your forecast into a living sky. This is the real card, running in your browser: change the weather and the hour, and watch it follow.</p>
-                <div class="actions">
-                    <a class="button-primary" href="./setup/#quick-start">Install from the Marketplace</a>
-                </div>
-            </div>
-
-            <div class="instrument">
+        <section class="hero" id="sky" aria-labelledby="title">
+            <div class="hero-main">
                 <div class="stage room" id="stage" data-dashboard="dark" role="region" aria-label="Live preview">
                     <div class="window">
                         <div class="stage-light" id="stage-light" aria-hidden="true"></div>
                         <div class="scenes" id="scenes"></div>
                     </div>
                 </div>
+                <div class="console-more">
+                <fieldset class="field">
+                    <legend id="palette">Palette</legend>
+                    <div class="segmented" style="--count: 3; --index: 0">
+                        <span class="segmented-thumb" aria-hidden="true"></span>
+                        <label><input type="radio" name="colors" value="sky" checked><span>Sky</span></label>
+                        <label><input type="radio" name="colors" value="light"><span>Light theme</span></label>
+                        <label><input type="radio" name="colors" value="dark"><span>Dark theme</span></label>
+                    </div>
+                    <p class="field-note">Light and dark follow your Home Assistant theme.</p>
+                </fieldset>
 
+                <div class="field plane-field">
+                    <span class="field-label">Planes</span>
+                    <div class="field-actions">
+                        <button type="button" class="plane-button" id="fly" aria-describedby="fly-note">
+                            <span class="plane-icon" aria-hidden="true"><span class="plane-glyph"></span></span>
+                            <span>Fly a plane</span>
+                        </button>
+                        <p class="field-note" id="fly-note">Real planes overhead, from the <a href="https://github.com/AlexandrErohin/home-assistant-flightradar24">Flightradar24 integration</a>.</p>
+                    </div>
+                </div>
+                </div>
+                <div class="snippet-slot hero-code" id="hero-code">
+                    <button type="button" class="code-toggle" aria-expanded="false" aria-controls="hero-code"><span class="code-toggle-label">View code</span><span class="code-toggle-icon" aria-hidden="true"></span></button>
+                    <div class="code-fold">
+                        <div class="code-fold-inner">
+                        <div class="snippet code">
+                            <div class="snippet-bar">
+                                <span class="code-name">card.yaml</span>
+                                <button type="button" class="copy" id="copy"><span class="copy-icon" aria-hidden="true"></span><span class="copy-label">Copy</span></button>
+                            </div>
+                            <pre><code id="yaml"></code></pre>
+                        </div>
+                        </div>
+                    </div>
+                    <p class="field-note hero-code-note">Every control on this page is a real option. Paste this into a Manual card and swap in your own entities.</p>
+                </div>
+            </div>
+            <div class="hero-side">
+                <h1 class="headline" id="title">
+                    <span class="line"><span>Live weather,</span></span>
+                    <span class="line line-quiet"><span>on your dashboard.</span></span>
+                </h1>
+                <div class="intro">
+                    <p class="lede">A Home Assistant card that turns your forecast into a living sky. This is the real card, running in your browser: change the weather and the hour, and watch it follow.</p>
+                </div>
                 <form class="console" id="controls" aria-label="Preview settings">
                     <fieldset class="field">
                         <legend>Weather</legend>
@@ -89,115 +172,17 @@
                         </div>
                         <p class="field-note">At night, the moon is in tonight's real phase.</p>
                     </fieldset>
-
-                    <fieldset class="field">
-                        <legend>Palette</legend>
-                        <div class="segmented" style="--count: 3; --index: 0">
-                            <span class="segmented-thumb" aria-hidden="true"></span>
-                            <label><input type="radio" name="colors" value="sky" checked><span>Sky</span></label>
-                            <label><input type="radio" name="colors" value="light"><span>Light theme</span></label>
-                            <label><input type="radio" name="colors" value="dark"><span>Dark theme</span></label>
-                        </div>
-                        <p class="field-note">Light and dark follow your Home Assistant theme.</p>
-                    </fieldset>
-
-                    <div class="field-actions">
-                        <button type="button" class="plane-button" id="fly" aria-describedby="fly-note">
-                            <span class="plane-icon" aria-hidden="true"><span class="plane-glyph"></span></span>
-                            <span>Fly a plane</span>
-                        </button>
-                        <p class="field-note" id="fly-note">Needs the <a href="https://github.com/AlexandrErohin/home-assistant-flightradar24">Flightradar24 integration</a>, from the Marketplace. Here each plane is tagged with where it's going (<code>flight_label: route</code>).</p>
-                    </div>
                 </form>
             </div>
         </section>
 
-        <section class="layouts" id="layouts" aria-labelledby="layouts-title">
-            <h2 class="section-title layouts-title" id="layouts-title">
-                <span>Start from a layout.</span>
-                <span class="title-quiet">Seven looks, one tap each in the card's editor.</span>
-            </h2>
-            <div class="layouts-copy">
-                <p class="section-lede">The editor opens on seven layouts to start from, each a few ordinary options you can keep changing. Pick one here and the card is the one you'd get, at the size it asks for on a dashboard.</p>
-            </div>
-            <fieldset class="layouts-picker" id="layout-picker">
-                <legend class="visually-hidden">Layout</legend>
-                <div class="layout-chips" id="layout-chips"></div>
-            </fieldset>
-            <figure class="layouts-slot room" id="layouts-slot" data-dashboard="dark" role="region" aria-label="Live preview of the layout">
-                <div class="stage-light" aria-hidden="true"></div>
-                <div class="layouts-scenes"></div>
-                <figcaption class="layouts-caption"><span class="caption-text" id="layouts-caption"></span> <button type="button" class="code-toggle" aria-expanded="false" aria-controls="layouts-code"><span class="code-toggle-label">View code</span><span class="code-toggle-icon" aria-hidden="true"></span></button></figcaption>
-                <div class="snippet-slot" id="layouts-code">
-                    <div class="code-fold">
-                        <div class="code-fold-inner">
-                        <div class="snippet">
-                            <div class="snippet-bar">
-                                <span class="code-name">card.yaml</span>
-                                <button type="button" class="copy" id="layouts-copy"><span class="copy-icon" aria-hidden="true"></span><span class="copy-label">Copy</span></button>
-                            </div>
-                            <pre><code id="layouts-yaml"></code></pre>
-                        </div>
-                        </div>
-                    </div>
-                </div>
-            </figure>
-        </section>
-
-        <section class="dash" id="dash" aria-labelledby="dash-title">
-            <h2 class="section-title dash-title" id="dash-title">
-                <span>At home on your dashboard.</span>
-                <span class="title-quiet">Full size, a compact strip, and the sun tracker to match.</span>
-            </h2>
-            <div class="dash-copy">
-                <p class="section-lede">A sections dashboard at its real size, the card among tile cards: full size in a section that spans two columns, as a strip over the sun tracker, and the same pair for family in Sydney, on Sydney's own sun and clock. Each card measures the room it's given and lays itself out for it, on any screen.</p>
-                <fieldset class="field device-picker" id="device-picker">
-                    <legend class="visually-hidden">Screen</legend>
-                    <div class="segmented" style="--count: 3; --index: 2">
-                        <span class="segmented-thumb" aria-hidden="true"></span>
-                        <label><input type="radio" name="device" value="phone"><span>Phone</span></label>
-                        <label><input type="radio" name="device" value="tablet"><span>Tablet</span></label>
-                        <label><input type="radio" name="device" value="desktop" checked><span>Desktop</span></label>
-                    </div>
-                </fieldset>
-                <p class="dash-note" hidden>On a wider screen, see it on a tablet and a desktop too.</p>
-            </div>
-
-            <div class="frame-stage dash-stage room" id="dash-stage" data-dashboard="dark">
-                <div class="stage-light" aria-hidden="true"></div>
-                <div class="frame-figure" data-layout="desktop">
-                    <div class="frame-box">
-                        <div class="frame-shadow" aria-hidden="true"></div>
-                        <div class="frame" role="region" aria-label="Live preview of a dashboard, Desktop">
-                            <div class="frame-shell" aria-hidden="true"></div>
-                            <div class="frame-scenes"></div>
-                        </div>
-                    </div>
-                    <div class="frame-after">
-                        <p class="frame-caption"><span class="caption-text"></span> <button type="button" class="code-toggle" aria-expanded="false" aria-controls="dash-code"><span class="code-toggle-label">View code</span><span class="code-toggle-icon" aria-hidden="true"></span></button></p>
-                        <div class="snippet-slot" id="dash-code">
-                            <div class="code-fold">
-                                <div class="code-fold-inner">
-                                <div class="snippet" id="dash-snippet">
-                                    <div class="snippet-bar">
-                                        <span class="code-name">dashboard.yaml</span>
-                                        <button type="button" class="copy" id="dash-copy"><span class="copy-icon" aria-hidden="true"></span><span class="copy-label">Copy</span></button>
-                                    </div>
-                                    <pre><code id="dash-yaml"></code></pre>
-                                </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <p class="visually-hidden frame-status" aria-live="polite"></p>
-            </div>
-        </section>
-
+        <header class="chapter-head" id="hours">
+            <p class="chapter-label">The hours ahead</p>
+        </header>
         <section class="ahead" id="ahead" aria-labelledby="ahead-title">
             <h2 class="section-title ahead-title" id="ahead-title">
                 <span>Drag the sky into tomorrow.</span>
-                <span class="title-quiet">The forecast and the clock, on the card's own sky.</span>
+                <span class="title-quiet">The forecast and the clock.</span>
             </h2>
             <div class="ahead-copy">
                 <p class="section-lede">Turn on the forecast and the card adds today's high and low, when the rain starts and stops, and the hours ahead in a row. Drag it sideways and its sky, its weather and its numbers go to that hour, and the other cards on the same weather go with it. A tap opens the whole forecast.</p>
@@ -256,7 +241,7 @@
                 <figure class="ahead-slot room" id="ahead-strip" data-slot="strip" data-dashboard="dark">
                     <div class="stage-light" aria-hidden="true"></div>
                     <div class="ahead-scenes"></div>
-                    <figcaption class="frame-caption ahead-caption"><span class="caption-text">Its strip, under the compact card. The same card can be a bedside clock or a wall panel: see the layouts above.</span> <button type="button" class="code-toggle" aria-expanded="false" aria-controls="ahead-strip-code"><span class="code-toggle-label">View code</span><span class="code-toggle-icon" aria-hidden="true"></span></button></figcaption>
+                    <figcaption class="frame-caption ahead-caption"><span class="caption-text">Its strip, under the compact card. The same card can be a bedside clock or a wall panel: see the layouts below.</span> <button type="button" class="code-toggle" aria-expanded="false" aria-controls="ahead-strip-code"><span class="code-toggle-label">View code</span><span class="code-toggle-icon" aria-hidden="true"></span></button></figcaption>
                     <div class="snippet-slot" id="ahead-strip-code">
                         <div class="code-fold">
                             <div class="code-fold-inner">
@@ -274,211 +259,100 @@
             </div>
         </section>
 
-        <section class="lab note-lab" id="note" aria-labelledby="note-title">
-            <h2 class="section-title lab-title" id="note-title">
-                <span>Your AI writes the note.</span>
-                <span class="title-quiet">In the voice you pick.</span>
+        <header class="chapter-head" id="dashboard">
+            <p class="chapter-label">On your dashboard</p>
+            <h2 class="section-title chapter-title">
+                <span>Three cards, one sky.</span>
+                <span class="title-quiet">Each fits the room it&#39;s given.</span>
             </h2>
-            <div class="lab-copy">
-                <p class="section-lede">Turn the note on and the card hands Home Assistant's AI the hours ahead: when the rain starts and stops, the high and the low, the gusts. It writes back a line and a longer note, and the card shows whichever fits. Every screen you sign in on shares that one note.</p>
+        </header>
+        <section class="dash" id="dash" aria-label="The three cards on a dashboard">
+            <div class="dash-copy">
+                <p class="section-lede">The weather card, the forecast card and the sun tracker come in one download. Here they are on a sections dashboard at its real size, among tile cards: the weather card full size, as a strip over the sun tracker, and the same pair for another place, on Sydney's own sun and clock.</p>
+                <fieldset class="field device-picker" id="device-picker">
+                    <legend class="visually-hidden">Screen</legend>
+                    <div class="segmented" style="--count: 3; --index: 2">
+                        <span class="segmented-thumb" aria-hidden="true"></span>
+                        <label><input type="radio" name="device" value="phone"><span>Phone</span></label>
+                        <label><input type="radio" name="device" value="tablet"><span>Tablet</span></label>
+                        <label><input type="radio" name="device" value="desktop" checked><span>Desktop</span></label>
+                    </div>
+                </fieldset>
+                <p class="dash-note" hidden>On a wider screen, see it on a tablet and a desktop too.</p>
             </div>
-            <div class="lab-stage room" id="note-stage" data-dashboard="dark" role="region" aria-label="Live preview of the note">
-                <div class="window">
-                    <div class="stage-light" aria-hidden="true"></div>
-                    <div class="scenes"></div>
+
+            <div class="frame-stage dash-stage room" id="dash-stage" data-dashboard="dark">
+                <div class="stage-light" aria-hidden="true"></div>
+                <div class="frame-figure" data-layout="desktop">
+                    <div class="frame-box">
+                        <div class="frame-shadow" aria-hidden="true"></div>
+                        <div class="frame" role="region" aria-label="Live preview of a dashboard, Desktop">
+                            <div class="frame-shell" aria-hidden="true"></div>
+                            <div class="frame-scenes"></div>
+                        </div>
+                    </div>
+                    <div class="frame-after">
+                        <p class="frame-caption"><span class="caption-text"></span> <button type="button" class="code-toggle" aria-expanded="false" aria-controls="dash-code"><span class="code-toggle-label">View code</span><span class="code-toggle-icon" aria-hidden="true"></span></button></p>
+                        <div class="snippet-slot" id="dash-code">
+                            <div class="code-fold">
+                                <div class="code-fold-inner">
+                                <div class="snippet" id="dash-snippet">
+                                    <div class="snippet-bar">
+                                        <span class="code-name">dashboard.yaml</span>
+                                        <button type="button" class="copy" id="dash-copy"><span class="copy-icon" aria-hidden="true"></span><span class="copy-label">Copy</span></button>
+                                    </div>
+                                    <pre><code id="dash-yaml"></code></pre>
+                                </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
+                <p class="visually-hidden frame-status" aria-live="polite"></p>
             </div>
-            <div class="lab-controls">
-                <fieldset class="field">
-                    <legend>Voice</legend>
-                    <div class="segmented" id="voices" style="--count: 4; --index: 0"></div>
-                    <p class="field-note" id="voice-note" aria-live="polite"></p>
-                </fieldset>
-                <fieldset class="field">
-                    <legend>Weather</legend>
-                    <div class="weather-picker note-weathers" id="note-weathers"></div>
-                    <p class="field-note">A storm gets plain advice, whatever the voice.</p>
-                </fieldset>
-                <p class="field-note note-needs">Needs an AI Task in Home Assistant 2025.8 or later: <a href="./setup/#note">set it up</a>. On this page, notes written by hand stand in for the AI.</p>
-                <div class="snippet-slot" id="note-code">
-                    <button type="button" class="code-toggle" aria-expanded="false" aria-controls="note-code"><span class="code-toggle-label">View code</span><span class="code-toggle-icon" aria-hidden="true"></span></button>
+        </section>
+
+        <section class="layouts" id="layouts" aria-labelledby="layouts-title">
+            <h3 class="section-title feature-title layouts-title" id="layouts-title">
+                <span>Start from a layout.</span>
+                <span class="title-quiet">Seven looks, one tap each in the card's editor.</span>
+            </h3>
+            <div class="layouts-copy">
+                <p class="section-lede">The editor opens on seven layouts to start from, each a few ordinary options you can keep changing. Pick one here and the card is the one you'd get, at the size it asks for on a dashboard.</p>
+            </div>
+            <fieldset class="layouts-picker" id="layout-picker">
+                <legend class="visually-hidden">Layout</legend>
+                <div class="layout-chips" id="layout-chips"></div>
+            </fieldset>
+            <figure class="layouts-slot room" id="layouts-slot" data-dashboard="dark" role="region" aria-label="Live preview of the layout">
+                <div class="stage-light" aria-hidden="true"></div>
+                <div class="layouts-scenes"></div>
+                <figcaption class="layouts-caption"><span class="caption-text" id="layouts-caption"></span> <button type="button" class="code-toggle" aria-expanded="false" aria-controls="layouts-code"><span class="code-toggle-label">View code</span><span class="code-toggle-icon" aria-hidden="true"></span></button></figcaption>
+                <div class="snippet-slot" id="layouts-code">
                     <div class="code-fold">
                         <div class="code-fold-inner">
-                        <div class="snippet" id="note-snippet">
+                        <div class="snippet">
                             <div class="snippet-bar">
-                                <span class="code-name">note.yaml</span>
-                                <button type="button" class="copy" id="note-copy"><span class="copy-icon" aria-hidden="true"></span><span class="copy-label">Copy</span></button>
+                                <span class="code-name">card.yaml</span>
+                                <button type="button" class="copy" id="layouts-copy"><span class="copy-icon" aria-hidden="true"></span><span class="copy-label">Copy</span></button>
                             </div>
-                            <pre><code id="note-yaml"></code></pre>
+                            <pre><code id="layouts-yaml"></code></pre>
                         </div>
                         </div>
                     </div>
                 </div>
-            </div>
-        </section>
-
-        <section class="station" id="station" aria-labelledby="station-title">
-            <h2 class="section-title station-title" id="station-title">
-                <span>Your station sets the numbers.</span>
-                <span class="title-quiet">The forecast still paints the sky.</span>
-            </h2>
-            <div class="station-copy">
-                <p class="section-lede">Point the card at your own sensors and it shows what they measure, indoors and out: the usual four, your station's rain, the UV index, air quality, and any sensor you add, such as CO₂. Your wind also sets how fast the weather moves. The sky still comes from your weather entity.</p>
-                <label class="toggle station-switch">
-                    <input type="checkbox" id="use-sensors" role="switch">
-                    <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
-                    <span>Use my sensors</span>
-                </label>
-            </div>
-
-            <div class="readings" id="readings"></div>
-
-            <div class="station-stage room" id="station-stage" data-dashboard="dark" role="region" aria-label="Live preview with your sensors">
-                <div class="stage-light" id="station-light" aria-hidden="true"></div>
-                <div class="cards" id="station-cards"></div>
-                <div class="rings" id="rings" aria-hidden="true"></div>
-            </div>
-        </section>
-
-        <section class="lab tune" id="tune" aria-labelledby="tune-title">
-            <h2 class="section-title lab-title" id="tune-title">
-                <span>Tune the weather.</span>
-                <span class="title-quiet">As much as yours reports, or as much as you like.</span>
-            </h2>
-            <div class="lab-copy">
-                <p class="section-lede">The card shows as much rain, cloud, fog and wind as your weather reports, and follows it as it changes without starting over. Move a reading and watch. Or turn that off and set the amounts yourself.</p>
-            </div>
-            <div class="lab-stage room" id="tune-stage" data-dashboard="dark" role="region" aria-label="Live preview of the weather engine">
-                <div class="window">
-                    <div class="stage-light" aria-hidden="true"></div>
-                    <div class="scenes"></div>
-                </div>
-            </div>
-            <div class="lab-controls">
-                <label class="toggle tune-mode" id="tune-mode">
-                    <input type="checkbox" role="switch" checked>
-                    <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
-                    <span>Amounts follow the weather</span>
-                </label>
-                <div class="sliders-head">
-                    <h3 id="sliders-title">What your weather reports</h3>
-                    <button type="button" class="reset" id="tune-reset" hidden>Reset</button>
-                </div>
-                <div class="sliders" id="sliders" role="group" aria-labelledby="sliders-title"></div>
-                <div class="quiet" role="group" aria-labelledby="quiet-title">
-                    <h3 id="quiet-title">Or quiet it</h3>
-                    <div id="quiet-list"></div>
-                </div>
-                <div class="snippet-slot" id="tune-code">
-                    <button type="button" class="code-toggle" aria-expanded="false" aria-controls="tune-code"><span class="code-toggle-label">View code</span><span class="code-toggle-icon" aria-hidden="true"></span></button>
-                    <div class="code-fold">
-                        <div class="code-fold-inner">
-                        <div class="snippet" id="tune-snippet">
-                            <div class="snippet-bar">
-                                <span class="code-name">engine.yaml</span>
-                                <button type="button" class="copy" id="tune-copy"><span class="copy-icon" aria-hidden="true"></span><span class="copy-label">Copy</span></button>
-                            </div>
-                            <pre><code id="tune-yaml"></code></pre>
-                        </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <section class="lab paint" id="paint" aria-labelledby="paint-title">
-            <h2 class="section-title lab-title" id="paint-title">
-                <span>Paint your own sky.</span>
-                <span class="title-quiet">A colour per condition, and the temperature, sun, rain and snow to match.</span>
-            </h2>
-            <div class="lab-stage room" id="paint-stage" data-dashboard="dark" role="region" aria-label="Live preview of your colours">
-                <div class="window">
-                    <div class="stage-light" aria-hidden="true"></div>
-                    <div class="scenes"></div>
-                </div>
-            </div>
-            <div class="lab-copy">
-                <p class="section-lede">Each sky colour becomes a whole sky for that condition, lighter overhead and deeper at the horizon, with the same shading behind the metrics, at every hour. Start from a palette, or set each colour yourself. The skies are the sky palette's; the text, temperature, sun, rain and snow work on the theme palette too.</p>
-            </div>
-            <div class="lab-controls">
-                <div class="palettes" id="palettes" role="radiogroup" aria-label="Palette"></div>
-                <div class="paints" id="paints"></div>
-                <div class="snippet-slot" id="paint-code">
-                    <button type="button" class="code-toggle" aria-expanded="false" aria-controls="paint-code"><span class="code-toggle-label">View code</span><span class="code-toggle-icon" aria-hidden="true"></span></button>
-                    <div class="code-fold">
-                        <div class="code-fold-inner">
-                        <div class="snippet" id="paint-snippet">
-                            <div class="snippet-bar">
-                                <span class="code-name">colors.yaml</span>
-                                <button type="button" class="copy" id="paint-copy"><span class="copy-icon" aria-hidden="true"></span><span class="copy-label">Copy</span></button>
-                            </div>
-                            <pre><code id="paint-yaml"></code></pre>
-                        </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <section class="lab note-lab seasons-lab" id="seasons" aria-labelledby="seasons-title">
-            <h2 class="section-title lab-title" id="seasons-title">
-                <span>Dressed for the season.</span>
-                <span class="title-quiet">As the year turns.</span>
-            </h2>
-            <div class="lab-copy">
-                <p class="section-lede">Turn seasonal effects on and the card follows the calendar where it is. Everything stays behind the words and keeps to a sky that could show it, and a still card keeps only the lights. Off, the card is the weather and nothing else, though the wind's leaves follow the year either way.</p>
-            </div>
-            <div class="lab-stage room" id="seasons-stage" data-dashboard="dark" role="region" aria-label="Live preview of a season">
-                <div class="window">
-                    <div class="stage-light" aria-hidden="true"></div>
-                    <div class="scenes"></div>
-                </div>
-            </div>
-            <div class="lab-controls">
-                <fieldset class="field">
-                    <legend>Season</legend>
-                    <div class="segmented" id="seasons-pick" style="--count: 4; --rows: 2; --col: 1; --row: 0"></div>
-                    <p class="field-note" id="season-note" aria-live="polite"></p>
-                </fieldset>
-                <fieldset class="field" id="season-lights-field">
-                    <legend>Lights</legend>
-                    <div class="segmented" id="season-lights" style="--count: 2; --index: 0"></div>
-                </fieldset>
-                <fieldset class="field" id="season-leaves-field" hidden>
-                    <legend>Time of year</legend>
-                    <div class="segmented" id="season-leaves" style="--count: 3; --index: 0"></div>
-                </fieldset>
-                <fieldset class="field" id="season-weather-field">
-                    <legend>Weather</legend>
-                    <div class="weather-picker note-weathers" id="season-weathers"></div>
-                    <p class="field-note">Snow settles on the lights at Christmas. The sleigh, the witch, the fireworks and the lanterns wait for a sky that could show them; the shooting stars for a clear or partly cloudy one.</p>
-                </fieldset>
-                <div class="snippet-slot" id="seasons-code">
-                    <button type="button" class="code-toggle" aria-expanded="false" aria-controls="seasons-code"><span class="code-toggle-label">View code</span><span class="code-toggle-icon" aria-hidden="true"></span></button>
-                    <div class="code-fold">
-                        <div class="code-fold-inner">
-                        <div class="snippet" id="seasons-snippet">
-                            <div class="snippet-bar">
-                                <span class="code-name">seasons.yaml</span>
-                                <button type="button" class="copy" id="seasons-copy"><span class="copy-icon" aria-hidden="true"></span><span class="copy-label">Copy</span></button>
-                            </div>
-                            <pre><code id="seasons-yaml"></code></pre>
-                        </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            </figure>
         </section>
 
         <section class="tracker" id="tracker" aria-labelledby="tracker-title">
-            <h2 class="section-title tracker-title" id="tracker-title">
+            <h3 class="section-title feature-title tracker-title" id="tracker-title">
                 <span>The day, drawn by the sun.</span>
                 <span class="title-quiet">Now, and the next sunrise or sunset.</span>
-            </h2>
+            </h3>
             <div class="tracker-copy">
                 <p class="section-lede">The sun tracker comes in the same download. It draws the sun's path through your day, counts down to the next sunrise or sunset, and says how much earlier or later that is than yesterday, and how much longer or shorter the day. With Home Assistant's <a href="https://www.home-assistant.io/integrations/moon/">Moon integration</a> it names the moon's phase.</p>
                 <fieldset class="field layout-picker" id="tracker-picker">
-                    <legend class="visually-hidden">Sun tracker size</legend>
+                    <legend>Size</legend>
                     <div class="segmented" style="--count: 3; --index: 0">
                         <span class="segmented-thumb" aria-hidden="true"></span>
                         <label><input type="radio" name="tracker-layout" value="regular" checked><span>Card</span></label>
@@ -545,26 +419,240 @@
             </div>
         </section>
 
-        <section class="config" aria-labelledby="config-title">
-            <div class="config-copy">
-                <h2 class="section-title" id="config-title">Your card, in YAML.</h2>
-                <p class="section-lede">Every control on this page is a real option. Paste this into a Manual card on your dashboard and swap in your own entities.</p>
+        <header class="chapter-head" id="yours">
+            <p class="chapter-label">Make it yours</p>
+            <h2 class="section-title chapter-title">
+                <span>Your sensors, your AI, your colours.</span>
+                <span class="title-quiet">Each option, on a card of its own.</span>
+            </h2>
+        </header>
+        <div class="yours-body">
+        <div class="tabs-bar">
+            <div class="tabs" id="yours-tabs" role="tablist" aria-label="Make it yours">
+                <span class="tabs-thumb" aria-hidden="true"></span>
+                <button type="button" class="tab" role="tab" id="tab-station" aria-controls="station" aria-selected="true">Readings</button>
+                <button type="button" class="tab" role="tab" id="tab-note" aria-controls="note" aria-selected="false" tabindex="-1">Note</button>
+                <button type="button" class="tab" role="tab" id="tab-tune" aria-controls="tune" aria-selected="false" tabindex="-1">Amounts</button>
+                <button type="button" class="tab" role="tab" id="tab-paint" aria-controls="paint" aria-selected="false" tabindex="-1">Colours</button>
+                <button type="button" class="tab" role="tab" id="tab-seasons" aria-controls="seasons" aria-selected="false" tabindex="-1">Seasons</button>
             </div>
-            <div class="code">
-                <div class="code-bar">
-                    <span class="code-name">card.yaml</span>
-                    <button type="button" class="copy" id="copy"><span class="copy-icon" aria-hidden="true"></span><span class="copy-label">Copy</span></button>
-                </div>
-                <pre><code id="yaml"></code></pre>
+        </div>
+        <section class="station yours-panel" id="station" role="tabpanel" aria-labelledby="station-title">
+            <h3 class="section-title feature-title station-title" id="station-title">
+                <span>Your station sets the numbers.</span>
+                <span class="title-quiet">The forecast still paints the sky.</span>
+            </h3>
+            <div class="station-copy">
+                <p class="section-lede">Point the card at your own sensors and it shows what they measure, indoors and out: the usual four, your station's rain, the UV index, air quality, and any sensor you add, such as CO₂. Your wind also sets how fast the weather moves. The sky still comes from your weather entity.</p>
+                <label class="toggle station-switch">
+                    <input type="checkbox" id="use-sensors" role="switch">
+                    <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
+                    <span>Use my sensors</span>
+                </label>
+            </div>
+
+            <div class="readings" id="readings"></div>
+
+            <div class="station-stage room" id="station-stage" data-dashboard="dark" role="region" aria-label="Live preview with your sensors">
+                <div class="stage-light" id="station-light" aria-hidden="true"></div>
+                <div class="cards" id="station-cards"></div>
+                <div class="rings" id="rings" aria-hidden="true"></div>
             </div>
         </section>
+
+        <section class="lab note-lab yours-panel" id="note" role="tabpanel" aria-labelledby="note-title" hidden>
+            <h3 class="section-title feature-title lab-title" id="note-title">
+                <span>Your AI writes the note.</span>
+                <span class="title-quiet">In the voice you pick.</span>
+            </h3>
+            <div class="lab-copy">
+                <p class="section-lede">Turn the note on and the card hands Home Assistant's AI the hours ahead: when the rain starts and stops, the high and the low, the gusts. It writes back a line and a longer note, and the card shows whichever fits. Every screen you sign in on shares that one note.</p>
+            </div>
+            <div class="lab-stage room" id="note-stage" data-dashboard="dark" role="region" aria-label="Live preview of the note">
+                <div class="window">
+                    <div class="stage-light" aria-hidden="true"></div>
+                    <div class="scenes"></div>
+                </div>
+            </div>
+            <div class="lab-controls">
+                <fieldset class="field">
+                    <legend>Voice</legend>
+                    <div class="segmented" id="voices" style="--count: 4; --index: 0"></div>
+                    <p class="field-note" id="voice-note" aria-live="polite"></p>
+                </fieldset>
+                <fieldset class="field">
+                    <legend>Weather</legend>
+                    <div class="weather-picker note-weathers" id="note-weathers"></div>
+                    <p class="field-note">A storm gets plain advice, whatever the voice.</p>
+                </fieldset>
+                <p class="field-note note-needs">Needs an AI Task in Home Assistant 2025.8 or later: <a href="./setup/#note">set it up</a>. On this page, notes written by hand stand in for the AI.</p>
+                <div class="snippet-slot" id="note-code">
+                    <button type="button" class="code-toggle" aria-expanded="false" aria-controls="note-code"><span class="code-toggle-label">View code</span><span class="code-toggle-icon" aria-hidden="true"></span></button>
+                    <div class="code-fold">
+                        <div class="code-fold-inner">
+                        <div class="snippet" id="note-snippet">
+                            <div class="snippet-bar">
+                                <span class="code-name">note.yaml</span>
+                                <button type="button" class="copy" id="note-copy"><span class="copy-icon" aria-hidden="true"></span><span class="copy-label">Copy</span></button>
+                            </div>
+                            <pre><code id="note-yaml"></code></pre>
+                        </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="lab tune yours-panel" id="tune" role="tabpanel" aria-labelledby="tune-title" hidden>
+            <h3 class="section-title feature-title lab-title" id="tune-title">
+                <span>Tune the weather.</span>
+                <span class="title-quiet">As much as yours reports, or as much as you like.</span>
+            </h3>
+            <div class="lab-copy">
+                <p class="section-lede">The card shows as much rain, cloud, fog and wind as your weather reports, and follows it as it changes without starting over. Move a reading and watch. Or turn that off and set the amounts yourself.</p>
+            </div>
+            <div class="lab-stage room" id="tune-stage" data-dashboard="dark" role="region" aria-label="Live preview of the weather engine">
+                <div class="window">
+                    <div class="stage-light" aria-hidden="true"></div>
+                    <div class="scenes"></div>
+                </div>
+            </div>
+            <div class="lab-controls">
+                <label class="toggle tune-mode" id="tune-mode">
+                    <input type="checkbox" role="switch" checked>
+                    <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
+                    <span>Amounts follow the weather</span>
+                </label>
+                <div class="sliders-head">
+                    <h4 id="sliders-title">What your weather reports</h4>
+                    <button type="button" class="reset" id="tune-reset" hidden>Reset</button>
+                </div>
+                <div class="sliders" id="sliders" role="group" aria-labelledby="sliders-title"></div>
+                <div class="quiet" role="group" aria-labelledby="quiet-title">
+                    <h4 id="quiet-title">Or quiet it</h4>
+                    <div id="quiet-list"></div>
+                </div>
+                <div class="snippet-slot" id="tune-code">
+                    <button type="button" class="code-toggle" aria-expanded="false" aria-controls="tune-code"><span class="code-toggle-label">View code</span><span class="code-toggle-icon" aria-hidden="true"></span></button>
+                    <div class="code-fold">
+                        <div class="code-fold-inner">
+                        <div class="snippet" id="tune-snippet">
+                            <div class="snippet-bar">
+                                <span class="code-name">engine.yaml</span>
+                                <button type="button" class="copy" id="tune-copy"><span class="copy-icon" aria-hidden="true"></span><span class="copy-label">Copy</span></button>
+                            </div>
+                            <pre><code id="tune-yaml"></code></pre>
+                        </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="lab paint yours-panel" id="paint" role="tabpanel" aria-labelledby="paint-title" hidden>
+            <h3 class="section-title feature-title lab-title" id="paint-title">
+                <span>Paint your own sky.</span>
+                <span class="title-quiet">A colour per condition.</span>
+            </h3>
+            <div class="lab-stage room" id="paint-stage" data-dashboard="dark" role="region" aria-label="Live preview of your colours">
+                <div class="window">
+                    <div class="stage-light" aria-hidden="true"></div>
+                    <div class="scenes"></div>
+                </div>
+            </div>
+            <div class="lab-copy">
+                <p class="section-lede">Each sky colour becomes a whole sky for that condition, at every hour. Start from a palette, or set each colour yourself, and the temperature, sun, rain and snow to match.</p>
+            </div>
+            <div class="lab-controls">
+                <div class="palettes" id="palettes" role="radiogroup" aria-label="Palette"></div>
+                <div class="paints" id="paints"></div>
+                <p class="field-note">The skies are the sky palette's. The text, temperature, sun, rain and snow work on the theme palette too.</p>
+                <div class="snippet-slot" id="paint-code">
+                    <button type="button" class="code-toggle" aria-expanded="false" aria-controls="paint-code"><span class="code-toggle-label">View code</span><span class="code-toggle-icon" aria-hidden="true"></span></button>
+                    <div class="code-fold">
+                        <div class="code-fold-inner">
+                        <div class="snippet" id="paint-snippet">
+                            <div class="snippet-bar">
+                                <span class="code-name">colors.yaml</span>
+                                <button type="button" class="copy" id="paint-copy"><span class="copy-icon" aria-hidden="true"></span><span class="copy-label">Copy</span></button>
+                            </div>
+                            <pre><code id="paint-yaml"></code></pre>
+                        </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="lab note-lab seasons-lab yours-panel" id="seasons" role="tabpanel" aria-labelledby="seasons-title" hidden>
+            <h3 class="section-title feature-title lab-title" id="seasons-title">
+                <span>Dressed for the season.</span>
+                <span class="title-quiet">As the year turns.</span>
+            </h3>
+            <div class="lab-copy">
+                <p class="section-lede">Turn seasonal effects on and the card follows the calendar where it is. Everything stays behind the words and keeps to a sky that could show it, and a still card keeps only the lights. Off, the card is the weather and nothing else, though the wind's leaves follow the year either way.</p>
+            </div>
+            <div class="lab-stage room" id="seasons-stage" data-dashboard="dark" role="region" aria-label="Live preview of a season">
+                <div class="window">
+                    <div class="stage-light" aria-hidden="true"></div>
+                    <div class="scenes"></div>
+                </div>
+            </div>
+            <div class="lab-controls">
+                <fieldset class="field">
+                    <legend>Season</legend>
+                    <div class="segmented" id="seasons-pick" style="--count: 4; --rows: 2; --col: 1; --row: 0"></div>
+                    <p class="field-note" id="season-note" aria-live="polite"></p>
+                </fieldset>
+                <fieldset class="field" id="season-lights-field">
+                    <legend>Lights</legend>
+                    <div class="segmented" id="season-lights" style="--count: 2; --index: 0"></div>
+                </fieldset>
+                <fieldset class="field" id="season-leaves-field" hidden>
+                    <legend>Time of year</legend>
+                    <div class="segmented" id="season-leaves" style="--count: 3; --index: 0"></div>
+                </fieldset>
+                <fieldset class="field" id="season-weather-field">
+                    <legend>Weather</legend>
+                    <div class="weather-picker note-weathers" id="season-weathers"></div>
+                    <p class="field-note">Snow settles on the lights at Christmas. The sleigh, the witch, the fireworks and the lanterns wait for a sky that could show them; the shooting stars for a clear or partly cloudy one.</p>
+                </fieldset>
+                <div class="snippet-slot" id="seasons-code">
+                    <button type="button" class="code-toggle" aria-expanded="false" aria-controls="seasons-code"><span class="code-toggle-label">View code</span><span class="code-toggle-icon" aria-hidden="true"></span></button>
+                    <div class="code-fold">
+                        <div class="code-fold-inner">
+                        <div class="snippet" id="seasons-snippet">
+                            <div class="snippet-bar">
+                                <span class="code-name">seasons.yaml</span>
+                                <button type="button" class="copy" id="seasons-copy"><span class="copy-icon" aria-hidden="true"></span><span class="copy-label">Copy</span></button>
+                            </div>
+                            <pre><code id="seasons-yaml"></code></pre>
+                        </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        </div>
+
+        <header class="chapter-head" id="setup">
+            <p class="chapter-label">Set up</p>
+            <h2 class="section-title chapter-title">
+                <span>Put it on your dashboard.</span>
+                <span class="title-quiet">Four steps, from the Marketplace.</span>
+            </h2>
+            <div class="actions">
+                <a class="button-primary" href="./setup/#quick-start">Install from the Marketplace</a>
+                <a class="button-quiet" href="./setup/">The setup guide <span aria-hidden="true">→</span></a>
+            </div>
+        </header>
         <section class="needs" id="needs" aria-labelledby="needs-title">
             <div class="needs-head">
-                <h2 class="needs-title" id="needs-title">What you need</h2>
-                <p class="needs-more"><a href="./setup/">The setup guide</a> has every step.</p>
+                <h3 class="needs-title" id="needs-title">What you need</h3>
             </div>
             <div class="needs-group">
-                <h3>Needs an integration added</h3>
+                <h4>Needs an integration added</h4>
                 <dl>
                     <div><dt>Planes</dt><dd>The <a href="https://github.com/AlexandrErohin/home-assistant-flightradar24">Flightradar24 integration</a>, a community integration you install from the Marketplace. Set its scan interval to 20 to 60 seconds, as <a href="https://github.com/AlexandrErohin/home-assistant-flightradar24#notes">its README</a> advises: asked more often, Flightradar24 can pause it for up to 15 minutes.</dd></div>
                     <div><dt>Moon phase</dt><dd>Home Assistant's <a href="https://www.home-assistant.io/integrations/moon/">Moon integration</a>. Add it in Settings, under Devices and services.</dd></div>
@@ -572,7 +660,7 @@
                 </dl>
             </div>
             <div class="needs-group">
-                <h3>Works with what you have</h3>
+                <h4>Works with what you have</h4>
                 <dl>
                     <div><dt>Weather</dt><dd>Any weather integration. A new Home Assistant install sets one up.</dd></div>
                     <div><dt>Forecast</dt><dd>The one your weather integration already has. Hourly gives the row of hours; a daily one alone gives today's high and low, the line on what turns and the days.</dd></div>

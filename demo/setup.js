@@ -92,3 +92,9 @@ addEventListener('pointerdown', (event) => { if (!toc.contains(event.target)) op
 addEventListener('scroll', () => { frame ||= requestAnimationFrame(follow); }, { passive: true });
 addEventListener('resize', () => { frame ||= requestAnimationFrame(follow); });
 follow();
+
+// The bar takes the wall's colour once the page has moved under it
+const bar = document.querySelector('.topbar');
+const barScrolled = () => bar.classList.toggle('is-scrolled', scrollY > 8);
+addEventListener('scroll', barScrolled, { passive: true });
+barScrolled();
