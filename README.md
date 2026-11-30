@@ -44,7 +44,7 @@ Turn on `show_forecast` and the card adds today's high and low, a line on what t
 
 ## A sun tracker to match.
 
-The download includes a second card, just for the sun. It shows the sun's path across the day, with the next sunrise or sunset as the headline. Below are first light, last light, solar noon, the length of the day and the moon phase. Its sky follows the sun in the same palette as the weather card. South of the equator, the sun crosses it from right to left, as it crosses your sky.
+The download includes a second card, just for the sun. It shows the sun's path across the day, with the next sunrise or sunset as the headline. Below are first light, last light, solar noon, the length of the day and the moon phase. Its sky follows the sun in the same palette as the weather card. The path is lit as far as the sun has come, with the way ahead quieter, and the sun's light breathes: round and gold when it's high, wider, warmer and quieter near the horizon. South of the equator, the sun crosses it from right to left, as it crosses your sky.
 
 ![The sun tracker in the late afternoon and after dark: the sunset 1m 19s earlier than yesterday's, the sunrise 1m 44s later, the day 3m 3s shorter, and the moon at its first quarter](docs/images/tracker.webp)
 
@@ -970,6 +970,7 @@ Its options, with examples, are under [The forecast card](#the-forecast-card).
 | `show_details` | `true` | Show first and last light, solar noon, daylight and the moon phase. The compact tracker has no details |
 | `daylight_delta` | `day` | What the tracker compares today with: `day` yesterday, `week` the same day last week, `month` the same date last month (the last day of a shorter month standing in), or `none`. After the countdown it says how much earlier or later the next sunrise or sunset is ("in 3h · 1m 6s earlier"), on the clock, so a week across a clock change says about an hour; after the daylight, how much longer or shorter the day is ("+2m 14s since yesterday"). Where a line is narrow, as on a phone, the figure stands alone ("−1m 6s"); hover it for what it's compared with. Worked out from the sun at your Home Assistant location, or another place's coordinates; nothing through a polar day or night |
 | `color_palette` | `default` | `default` for the sky, or `theme` for your dashboard's colours |
+| `animate` | `true` | `false` and nothing moves: the sun's light rests and the path isn't drawn in when the tracker first shows. Your device's reduced-motion setting does the same |
 | `direction` | `auto` | Which way the sun crosses the path. `auto` runs it right to left south of the equator, from your Home Assistant location, and left to right north of it. `left_to_right` or `right_to_left` sets it |
 | `dev_mode` | `false` | The tracker always runs on the [dev card](#the-dev-card)'s simulated sun and sky, and needs no `sun_entity` |
 | `tap_action` | `more-info` | What a tap does. By default it opens the sun entity's details. Takes the same actions as the weather card, except `forecast` |

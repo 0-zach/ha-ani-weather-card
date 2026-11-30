@@ -123,8 +123,8 @@ describe('sun tracker card', () => {
         expect(css).toMatch(/--st-day-fill: var\(--primary-color\);/);
         expect(css).toMatch(/\.st-card:not\(\.sky\) \.st-metric-label \.awc-icon \{\s*color: var\(--st-icon\);/);
         expect(css).toMatch(/--st-icon: var\(--state-icon-color, var\(--primary-color\)\);/);
-        expect(css).toMatch(/\.st-card:not\(\.sky\) \.st-dot \{[^}]*background: var\(--state-sun-above_horizon-color/);
-        expect(css).toMatch(/\.st-card:not\(\.sky\) \.st-dot\.below \{[^}]*background: var\(--st-path-night\);/);
+        expect(css).toMatch(/\.st-card:not\(\.sky\) \.st-core \{[^}]*background: var\(--state-sun-above_horizon-color/);
+        expect(css).toMatch(/\.st-card:not\(\.sky\) \.st-moon \{[^}]*background: var\(--st-path-night\);/);
         tracker.remove();
     });
 

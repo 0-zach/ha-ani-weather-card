@@ -98,8 +98,12 @@ describe('the sun tracker\'s editor', () => {
     it('shares the switch with the other editors, and writes only what differs from the default', async () => {
         localStorage.setItem(STORE, '1');
         await open('animated-sun-tracker-editor', TRACKER);
-        expect(openRows()).toEqual(['sun_entity', 'layout', 'color_palette', 'title', 'show_header', 'show_details', 'daylight_delta', 'moon_entity', 'direction',
+        expect(openRows()).toEqual(['sun_entity', 'layout', 'color_palette', 'title', 'show_header', 'show_details', 'daylight_delta', 'moon_entity', 'direction', 'animate',
             'weather_entity', 'another_place', 'actions', 'dev_mode']);
+        flip('#animate', false);
+        expect(sent.at(-1)).toMatchObject({ animate: false });
+        flip('#animate', true);
+        expect(sent.at(-1)).not.toHaveProperty('animate');
         flip('#show_details', false);
         expect(sent.at(-1)).toMatchObject({ show_details: false });
         expect(openRows()).not.toContain('moon_entity');

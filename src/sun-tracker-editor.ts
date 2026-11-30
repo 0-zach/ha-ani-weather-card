@@ -95,6 +95,7 @@ export class AnimatedSunTrackerEditor extends HTMLElement {
                   row('daylight_delta', select('daylight_delta', 'Compare with', 'How much earlier or later the sunrise or sunset is, and how much longer or shorter the day')),
                   row('moon_entity', picker('moon-picker', 'Moon phase', c.moon_entity, 'The Moon integration\'s sensor')),
                   row('direction', select('direction', 'Direction', 'From your location, the sun runs right to left south of the equator')),
+                  row('animate', sw('animate', 'Animate the sun', c.animate !== false, 'Off, the sun\'s light rests and the path isn\'t drawn in')),
               ].join(''))}
               ${section('sky', ['place', 'Sky and place'], [
                   row('weather_entity', picker('weather-picker', 'Share the sky of', c.weather_entity, 'Without one, the sky of the weather card on the same sun')),
@@ -157,6 +158,7 @@ export class AnimatedSunTrackerEditor extends HTMLElement {
         // On is the default: only off is written
         onSwitch('show_header', checked => ({ show_header: checked ? undefined : false }));
         onSwitch('show_details', checked => ({ show_details: checked ? undefined : false }));
+        onSwitch('animate', checked => ({ animate: checked ? undefined : false }));
         onSwitch('dev_mode', checked => ({ dev_mode: checked || undefined }));
         // What the sunrise or sunset and the daylight are compared with: yesterday unless set
         bindSelect(this, 'daylight_delta', [
