@@ -201,6 +201,9 @@ const CARD_CSS = `
 .location > .awc-clock:not(:empty) + .awc-date { margin-left: 6px; }
 .compact-meta > .awc-date:not(:empty) { margin-right: 8px; }
 .awc-place[hidden] { display: none; }
+/* clock_size (text-size.ts): the time and the date at their own size, on a line as tall as they need */
+.location > :is(.awc-clock, .awc-date), .compact-meta > :is(.awc-clock, .awc-date) { font-size: calc(1em * var(--awc-ts-clock, 1)); }
+.animated-weather-card:not([data-fc-view]) .location:has(> :is(.awc-clock, .awc-date):not(:empty)) { line-height: calc(20px * max(1, var(--awc-ts-clock, 1))); }
 .awc-time { position: relative; display: inline-block; white-space: nowrap; vertical-align: baseline; }
 .awc-time > i, .awc-old > i, .awc-new > i { font-style: normal; }
 .awc-old { position: absolute; top: 0; white-space: nowrap; pointer-events: none; }
@@ -242,9 +245,9 @@ const CARD_CSS = `
 /* ── The condition's line: H and L beside it, stopped where even full-strength text meets the light ── */
 .awc-desc-row {
   display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; margin-top: 8px; min-width: 0; white-space: nowrap;
-  max-width: calc(74cqi - var(--awc-pad)); height: 22px; overflow: hidden;
+  max-width: calc(74cqi - var(--awc-pad)); height: calc(22px * max(var(--awc-ts-cond, 1), var(--awc-ts-lead, 1))); overflow: hidden;
 }
-@container awc (min-width: 460px) { .awc-desc-row { height: 24px; } }
+@container awc (min-width: 460px) { .awc-desc-row { height: calc(24px * max(var(--awc-ts-cond, 1), var(--awc-ts-lead, 1))); } }
 @container awc (min-width: 640px) { .awc-desc-row { max-width: none; } }
 .awc-desc-row > .weather-desc { margin-top: 0 !important; }
 .animated-weather-card:is([data-height="short"], [data-height="tight"], [data-height="snug"], [data-height="close"]) .awc-desc-row { margin-top: 4px; }
@@ -615,7 +618,7 @@ const WALL_CSS = `
 /* The days: the band's height, row for row */
 .fw-week { grid-area: 1 / 2 / 3 / 3; align-self: end; min-width: 0; }
 .fw-week .fc-daily {
-  --fc-d-row: var(--fw-day-row); --fc-d-size: var(--fw-day); --fc-d-lh: calc(var(--fw-day) * 1.25); --fc-d-day: max(calc(var(--fw-day) * 2.3), var(--fw-day-name, 0px));
+  --fc-d-lo: initial; --fc-d-hi: initial; --fc-d-row: var(--fw-day-row); --fc-d-size: var(--fw-day); --fc-d-lh: calc(var(--fw-day) * 1.25); --fc-d-day: max(calc(var(--fw-day) * 2.3), var(--fw-day-name, 0px));
   --fc-d-glyph: var(--fw-day-glyph); --fc-d-lo: calc(var(--fw-day) * 2.25); --fc-d-hi: calc(var(--fw-day) * 2.25); --fc-bar: var(--fw-bar); --fc-d-gap: calc(var(--fw-day) * 0.5);
 }
 /* Beside the days, the turning line and the figures sit on their day's baseline, not just its middle (0.356 em: the

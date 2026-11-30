@@ -4,10 +4,11 @@
 // They share the weather card's editor's CSS (styles/editor.ts) too, so the three look and move alike.
 
 import {
-    mdiAirplane, mdiBedOutline, mdiClockOutline, mdiEyeOutline, mdiEyedropperVariant, mdiGauge, mdiGestureTap, mdiMapMarkerOutline,
+    mdiAirplane, mdiBedOutline, mdiClockOutline, mdiEyeOutline, mdiEyedropperVariant, mdiFormatSize, mdiGauge, mdiGestureTap, mdiMapMarkerOutline,
     mdiMessageTextOutline, mdiPaletteOutline, mdiShapeOutline, mdiStringLights, mdiWeatherPartlyCloudy, mdiWeatherWindy, mdiWhiteBalanceSunny,
 } from '@mdi/js';
-import { escapeHtml } from './utils';
+import { escapeHtml, textField } from './utils';
+import { TEXT_SIZE_RANGE, isCustomSize, sizeChoice, textScale, type TextSize } from './text-size';
 import { rowChanged, rowShown, sectionShown, type RowContext, type RowTable } from './editor-rows';
 
 /** Where the switch is kept, per browser, for all three editors */
@@ -44,7 +45,7 @@ const SECTION_ICONS = {
     start: mdiShapeOutline, weather: mdiWeatherPartlyCloudy, look: mdiPaletteOutline, nightstand: mdiBedOutline,
     clock: mdiClockOutline, note: mdiMessageTextOutline, readings: mdiGauge, motion: mdiWeatherWindy,
     colors: mdiEyedropperVariant, planes: mdiAirplane, seasons: mdiStringLights, interactions: mdiGestureTap, shows: mdiEyeOutline,
-    place: mdiMapMarkerOutline, sun: mdiWhiteBalanceSunny,
+    place: mdiMapMarkerOutline, sun: mdiWhiteBalanceSunny, text: mdiFormatSize,
 };
 export type SectionIcon = keyof typeof SECTION_ICONS;
 export const sectionIcon = (name: SectionIcon) => `<svg class="sec-i" viewBox="0 0 24 24" aria-hidden="true"><path d="${SECTION_ICONS[name]}"/></svg>`;
@@ -58,6 +59,42 @@ export const sw = (id: string, label: string, checked: boolean, help = '') =>
 export const picker = (id: string, label: string, value: unknown, helper = '') =>
     `<ha-entity-picker id="${id}" label="${escapeHtml(label)}" value="${escapeHtml(String(value ?? ''))}"${helper ? ` helper="${escapeHtml(helper)}"` : ''} allow-custom-entity></ha-entity-picker>`;
 export const select = (id: string, label: string, help = '') => `<ha-select id="${id}" label="${escapeHtml(label)}"></ha-select>${help ? `<p class="help">${help}</p>` : ''}`;
+/** A text size (text-size.ts): a list of the named steps and Custom, and under it the percentage a custom size is */
+const SIZE_CHOICES = [
+    { value: 'xsmall', label: 'Extra small' }, { value: 'small', label: 'Small' }, { value: 'medium', label: 'Default' },
+    { value: 'large', label: 'Large' }, { value: 'xlarge', label: 'Extra large' }, { value: 'custom', label: 'Custom' },
+];
+export const sizeRows = (key: string, label: string, value: unknown, help = '') => row(key, select(key, label, help))
+    + row(`${key}_custom`, textField({
+        id: `${key}_custom`, label: `${label}, percent`, type: 'number', min: TEXT_SIZE_RANGE[0], max: TEXT_SIZE_RANGE[1], step: 5,
+        value: isCustomSize(value) ? String(Math.round(textScale(value) * 100)) : '', hint: `Of the card's own size, ${TEXT_SIZE_RANGE[0]} to ${TEXT_SIZE_RANGE[1]}`,
+    }));
+
+/** Bind a text size's list and its percentage: a named step writes its name, Default nothing, Custom a number */
+export function bindSize(root: ParentNode, key: string, value: unknown, onChange: (size: TextSize | undefined) => void): void {
+    const field = root.querySelector(`#${key}_custom`) as (HTMLElement & { value: string }) | null;
+    let scale = textScale(value);
+    bindSelect(root, key, SIZE_CHOICES, sizeChoice(value), choice => {
+        if (choice === 'custom') {
+            // Custom starts from the size it had
+            const percent = Math.round(scale * 100);
+            if (field) field.value = String(percent);
+            onChange(percent);
+            return;
+        }
+        scale = textScale(choice);
+        onChange(choice === 'medium' ? undefined : choice as TextSize);
+    });
+    field?.addEventListener('change', () => {
+        const percent = Math.round(Number(field.value));
+        if (!field.value.trim() || !isFinite(percent)) return;
+        const clamped = Math.min(TEXT_SIZE_RANGE[1], Math.max(TEXT_SIZE_RANGE[0], percent));
+        if (clamped !== percent) field.value = String(clamped);
+        scale = clamped / 100;
+        onChange(clamped);
+    });
+}
+
 export const why = (text: string) => `<p class="why">${INFO}<span>${text}</span></p>`;
 
 /** A choice of two or three, as segments: radios under one name per editor (`uid`), the help under it set by `sync` */

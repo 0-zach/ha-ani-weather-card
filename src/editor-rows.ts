@@ -8,6 +8,7 @@
 // default, never a key that's merely there, since the old editor wrote defaults out (`animate: true`) and every new
 // card carries `sun_entity: sun.sun`.
 
+import { isCustomSize, isOwnSize } from './text-size';
 import type { AnimatedWeatherCardConfig } from './types';
 import { DEFAULT_ENGINE_SETTINGS } from './constants';
 import { engineMode } from './utils';
@@ -98,12 +99,23 @@ export interface RowSpec<C = Config> {
     promote?: (c: C, x: RowContext) => boolean;
     /** Text that explains why something else doesn't apply: it never counts as changed, nor alone shows its section */
     reason?: true;
+    /** Never kept once it no longer applies: a custom size's field, which leaves with the custom size */
+    passing?: true;
 }
 
 const nightstand = (c: Config) => c.layout === 'nightstand';
 const forecastRow = (c: Config, x: RowContext) => !!c.show_forecast && (x.all || !nightstand(c));
 const animated = (c: Config) => c.animate !== false;
 const seasonalOn = (c: Config) => seasonalOf(c.seasonal) !== 'off';
+
+/** A text size's two rows: its list, and the percentage's field while it's a custom one */
+function sizeRow<C extends object = Config>(key: string, when: (c: C) => boolean = () => true): Record<string, RowSpec<C>> {
+    const of = (c: C) => (c as Record<string, unknown>)[key];
+    return {
+        [key]: { tier: 'all', keys: [key], when, changed: c => !isOwnSize(of(c)) },
+        [`${key}_custom`]: { tier: 'all', keys: [key], when: c => when(c) && isCustomSize(of(c)), changed: c => isCustomSize(of(c)), passing: true },
+    };
+}
 
 /** Every row, in the editor's order */
 export const ROWS: Readonly<Record<string, RowSpec>> = {
@@ -123,6 +135,13 @@ export const ROWS: Readonly<Record<string, RowSpec>> = {
     layout: { tier: 'all', keys: ['compact', 'layout'] },
     color_palette: { tier: 'basic', keys: ['color_palette'] },
     temperature_decimals: { tier: 'all', keys: ['temperature_decimals'] },
+
+    // Text size (text-size.ts): each a named step, or a percentage with its own field
+    ...sizeRow('temperature_size', c => !nightstand(c)),
+    ...sizeRow('clock_size', c => !nightstand(c) && (!!c.show_clock || !!c.show_date || c.hero === 'clock')),
+    ...sizeRow('condition_size', c => !nightstand(c)),
+    ...sizeRow('readings_size', c => !nightstand(c) && c.show_attributes !== false),
+    ...sizeRow('forecast_size', c => !nightstand(c) && !!c.show_forecast),
 
     // Nightstand
     why_nightstand_only: { tier: 'basic', keys: [], reason: true, when: c => !nightstand(c) },
@@ -223,6 +242,7 @@ export const SECTIONS: Readonly<Record<string, readonly string[]>> = {
     forecast: ['why_forecast_nightstand', 'show_forecast', 'forecast_days', 'forecast_metric', 'show_chips', 'forecast_graph', 'time_date', 'hero'],
     note: ['note', 'why_note_compact', 'why_note_nightstand', 'note_tone', 'note_ai_task_entity', 'note_calendar', 'note_entity', 'note_attribute', 'note_max_age'],
     readings: ['show_attributes', 'readings', 'reading_style', 'indoor_temperature_entity', 'indoor_humidity_entity', 'indoor_line'],
+    text: ['temperature_size', 'temperature_size_custom', 'clock_size', 'clock_size_custom', 'condition_size', 'condition_size_custom', 'readings_size', 'readings_size_custom', 'forecast_size', 'forecast_size_custom'],
     sky: ['animate', 'spill_particles', 'lightning', 'auto_pause', 'sky_follows', 'day_hours', 'sun_entity', 'moon_entity', 'engine_mode', 'amounts'],
     colors: ['sky_colors', 'why_sky_colors_theme', 'ink_colors'],
     planes: ['flights_entity', 'plane_tags', 'plane_speed', 'planes_on_load'],
@@ -232,7 +252,7 @@ export const SECTIONS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /** The sections that open and close */
-export const DRAWERS: readonly string[] = ['readings', 'sky', 'colors', 'planes', 'seasons', 'interactions'];
+export const DRAWERS: readonly string[] = ['readings', 'text', 'sky', 'colors', 'planes', 'seasons', 'interactions'];
 
 /** A card's editor as a table: its rows, its sections in order, the ones that open and close, its options' defaults */
 export interface RowTable<C = Config> {
@@ -259,7 +279,7 @@ export function rowChanged<C = Config>(id: string, config: C, table: RowTable<C>
 export function rowShown<C = Config>(id: string, config: C, x: RowContext, pinned: ReadonlySet<string>, table: RowTable<C> = WEATHER_TABLE as unknown as RowTable<C>): boolean {
     const spec = table.rows[id];
     if (!spec) return false;
-    if (pinned.has(id)) return true;
+    if (pinned.has(id) && (!spec.passing || !spec.when || spec.when(config, x))) return true;
     if (spec.when && !spec.when(config, x)) return false;
     return spec.tier === 'basic' || x.all || !!spec.promote?.(config, x);
 }
@@ -297,6 +317,7 @@ export const FORECAST_TABLE: RowTable = {
         forecast_metric: { tier: 'basic', keys: ['forecast_metric'], when: c => hoursShown(c) || (c.forecast_days ?? 7) > 0 },
         show_chips: { tier: 'all', keys: ['show_chips'], when: c => !strip(c) && hoursShown(c) },
         forecast_graph: { tier: 'all', keys: ['forecast_graph'], when: hoursShown },
+        ...sizeRow<Config>('forecast_size'),
         weather_effects: { tier: 'all', keys: ['weather_effects'] },
         sun_entity: { tier: 'all', keys: ['sun_entity'] },
         another_place: { tier: 'all', keys: ['latitude', 'longitude', 'time_zone'] },
@@ -307,7 +328,7 @@ export const FORECAST_TABLE: RowTable = {
     },
     sections: {
         forecast: ['entity', 'layout', 'color_palette', 'forecast_metric'],
-        shows: ['show_summary', 'show_hours', 'forecast_days', 'show_chips', 'forecast_graph', 'weather_effects'],
+        shows: ['show_summary', 'show_hours', 'forecast_days', 'show_chips', 'forecast_graph', 'forecast_size', 'forecast_size_custom', 'weather_effects'],
         sky: ['sun_entity', 'another_place', 'place_fields'],
         interactions: ['actions'],
         dev: ['dev_mode'],

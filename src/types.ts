@@ -1,3 +1,4 @@
+import type { TextSize } from './text-size';
 // Type definitions for Animated Weather Card
 
 /**
@@ -310,6 +311,16 @@ export interface AnimatedWeatherCardConfig {
     show_date?: boolean;
     /** The big value: the temperature (default), or the time, with the temperature leading the condition's line */
     hero?: 'temperature' | 'clock';
+    /** The temperature's size: a named step or a percentage of the card's own (text-size.ts). The big value, or beside the condition with hero: clock */
+    temperature_size?: TextSize;
+    /** The time's and the date's size: on the location line, or as the big value with hero: clock */
+    clock_size?: TextSize;
+    /** The condition's size */
+    condition_size?: TextSize;
+    /** The readings' values' size */
+    readings_size?: TextSize;
+    /** The size of the forecast's hours, their figures and the days (the forecast card takes it too) */
+    forecast_size?: TextSize;
     /** The forecast on the card: today's high and low, the turning line, the hourly row and its chips, and the slide through the hours */
     show_forecast?: boolean;
     /** The chip the row opens on: one the hourly forecast reports, else the temperature */

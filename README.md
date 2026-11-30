@@ -631,6 +631,7 @@ cards:
 | `forecast_metric` | `temp` | What the row shows first: `temp`, `feels`, `chance`, `amount`, `uv`, `wind`, `gust`, `humidity`, `dew`, `cloud` or `pressure`. One your integration doesn't report starts on the temperature |
 | `show_chips` | `true` | The chips under the hours, which change what the hours and the days show. `false` leaves them out, so the card stays on `forecast_metric`; the view on tap keeps them |
 | `forecast_graph` | `line` | The hours' graph, the same for every metric: `line`, `area` (the line over a soft fill), `bars`, or `none` (the values alone) |
+| `forecast_size` | `medium` | The size of the hours, their figures and the days: `xsmall`, `small`, `medium`, `large`, `xlarge`, or a percentage of the card's own size from 50 to 250. Larger hours stand further apart, so the row shows fewer of them; on the strip they take the icons' room, up to `xlarge` |
 | `color_palette` | `default` | `default` for the sky, or `theme` for your dashboard's colours |
 | `dev_mode` | `false` | The card always runs on the [dev card](#the-dev-card)'s simulated weather, and needs no `entity`, as the weather card's `dev_mode` |
 | `tap_action` | `forecast` | What a tap does. By default it opens the view that opens on tap. Takes the same actions as the weather card |
@@ -719,6 +720,31 @@ indoor_style: icon
 show_attribute_labels: false
 show_attribute_icons: false
 ```
+
+### Larger or smaller text
+
+Each part of the card has its own size: the temperature, the time and date, the condition, the readings and the forecast. Each takes `xsmall`, `small`, `medium` (the card's own), `large` or `xlarge`, or a number for a percentage of the card's own size.
+
+```yaml
+type: custom:animated-weather-card
+entity: weather.forecast_home
+show_forecast: true
+show_clock: true
+temperature_size: large
+clock_size: xlarge
+condition_size: small
+readings_size: 120      # percent
+forecast_size: large
+```
+
+- **A size is a share of the card's own.** The card's text changes with its width and with what fits, so `large` is a quarter larger than the card would make it, at any width.
+- **The card still fits its frame.** Text too large for it steps down as it always has, and lines that no longer fit step out, so the largest sizes want a larger card.
+- **With `hero: clock`,** `clock_size` sizes the big time and `temperature_size` the temperature beside the condition.
+- **Larger hours stand further apart,** so the row shows fewer of them.
+- **The forecast card** takes `forecast_size`. Its strip is two rows tall, so larger hours take its icons' room, and grow no further than `xlarge`.
+- **The wall, the nightstand and the view on tap** size their text by their frame, and leave these alone.
+
+In the editor they're under **Text size**, with **Show all settings** on.
 
 ### A calmer card
 
@@ -813,6 +839,7 @@ sunset_hour: 19
 | --- | --- | --- |
 | `compact` | `false` | One line about 88 px tall: the temperature and condition, with the location and "feels like" beside them. Two rows in the sections view |
 | `temperature_decimals` | `0` | `1` shows the temperature, "feels like" and the indoor temperature to one decimal, `21.5°`, in your language's format. `0` rounds them to whole degrees |
+| `temperature_size`, `clock_size`, `condition_size`, `readings_size`, `forecast_size` | `medium` | The size of the temperature, the time and date, the condition, the readings' values, and the forecast's hours, figures and days: `xsmall`, `small`, `medium`, `large`, `xlarge`, or a number, a percentage of the card's own size from 50 to 250. See [Larger or smaller text](#larger-or-smaller-text). The wall, the nightstand and the view on tap size their text by their frame |
 | `show_location` | `true` | Show the location name |
 | `show_attributes` | `true` | Show the readings' row |
 | `readings` | humidity, wind, pressure, sun | The readings, in order: a type, or a type with its `entity`. See [The readings](#the-readings) and [A reading](#a-reading) |

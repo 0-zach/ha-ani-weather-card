@@ -1,4 +1,5 @@
 // GSAP, bundled: the card never fetches code at runtime, and moves without internet access
+import { STRIP_SIZE_MAX, textScale, textSizeVars } from './text-size';
 import { gsap } from 'gsap';
 // Import types
 import { HomeAssistant, HassEntity, LovelaceCard, AnimatedWeatherCardConfig, TimeOfDayState, AnimatedWeatherCardElement, GSAP, EngineAmounts } from './types';
@@ -322,6 +323,22 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         return this.surface !== 'forecast' || this.config?.weather_effects === true;
     }
 
+    /**
+     * The text's sizes (text-size.ts), as scales on the card's own: on the weather card and the forecast card, not the
+     * view that opens on tap, the wall or the nightstand, which size their text by their frame
+     */
+    private applyTextSizes(): void {
+        const config = this.config ?? {};
+        const own = this.surface === 'view' || config.layout === 'nightstand';
+        // The forecast card takes the forecast's size alone, and its strip no more than it has room for
+        const forecast = config.compact ? Math.min(STRIP_SIZE_MAX, textScale(config.forecast_size)) * 100 : config.forecast_size;
+        const vars = textSizeVars(own ? {} : this.surface === 'forecast' ? { forecast_size: forecast } : config, this.heroClock());
+        for (const [name, value] of Object.entries(vars)) {
+            if (value === null) this.style.removeProperty(name);
+            else this.style.setProperty(name, value);
+        }
+    }
+
     /** hero: clock, the time is the big value and the temperature leads the condition's line (not the forecast card's or the nightstand's text, which they draw themselves) */
     private heroClock(): boolean {
         return this.config?.hero === 'clock' && this.surface !== 'forecast' && this.config.layout !== 'nightstand';
@@ -562,6 +579,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         if (this.config?.entity !== config.entity) this.following = false;
         this.config = config;
         this.markDev();
+        this.applyTextSizes();
         // A new list of readings, or how they're shown: the row is drawn again, the weather left as it is
         if (rowChanged) this.redrawRow();
         if ((placeChanged || devChanged) && this.homeHass) this._hass = this.see(this.homeHass);

@@ -10,7 +10,7 @@ import { mountActionsEditor, updateActionsEditor } from './action-editor';
 import { GRAPH_OPTIONS, METRIC_OPTIONS } from './config-editor';
 import { getConfigEditorStyles } from './styles/editor';
 import { FORECAST_TABLE, type RowContext } from './editor-rows';
-import { allSaid, allSwitch, bindSeg, bindSelect, picker, raf, row, section, select, seg, storeAll, storedAll, sw, syncRows } from './editor-kit';
+import { allSaid, allSwitch, bindSeg, bindSelect, bindSize, sizeRows, picker, raf, row, section, select, seg, storeAll, storedAll, sw, syncRows } from './editor-kit';
 
 const DAYS = ['0', '3', '5', '7', '10'].map(v => ({ value: v, label: v === '0' ? 'No days' : `${v} days` }));
 
@@ -94,6 +94,7 @@ export class AnimatedForecastCardEditor extends HTMLElement {
                   row('forecast_days', select('forecast_days', 'Days')),
                   row('show_chips', sw('show_chips', 'Buttons under the hours', c.show_chips !== false, 'One for each value, to change what the hours show. Off, they stay on what Hours show says')),
                   row('forecast_graph', select('forecast_graph', 'Graph')),
+                  sizeRows('forecast_size', 'Text size', c.forecast_size, 'The hours, their figures and the days'),
                   row('weather_effects', sw('weather_effects', 'Weather', !!c.weather_effects, 'Rain, snow, fog, wind and lightning behind the forecast, going to the hour you drag to')),
               ].join(''))}
               ${section('sky', ['place', 'Sun and place'], [
@@ -140,6 +141,7 @@ export class AnimatedForecastCardEditor extends HTMLElement {
         onSwitch('dev_mode', checked => ({ dev_mode: checked || undefined }));
         bindSelect(this, 'forecast_metric', METRIC_OPTIONS, c.forecast_metric ?? 'temp', v => this._update({ forecast_metric: v === 'temp' ? undefined : v as ForecastCardConfig['forecast_metric'] }));
         bindSelect(this, 'forecast_graph', GRAPH_OPTIONS, c.forecast_graph ?? 'line', v => this._update({ forecast_graph: v === 'line' ? undefined : v as ForecastCardConfig['forecast_graph'] }));
+        bindSize(this, 'forecast_size', c.forecast_size, size => this._update({ forecast_size: size }));
         // The usual counts, and any other YAML set (0 to 10), so the select shows what the card does
         const days = String(c.forecast_days ?? 7);
         const dayOptions = DAYS.some(d => d.value === days) || !Number.isFinite(Number(days)) ? DAYS

@@ -18,6 +18,7 @@
 // dragging this one takes the weather card along. Without hours of its own,
 // its days, its sky and its weather follow, as the weather card shows them.
 
+import { STRIP_SIZE_MAX, textScale } from './text-size';
 import type { ForecastExtras, ForecastHost } from './forecast-host';
 import { HOUR, Slot, esc, ownControl } from './fc-core';
 import { conditionNoun, dayName, timeHtml, week } from './fc-data';
@@ -101,13 +102,16 @@ export function attachForecastCard(host: ForecastHost): ForecastExtras {
             const pad = parseFloat(getComputedStyle(card).paddingLeft) || 20;
             const rw = wide() ? Math.max(200, root.clientWidth * 0.5) : (root.clientWidth || 353) - 2 * pad;
             // The strip's first and last labels sit on the compact weather card's text edges
-            const cols = strip ? hourCols(rw - 20, 5) + 1 : hourCols(rw, wide() ? 8 : 6);
+            // The strip is two rows tall: larger hours take the icons' room, and grow no further than it has
+            const size = strip ? Math.min(STRIP_SIZE_MAX, textScale(host.config().forecast_size)) : textScale(host.config().forecast_size);
+            const cols = strip ? hourCols(rw - 20, 5, size) + 1 : hourCols(rw, wide() ? 8 : 6, size);
             const pitch = strip ? (rw - 20) / (cols - 1) : rw / cols;
             const tints = iconTints(host, m, { y0: strip ? 0.2 : 0.16, y1: strip ? 0.6 : 0.36, glow: FORECAST_GLOW, reach: cols });
             metric = m.metrics.includes(metric) ? metric : (m.metrics[0] ?? 'temp');
             hourly = createHourly({
                 hass: host.hass(), W, lang: m.lang, hours: m.hours, current: host.current(), metric, has: m.has, noun: m.noun,
-                pitch, plot: strip ? 42 : wide() ? 60 : 44, glyphSize: 22, tints, unit: m.unit, units: m.units, fahrenheit: m.fahrenheit,
+                pitch, plot: strip ? (size > 1 ? 64 - 14 * (size - 1) : 42) : (wide() ? 60 : 44) * Math.max(1, size), valueHeight: 20 * size,
+                glyphs: !(strip && size > 1), glyphSize: 22, tints, unit: m.unit, units: m.units, fahrenheit: m.fahrenheit,
                 graph: graphOf(host.config().forecast_graph),
                 conditionName: c => conditionNoun(c, host.hass(), s => host.conditionName(s)),
             });

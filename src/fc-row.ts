@@ -167,10 +167,12 @@ export interface Hourly {
 
 /**
  * How many hours a row shows across a width: one about every 54 px, so a wider card shows more hours rather than
- * wider gaps between them, and never fewer than a phone's six (eight on a wide card)
+ * wider gaps between them, and never fewer than a phone's six (eight on a wide card) at the row's own size
  */
-export function hourCols(width: number, min: number): number {
-    return Math.max(min, Math.round(width / 54));
+export function hourCols(width: number, min: number, scale = 1): number {
+    // Larger hours (forecast_size) stand further apart, so there are fewer of them
+    const k = Math.max(1, scale);
+    return Math.max(k > 1 ? Math.max(3, Math.round(min / k)) : min, Math.round(width / (54 * k)));
 }
 
 export function createHourly(o: HourlyOptions): Hourly {
