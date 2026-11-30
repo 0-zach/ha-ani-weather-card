@@ -34,8 +34,6 @@ export const CLOUD_OVERHANG_PX = 48;
  * card has them, beside the temperature, instead of carrying them down beside the readings.
  */
 export const SUN_TOP = 0.2;
-/** temperature_unit: how far across a narrow card the unit's letter and the other unit's figure may reach, short of the sun's light */
-export const UNIT_LIGHT_EDGE = 0.66;
 
 /**
  * The UV reading's icon, by level, on the sky palette: the WHO's green, yellow, orange, red and violet, each as light as
@@ -425,15 +423,19 @@ ${iconBoxCss('animated-weather-card')}
           letter-spacing: 0;
           margin-left: 0.02em;
         }
-        /* temperature_unit: the unit's letter, small at the degree sign's shoulder */
-        .temperature .awc-unit { font-family: var(--awc-font); font-size: max(13px, 0.26em); font-weight: 500; letter-spacing: 0.02em; vertical-align: top; position: relative; top: 0.5em; margin-left: 0.06em; }
-        .awc-temp-lead .awc-unit { font-size: 0.82em; font-weight: 600; }
-        /* temperature_unit: both. The other unit's figure after the big one, as large as the condition, full strength:
-           it can sit in the sun's light. Dragged through the hours, the big value is another hour's, so it steps out */
-        .temperature .awc-other { font-family: var(--awc-font); font-size: max(15px, 0.24em); font-weight: 500; letter-spacing: -0.006em; margin-left: 0.5em; font-variant-numeric: tabular-nums; }
-        .awc-temp-lead .awc-other { font-size: 0.82em; font-weight: 500; margin-left: 0.35em; opacity: var(--awc-secondary); }
-        .animated-weather-card[data-awc-away] .awc-other, .temperature :is(.awc-unit, .awc-other)[data-out] { visibility: hidden; }
-        .animated-weather-card:is([data-height="tight"], [data-height="minimal"]) .temperature .awc-other { display: none; }
+        /* temperature_unit: the unit's letter after the degree sign. In a line of text it's the figures' size */
+        .awc-unit { letter-spacing: 0; margin-left: 0.02em; }
+        /* Beside the big temperature it's 70% of the figures, raised so its top meets theirs (0.31em is the 30% of
+           their cap height it lost, in its own em) and a step heavier, so its stroke matches the degree sign's */
+        .temperature .awc-unit { font-size: 0.7em; font-weight: 300; vertical-align: 0.31em; margin-left: 0; }
+        /* temperature_decimals: the big temperature's decimals at 70% of its size, on its baseline, so the whole
+           degrees still read first (the card splits them off: watchDecimals) */
+        .temperature .awc-dec { font-size: 0.7em; font-weight: 300; letter-spacing: -0.01em; }
+        /* temperature_unit: both. The other unit's figure leads the condition's line, sized as the condition is and a
+           step lighter (it takes the condition's size, not the temperature's, which .awc-temp-lead would give it).
+           Dragged through the hours, the big value is another hour's, so it steps out */
+        .awc-temp-lead.awc-other { --awc-ts-cond: inherit; --awc-px-cond: inherit; --awc-lh-cond: inherit; font-weight: 500; font-variant-numeric: tabular-nums; }
+        .animated-weather-card[data-awc-away] .awc-other { visibility: hidden; }
 
         .weather-desc, .awc-temp-lead {
           margin-top: 8px;

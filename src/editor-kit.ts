@@ -68,7 +68,7 @@ const TEMPERATURE_UNITS = [{ value: 'auto', label: 'Same as Home Assistant' }, {
 const WIND_NAMES: Record<string, string> = { 'km/h': 'Kilometers per hour (km/h)', 'mph': 'Miles per hour (mph)', 'm/s': 'Meters per second (m/s)', 'kn': 'Knots (kn)', 'ft/s': 'Feet per second (ft/s)' };
 const WIND_UNIT_CHOICES = [{ value: 'auto', label: 'Same as Home Assistant' }, ...WIND_UNITS.map(u => ({ value: u as string, label: WIND_NAMES[u] }))];
 export const unitRows = (both: boolean) => row('temperature_unit', select('temperature_unit', 'Temperature unit',
-    `Every temperature on this card, whatever unit Home Assistant uses${both ? '. Both keeps Home Assistant\'s and shows the other unit beside the big temperature' : ''}`))
+    `Every temperature on this card, whatever unit Home Assistant uses${both ? '. Both keeps Home Assistant\'s and shows the other unit\'s temperature before the condition' : ''}`))
     + row('wind_speed_unit', select('wind_speed_unit', 'Wind speed unit', 'The wind and its gusts on this card'));
 export function bindUnits(root: ParentNode, config: UnitsConfig, both: boolean, onChange: (patch: UnitsConfig) => void): void {
     const temperature = temperatureChoice(config.temperature_unit);

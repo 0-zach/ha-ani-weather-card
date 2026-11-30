@@ -734,8 +734,8 @@ wind_speed_unit: mph       # km/h, mph, m/s, kn or ft/s
 ```
 
 - **Everything on the card follows:** the temperature, feels like, the dew point, the indoor reading, today's high and low, the forecast's hours and days, the wind and its gusts, and your own sensors, each converted from its own unit.
-- **The card says which unit it's in.** With `temperature_unit` set, the big temperature carries its letter, `70°F`.
-- **`both`** keeps Home Assistant's unit and puts the other's temperature beside the big one, `21°C` and `70°F`. The compact strip has it on its quiet line.
+- **The card says which unit it's in.** With `temperature_unit` set, the big temperature carries its letter, `70°F`, smaller than its figures and raised beside the degree sign.
+- **`both`** keeps Home Assistant's unit and puts the other's temperature at the start of the condition's line: `21°C`, and under it `70°F Partly cloudy`. The compact strip has it on its quiet line.
 - **Two cards on one weather can differ,** a full card in °F over a strip in °C. Dragging one through the hours still takes the other along.
 - **A note written by your AI** is in the card's units, and a card in units of its own keeps a note of its own.
 - **The forecast card** takes both options; the sun tracker has no temperatures.
@@ -860,8 +860,8 @@ sunset_hour: 19
 | Option | Default | Description |
 | --- | --- | --- |
 | `compact` | `false` | One line about 88 px tall: the temperature and condition, with the location and "feels like" beside them. Two rows in the sections view |
-| `temperature_decimals` | `0` | `1` shows the temperature, "feels like" and the indoor temperature to one decimal, `21.5°`, in your language's format. `0` rounds them to whole degrees |
-| `temperature_unit` | your Home Assistant's | The card's temperatures: `C` or `F`, whatever Home Assistant gives them in, or `both` for Home Assistant's own with the other unit's temperature beside the big one. With it set, the big temperature says its unit, `21°C`. See [Another unit](#another-unit) |
+| `temperature_decimals` | `0` | `1` shows the temperature, "feels like" and the indoor temperature to one decimal, `21.5°`, in your language's format, the big temperature's decimals at 70% of its size. `0` rounds them to whole degrees |
+| `temperature_unit` | your Home Assistant's | The card's temperatures: `C` or `F`, whatever Home Assistant gives them in, or `both` for Home Assistant's own with the other unit's temperature before the condition. With it set, the big temperature says its unit, `21°C`. See [Another unit](#another-unit) |
 | `wind_speed_unit` | your Home Assistant's | The card's wind speeds and gusts: `km/h`, `mph`, `m/s`, `kn` or `ft/s` |
 | `temperature_size`, `clock_size`, `condition_size`, `readings_size`, `forecast_size` | `medium` | The size of the temperature, the time and date, the condition, the readings' values, and the forecast's hours, figures and days. A step relative to the card's own size (`xsmall`, `small`, `medium`, `large`, `xlarge`), or a number for an exact size in px, 6 to 300. See [Larger or smaller text](#larger-or-smaller-text). The wall, the nightstand and the view on tap size their text by their frame |
 | `show_location` | `true` | Show the location name |

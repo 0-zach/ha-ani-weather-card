@@ -1,6 +1,5 @@
 // GSAP, bundled: the card never fetches code at runtime, and moves without internet access
 import { STRIP_SIZE_MAX, TEXT_BASE_PX, forecastScale, textSizeVars } from './text-size';
-import { UNIT_LIGHT_EDGE } from './styles/card';
 import { gsap } from 'gsap';
 // Import types
 import { HomeAssistant, HassEntity, LovelaceCard, AnimatedWeatherCardConfig, TimeOfDayState, AnimatedWeatherCardElement, GSAP, EngineAmounts } from './types';
@@ -837,9 +836,9 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
                 ${hero
                     // The time, set now so the hero never stands empty while the forecast bundle that keeps it loads; its label says it, not the live region
                     ? `<div class="temperature awc-hero-clock"><span class="awc-clock">${this.heroTime()}</span></div>
-                <div class="awc-desc-row awc-lead-row"><span class="awc-temp-lead" aria-live="polite"><span class="temperature-value">${escapeHtml(temperature)}</span>${this.degreeHtml()}</span><div class="weather-desc" aria-live="polite">${escapeHtml(weatherCondition)}</div></div>`
+                <div class="awc-desc-row awc-lead-row"><span class="awc-temp-lead" aria-live="polite"><span class="temperature-value">${escapeHtml(temperature)}</span>${this.degreeHtml()}</span>${this.otherHtml()}<div class="weather-desc" aria-live="polite">${escapeHtml(weatherCondition)}</div></div>`
                     : `<div class="temperature" aria-live="polite"><span class="temperature-value">${escapeHtml(temperature)}</span>${this.degreeHtml()}</div>
-                <div class="weather-desc" aria-live="polite">${escapeHtml(weatherCondition)}</div>`}
+                ${this.otherHtml() ? `<div class="awc-desc-row awc-lead-row">${this.otherHtml()}<div class="weather-desc" aria-live="polite">${escapeHtml(weatherCondition)}</div></div>` : `<div class="weather-desc" aria-live="polite">${escapeHtml(weatherCondition)}</div>`}`}
                 ${compact
                     ? `<div class="compact-meta">${this.config.show_clock && !hero ? '<span class="awc-clock"></span>' : ''}${this.config.show_date ? '<span class="awc-date"></span>' : ''}<span class="awc-meta-text">${escapeHtml(this.compactMeta(location, feelsLike))}</span></div>`
                     : `<div class="hero-meta">${this.heroMetaHtml(feelsLike, indoorTemperature, indoorHumidity)}</div>`}
@@ -1099,24 +1098,19 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
      * The degree sign, and with temperature_unit set, the unit's letter beside it: a card in a unit of its own says
      * which, since another card on the page may be in the other
      */
-    private degreeHtml(): string {
-        const named = temperatureChoice(this.config?.temperature_unit);
-        // With both, the other unit's figure follows, quiet (the strip has it on its quiet line)
-        const other = named === 'both' && !this.config?.compact ? `<span class="awc-other">${escapeHtml(this.otherTemperature())}</span>` : '';
-        return `<span class="degree">°${named ? `<span class="awc-unit">${this.fahrenheit() ? 'F' : 'C'}</span>` : ''}</span>${other}`;
+    /**
+     * temperature_unit: both. The other unit's figure, "70°F", leading the condition's line (after the temperature
+     * there, with the time as the big value): beside the big temperature it would run into the sun's light on a
+     * narrow card. The strip has it on its quiet line
+     */
+    private otherHtml(): string {
+        if (temperatureChoice(this.config?.temperature_unit) !== 'both' || this.config?.compact) return '';
+        return `<span class="awc-temp-lead awc-other">${escapeHtml(this.otherTemperature())}</span>`;
     }
 
-    /**
-     * The unit's letter and the other unit's figure are small text beside the big temperature, and on a narrow card a
-     * long temperature would carry them into the sun's light, where small text doesn't hold its contrast: past
-     * `UNIT_LIGHT_EDGE` of the card's width they step out (the contrast suite samples them up to there)
-     */
-    private keepUnitsFromLight(card: HTMLElement): void {
-        const marks = card.querySelectorAll<HTMLElement>('.temperature .awc-unit, .temperature .awc-other');
-        if (!marks.length) return;
-        const frame = card.getBoundingClientRect();
-        const narrow = frame.width > 0 && frame.width < 640;
-        for (const mark of marks) mark.toggleAttribute('data-out', narrow && mark.getBoundingClientRect().right > frame.left + frame.width * UNIT_LIGHT_EDGE);
+    private degreeHtml(): string {
+        const named = temperatureChoice(this.config?.temperature_unit);
+        return `<span class="degree">°${named ? `<span class="awc-unit">${this.fahrenheit() ? 'F' : 'C'}</span>` : ''}</span>`;
     }
 
     /** The card's temperatures are in °F, as it reads them */
@@ -1137,7 +1131,9 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         // From the unit the big value is in: the sensor's own, else the card's
         const from = String((isFinite(own) ? sensor?.attributes?.unit_of_measurement : undefined) ?? (this.fahrenheit() ? '°F' : '°C'));
         const to = /F/.test(from) ? '°C' : '°F';
-        return `${formatLocalizedNumber(Math.round(convertTemperature(value, from, to)), hass)}${to}`;
+        const decimals = temperatureDecimals(this.config ?? {});
+        const converted = convertTemperature(value, from, to);
+        return `${formatLocalizedNumber(decimals ? converted : Math.round(converted), hass, decimals)}${to}`;
     }
 
     private compactMeta(location: string | undefined, feelsLike: string | null | undefined): string {
@@ -1175,7 +1171,37 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
     }
 
 
+    /**
+     * The big temperature's decimals (temperature_decimals) in a span of their own, `.awc-dec`, which the card's CSS
+     * draws smaller. Its text is written from several places as plain text (a new reading, the slide's hour, the
+     * view), in both bundles, so the card watches the element and splits the text again after each; the element's
+     * text stays the same, so whatever compares it still does
+     */
+    private watchDecimals(): void {
+        this.decimals?.disconnect();
+        this.decimals = undefined;
+        const value = this.querySelector<HTMLElement>('.temperature > .temperature-value');
+        if (!value) return;
+        const split = () => {
+            const node = value.firstChild;
+            if (value.childNodes.length !== 1 || node?.nodeType !== Node.TEXT_NODE) return;
+            // A decimal mark as the language writes it, then its digits
+            const parts = /^(.*\d)([.,٫]\d+)$/.exec(node.textContent ?? '');
+            if (!parts) return;
+            const small = document.createElement('span');
+            small.className = 'awc-dec';
+            small.textContent = parts[2];
+            value.replaceChildren(parts[1], small);
+        };
+        split();
+        if (typeof MutationObserver === 'undefined') return;
+        this.decimals = new MutationObserver(split);
+        this.decimals.observe(value, { childList: true, characterData: true, subtree: true });
+    }
+    private decimals?: MutationObserver;
+
     attachEventListeners() {
+        this.watchDecimals();
         this.mountNoteWriter();
 
         // A tap on the weather opens the entity's more-info dialog, as Home
@@ -2250,7 +2276,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         card.toggleAttribute('data-wall-frame', this.surface === 'card' && !!this.config?.show_forecast && this.config?.layout !== 'nightstand' && isWallFrame(card));
         // Once the words have settled where this fit puts them, no star stays behind one
         cancelAnimationFrame(this.starFrame);
-        this.starFrame = requestAnimationFrame(() => { clearStarsFromWords(card); this.keepUnitsFromLight(card); });
+        this.starFrame = requestAnimationFrame(() => clearStarsFromWords(card));
         const hero = card.querySelector('.main-weather-info') as HTMLElement | null;
         const metrics = card.querySelector('.weather-attributes') as HTMLElement | null;
 

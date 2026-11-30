@@ -126,6 +126,10 @@ describe('a card\'s own units', () => {
         const writer = us as unknown as { forecastIn(entries: object[]): Array<{ temperature: number }> };
         expect(writer.forecastIn([{ datetime: '2026-12-01T10:00:00Z', temperature: 20 }])[0].temperature).toBe(68);
         expect((own as unknown as typeof writer).forecastIn([{ datetime: '2026-12-01T10:00:00Z', temperature: 20 }])[0].temperature).toBe(20);
+        // Beside the big temperature the letter is 70% of the figures, raised; in a line of text it's their size
+        const css = us.querySelector('style')!.textContent!;
+        expect(/\.temperature \.awc-unit\s*\{[^}]*font-size:\s*0\.7em[^}]*vertical-align/.test(css)).toBe(true);
+        expect(/[\s}]\.awc-unit\s*\{[^}]*font-size/.test(css.replace(/\.temperature \.awc-unit\s*\{[^}]*\}/, ''))).toBe(false);
         // Named as it already is: the same figures, and the letter
         const named = await draw({ temperature_unit: 'C' });
         expect(text(named, '.temperature-value')).toBe('20');
@@ -134,6 +138,9 @@ describe('a card\'s own units', () => {
         expect(text(both, '.temperature-value')).toBe('20');
         expect(text(both, '.awc-unit')).toBe('C');
         expect(text(both, '.awc-other')).toBe('68°F');
+        // It leads the condition's line, clear of the sun's light beside the big temperature
+        expect(both.querySelector('.awc-lead-row > .awc-other + .weather-desc')).not.toBeNull();
+        expect(both.querySelector('.temperature .awc-other')).toBeNull();
         // The strip has the other on its quiet line
         const strip = await draw({ temperature_unit: 'both', compact: true });
         expect(strip.querySelector('.awc-other')).toBeNull();
@@ -142,6 +149,52 @@ describe('a card\'s own units', () => {
         (both as unknown as { hass: unknown }).hass = { ...home({ 'weather.home': { ...weather(), attributes: { ...weather().attributes, temperature: 25 } } }), language: 'en', localize: () => '' };
         await vi.advanceTimersByTimeAsync(1000);
         expect(text(both, '.awc-other')).toBe('77°F');
+    });
+});
+
+describe('the big temperature\'s decimals', () => {
+    const draw = async (config: object, temperature: number, language = 'en') => {
+        const card = document.createElement('animated-weather-card') as HTMLElement & { setConfig(config: object): void; hass: unknown };
+        card.setConfig({ type: 'custom:animated-weather-card', entity: 'weather.home', ...config });
+        const hass = (t: number) => ({ ...home({ 'weather.home': { ...weather(), attributes: { ...weather().attributes, temperature: t } } }), language, locale: { language }, localize: () => '' });
+        card.hass = hass(temperature);
+        document.body.appendChild(card);
+        await vi.advanceTimersByTimeAsync(1000);
+        return { card, set: async (t: number) => { card.hass = hass(t); await vi.advanceTimersByTimeAsync(1000); } };
+    };
+
+    it('are a span of their own, smaller than the whole degrees, and the text reads the same', async () => {
+        vi.useFakeTimers();
+        const { card, set } = await draw({ temperature_decimals: 1 }, 21.5);
+        const value = card.querySelector('.temperature > .temperature-value')!;
+        expect(value.textContent).toBe('21.5');
+        expect(value.querySelector('.awc-dec')!.textContent).toBe('.5');
+        expect(value.firstChild!.textContent).toBe('21');
+        // Half the big value's size
+        expect(/\.temperature \.awc-dec\s*\{[^}]*font-size:\s*0\.7em/.test(card.querySelector('style')!.textContent!)).toBe(true);
+        // A new reading is written as plain text, and split again
+        await set(-3.2);
+        expect(value.textContent).toMatch(/^[-−]3\.2$/);
+        expect(value.querySelector('.awc-dec')!.textContent).toBe('.2');
+        // Whatever writes it, in either bundle (the slide's hour, the view)
+        value.textContent = '18.4';
+        await vi.advanceTimersByTimeAsync(10);
+        expect(value.querySelector('.awc-dec')!.textContent).toBe('.4');
+        expect(value.textContent).toBe('18.4');
+        value.textContent = '--';
+        await vi.advanceTimersByTimeAsync(10);
+        expect(value.querySelector('.awc-dec')).toBeNull();
+    });
+
+    it('leave whole degrees as they are, and read a comma as the language writes it', async () => {
+        vi.useFakeTimers();
+        const whole = await draw({}, 21.5);
+        expect(whole.card.querySelector('.temperature-value')!.textContent).toBe('22');
+        expect(whole.card.querySelector('.awc-dec')).toBeNull();
+        const german = await draw({ temperature_decimals: 1 }, 21.5, 'de');
+        const value = german.card.querySelector('.temperature > .temperature-value')!;
+        expect(value.textContent).toBe('21,5');
+        expect(value.querySelector('.awc-dec')!.textContent).toBe(',5');
     });
 });
 
