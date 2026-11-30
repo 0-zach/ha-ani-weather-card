@@ -296,7 +296,7 @@ export function attachWall(host: ForecastHost): ForecastExtras {
     }
     function keyOf(): string {
         const f = host.forecast();
-        return `${f.settled}|${f.hourly?.[0]?.datetime}|${f.hourly?.map(e => `${e.temperature}${e.condition}`).join()}|${f.daily?.map(e => `${e.temperature}${e.templow}`).join()}|${host.current()}|${root.clientWidth}x${root.clientHeight}`;
+        return `${f.settled}|${f.hourly?.[0]?.datetime}|${f.hourly?.map(e => `${e.temperature}${e.condition}`).join()}|${f.daily?.[0]?.datetime}|${f.daily?.map(e => `${e.temperature}${e.templow}`).join()}|${host.current()}|${root.clientWidth}x${root.clientHeight}`;
     }
     let hour = Math.floor(cardNow() / HOUR);
     const ticker = minuteTicker(() => {

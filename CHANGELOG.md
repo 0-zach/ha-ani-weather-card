@@ -11,6 +11,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Experimental WebGL rendering for rain, snow, sleet and hail (`use_webgl: true`), with the standard effects as fallbacks.
 
+## [1.4.1] - 2026-11-29
+
+### Fixed
+
+- **The forecast view opened from a compact card** drew its hours on top of each other. It now spaces them as on any other card ([#44](https://github.com/alexsto1an/ha-ani-weather-card/issues/44)).
+- **The forecast view on a tablet or a desktop** shows eight days and ten hours across, where it was laid out as a phone's.
+- **The forecast view's History and settings button** keeps a gap under the readings on a tablet or a desktop, where it sat against their last line.
+- **A forecast card with more than seven days** asks for the rows they need in a sections view. In a shorter frame its last days give way, where the buttons under the hours were squeezed.
+- **The days of a forecast that comes again on new dates** are drawn again. With the same figures as before, the forecast card and the weather card kept the old days, or none.
+
 ## [1.4.0] - 2026-11-25
 
 Thank you 🙏 to everyone who installed the card, put it on a dashboard and took the time to say what worked and what didn't, on GitHub and on Reddit. Your feedback is what makes the card flexible enough to fit setups I'd never have thought of, and that's the best part of building it in the open. Keep it coming!
@@ -212,7 +222,8 @@ The first public release: two cards for Home Assistant, the Animated Weather Car
 - **Try it first.** A [live demo](https://alexsto1an.github.io/ha-ani-weather-card/) runs the real card in your browser, on sample data or your own weather, and a [setup guide](https://alexsto1an.github.io/ha-ani-weather-card/setup/) walks through every step.
 - **Developer mode.** `dev_mode: true` shows sample weather with a panel for every condition, time of day and layer, and a Fly a plane button. Only a card in dev mode logs to the console.
 
-[Unreleased]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.4.1...HEAD
+[1.4.1]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.3.2...v1.4.0
 [1.3.2]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.3.0...v1.3.1
