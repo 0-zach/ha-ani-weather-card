@@ -466,7 +466,7 @@ animated-weather-card[data-qn] .weather-info { padding: 0; gap: 0; text-shadow: 
    weather stays in the card, where the red reaches. */
 .animated-weather-card > .qn-veil[data-red] { background: #000 !important; z-index: 1; }
 .qn-tint { position: absolute; inset: 0; z-index: 29; pointer-events: none; border-radius: inherit; opacity: 0; mix-blend-mode: multiply; background: #5c100b; }
-animated-weather-card[data-red][data-qn-night] :is(.rain-container, .snow-container, .sleet-container, .wind-container, .lightning-container) { clip-path: inset(0 round var(--ha-card-border-radius, 12px)) !important; overflow: clip; }
+animated-weather-card[data-red][data-qn-night] :is(.rain-container, .snow-container, .sleet-container, .precipitation-surface, .wind-container, .lightning-container) { clip-path: inset(0 round var(--ha-card-border-radius, 12px)) !important; overflow: clip; }
 animated-weather-card[data-red][data-qn-night] .clouds-container { clip-path: inset(var(--awc-cloud-overhang, 0px) 0 0 0 round var(--ha-card-border-radius, 12px)) !important; }
 animated-weather-card[data-red][data-qn-night] > ha-card { background: #000; border-color: transparent; }
 /* Clouds and stars keep the top of the sky: none below the time's cap line, so no core and no star sits behind a figure */

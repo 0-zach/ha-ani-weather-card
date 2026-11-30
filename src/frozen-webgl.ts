@@ -1,5 +1,6 @@
 import { between, FALLOUT_PX } from './particle-pool';
 import { PARTICLE_FLOATS, WebGLParticles } from './precipitation-webgl';
+import type { BatchOptions, PrecipitationSurface } from './precipitation-webgl';
 import {
     MAX_SLEET_DRIFT, MAX_SNOW_DRIFT, MAX_SNOW_WIND, SLEET_PELLET_SIZE, SNOW_FLAKE_SIZE, SNOW_SWAY_DEG,
     sleetFall, snowDepth, snowFall,
@@ -60,13 +61,12 @@ void main() {
 #endif
 }`;
 
-interface FrozenOptions {
+export interface FrozenOptions {
     kind: 'snow' | 'sleet';
     spill: boolean;
     wind: number;
     pile?: () => number | undefined;
     settle: () => void;
-    lost: () => void;
 }
 
 interface Particle {
@@ -79,16 +79,13 @@ export class WebGLFrozen extends WebGLParticles {
     private readonly particles: Particle[] = [];
     private count = 0;
 
-    constructor(canvas: HTMLCanvasElement, card: HTMLElement, private readonly options: FrozenOptions) {
+    constructor(surface: PrecipitationSurface, batch: BatchOptions, private readonly options: FrozenOptions) {
         const sleet = options.kind === 'sleet';
         const header = `#version 300 es\n${sleet ? '#define SLEET\n' : ''}`;
         const size = sleet ? SLEET_PELLET_SIZE : SNOW_FLAKE_SIZE;
         const drift = sleet ? MAX_SLEET_DRIFT * options.wind : MAX_SNOW_DRIFT * MAX_SNOW_WIND;
-        super(canvas, card, {
-            spill: options.spill,
-            sideSpill: height => (height + FALLOUT_PX + size[1] * 2) * drift,
-            lost: options.lost,
-        }, header + FROZEN_VERTEX, header + FROZEN_FRAGMENT);
+        super(surface, batch, height => (height + FALLOUT_PX + size[1] * 2) * drift,
+            header + FROZEN_VERTEX, header + FROZEN_FRAGMENT);
     }
 
     resizePopulation(count: number, quick: boolean, initial = false): void {

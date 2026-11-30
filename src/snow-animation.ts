@@ -5,8 +5,8 @@ import { AnimatedWeatherCardConfig, EngineAmounts } from './types';
 import { getWeatherSettings, devLog } from './utils';
 import { ParticlePool, prewarm, between } from './particle-pool';
 import { snowDepth, snowFall, snowPoolSize, snowWindFactor, SNOW_FLAKE_SIZE, SNOW_SWAY_DEG } from './snow-motion';
-import { WebGLFrozen } from './frozen-webgl';
-import { mountWebGLParticles } from './precipitation-webgl';
+import type { WebGLFrozen } from './frozen-webgl';
+import { startPrecipitation } from './webgl-link';
 import type { GSAPAnimation, GSAPTimeline } from './types';
 
 export { SNOW_POOL_SIZE, SNOW_FLAKE_SIZE, SNOW_SPEED, snowPoolSize, snowWindFactor } from './snow-motion';
@@ -35,6 +35,7 @@ export class SnowAnimation extends BaseAnimation {
     protected accumulationElement?: HTMLElement;
     private pool?: ParticlePool;
     private gpu?: WebGLFrozen;
+    private cancelWebGL?: () => void;
     private paused = false;
     private swings: GSAPAnimation[] = [];
     /** Each flake's sway, so a flake that leaves takes its own with it */
@@ -90,21 +91,16 @@ export class SnowAnimation extends BaseAnimation {
         }
 
         const startDom = () => this.startDom(snowLayer, card, spill, wind);
-        if (this.cardConfig.use_webgl === true) {
-            this.gpu = mountWebGLParticles(snowLayer, 'snow',
-                (canvas, lost) => new WebGLFrozen(canvas, card, {
-                    kind: 'snow', spill, wind, lost,
-                    pile: () => this.snowConfig.accumulation ? this.pileHeight() : undefined,
-                    settle: () => this.addToAccumulation(),
-                }),
-                renderer => renderer.resizePopulation(this.flakeCount(), true, true),
-                () => { this.gpu = undefined; startDom(); });
-            if (this.gpu) {
-                if (!this.paused) this.gpu.resume();
-                return;
-            }
-        }
-        startDom();
+        this.cancelWebGL = startPrecipitation(this.cardConfig.use_webgl === true, startDom, bundle => {
+            if (!snowLayer.isConnected) return false;
+            this.gpu = bundle.frozen(card, snowLayer, {
+                kind: 'snow', spill, wind,
+                pile: () => this.snowConfig.accumulation ? this.pileHeight() : undefined,
+                settle: () => this.addToAccumulation(),
+            }, this.flakeCount(), () => { this.gpu = undefined; startDom(); });
+            if (!this.paused) this.gpu?.resume();
+            return !!this.gpu;
+        }, () => this.stopDom());
     }
 
     private startDom(layer: Element, card: HTMLElement, spill: boolean, wind: number): void {
@@ -207,13 +203,12 @@ export class SnowAnimation extends BaseAnimation {
      * Stop the snow animation
      */
     protected async onStop(): Promise<void> {
+        this.cancelWebGL?.();
+        this.cancelWebGL = undefined;
         this.gpu?.stop();
         this.gpu = undefined;
         this.paused = false;
-        this.swings.forEach(swing => swing.kill());
-        this.swings = [];
-        this.pool?.stop();
-        this.pool = undefined;
+        this.stopDom();
 
         // Remove snow accumulation
         if (this.accumulationElement && this.accumulationElement.parentNode) {
@@ -223,6 +218,14 @@ export class SnowAnimation extends BaseAnimation {
         }
 
         devLog(this.config.devMode, `Snow animation stopped`);
+    }
+
+    private stopDom(): void {
+        this.swings.forEach(swing => swing.kill());
+        this.swings = [];
+        this.pool?.stop();
+        this.pool = undefined;
+        this.particles = [];
     }
 
     /**

@@ -7,8 +7,8 @@ import type { GSAPTimeline } from './types';
 import { getWeatherSettings, devLog } from './utils';
 import { ParticlePool, prewarm, between, areaFactor } from './particle-pool';
 import { SLEET_PELLET_SIZE, SLEET_POOL_SIZE, sleetFall, snowWindFactor } from './snow-motion';
-import { WebGLFrozen } from './frozen-webgl';
-import { mountWebGLParticles } from './precipitation-webgl';
+import type { WebGLFrozen } from './frozen-webgl';
+import { startPrecipitation } from './webgl-link';
 
 export { SLEET_POOL_SIZE, SLEET_SPEED } from './snow-motion';
 
@@ -28,6 +28,7 @@ export class SleetAnimation extends BaseAnimation {
     protected sleetConfig: SleetAnimationConfig;
     private pool?: ParticlePool;
     private gpu?: WebGLFrozen;
+    private cancelWebGL?: () => void;
     private paused = false;
 
     constructor(
@@ -63,19 +64,14 @@ export class SleetAnimation extends BaseAnimation {
         const wind = snowWindFactor(settings.windSpeed) * 0.5;
 
         const startDom = () => this.startDom(sleetLayer, card, spill, wind);
-        if (this.cardConfig.use_webgl === true) {
-            this.gpu = mountWebGLParticles(sleetLayer, 'sleet',
-                (canvas, lost) => new WebGLFrozen(canvas, card, {
-                    kind: 'sleet', spill, wind, lost, settle: () => this.addToPile(card),
-                }),
-                renderer => renderer.resizePopulation(this.pelletCount(), true, true),
-                () => { this.gpu = undefined; startDom(); });
-            if (this.gpu) {
-                if (!this.paused) this.gpu.resume();
-                return;
-            }
-        }
-        startDom();
+        this.cancelWebGL = startPrecipitation(this.cardConfig.use_webgl === true, startDom, bundle => {
+            if (!sleetLayer.isConnected) return false;
+            this.gpu = bundle.frozen(card, sleetLayer, {
+                kind: 'sleet', spill, wind, settle: () => this.addToPile(card),
+            }, this.pelletCount(), () => { this.gpu = undefined; startDom(); });
+            if (!this.paused) this.gpu?.resume();
+            return !!this.gpu;
+        }, () => this.stopDom());
     }
 
     private startDom(layer: Element, card: HTMLElement, spill: boolean, wind: number): void {
@@ -171,11 +167,12 @@ export class SleetAnimation extends BaseAnimation {
     }
 
     protected async onStop(): Promise<void> {
+        this.cancelWebGL?.();
+        this.cancelWebGL = undefined;
         this.gpu?.stop();
         this.gpu = undefined;
         this.paused = false;
-        this.pool?.stop();
-        this.pool = undefined;
+        this.stopDom();
 
         // Clear any accumulation built up at the card bottom.
         const card = this.element.querySelector('.animated-weather-card');
@@ -187,6 +184,12 @@ export class SleetAnimation extends BaseAnimation {
         }
 
         devLog(this.config.devMode, 'Sleet animation stopped');
+    }
+
+    private stopDom(): void {
+        this.pool?.stop();
+        this.pool = undefined;
+        this.particles = [];
     }
 
     protected async onPause(): Promise<void> {

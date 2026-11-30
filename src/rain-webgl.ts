@@ -1,5 +1,6 @@
 import { between } from './particle-pool';
 import { PARTICLE_FLOATS, WebGLParticles } from './precipitation-webgl';
+import type { BatchOptions, PrecipitationSurface } from './precipitation-webgl';
 import { MAX_REBOUND_REACH, RAIN_JOIN_STAGGER, RAIN_REBOUNDS, RAIN_SPLASH_DOTS, rainDot, rainDropOpacity, rainDropWidth, rainFall, rainRebound } from './rain-motion';
 import type { RainKind } from './types';
 
@@ -90,11 +91,10 @@ void main() {
 
 const SPLASH_SLOTS = RAIN_REBOUNDS + RAIN_SPLASH_DOTS;
 
-interface RainOptions {
+export interface RainOptions {
     spill: boolean;
     splash: boolean;
     bounce: number;
-    lost: () => void;
 }
 
 interface Drop {
@@ -113,12 +113,8 @@ export class WebGLRain extends WebGLParticles {
     private nextDot = 0;
     private nextRebound = 0;
 
-    constructor(canvas: HTMLCanvasElement, card: HTMLElement, private readonly options: RainOptions) {
-        super(canvas, card, {
-            spill: options.spill,
-            sideSpill: () => options.splash ? MAX_REBOUND_REACH * options.bounce : 0,
-            lost: options.lost,
-        }, RAIN_VERTEX, RAIN_FRAGMENT);
+    constructor(surface: PrecipitationSurface, batch: BatchOptions, private readonly options: RainOptions) {
+        super(surface, batch, () => options.splash ? MAX_REBOUND_REACH * options.bounce : 0, RAIN_VERTEX, RAIN_FRAGMENT);
         this.splashSlots = options.splash ? SPLASH_SLOTS : 0;
     }
 

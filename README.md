@@ -105,7 +105,7 @@ The [setup guide](https://alexsto1an.github.io/ha-ani-weather-card/setup/) walks
 - **A weather entity.** Any weather integration works: Met.no, OpenWeatherMap, AccuWeather, Pirate Weather, the National Weather Service and others. The card's forecast reads the one your integration already provides: its row of hours needs an hourly forecast, and a daily or twice-daily one gives the rest. The forecast needs Home Assistant 2023.9 or later.
 - **Optional:** an AI integration with an AI Task (Home Assistant 2025.8 or later) for the weather note, the [Moon](https://www.home-assistant.io/integrations/moon/) integration for the tracker's moon phase (the weather card's moon works out its phase without it), and the [Flightradar24 integration](https://github.com/AlexandrErohin/home-assistant-flightradar24) for planes.
 
-The card ships as six files that sit in the same folder:
+The card ships as seven files that sit in the same folder:
 
 | File | What it is |
 | --- | --- |
@@ -114,6 +114,7 @@ The card ships as six files that sit in the same folder:
 | `animated-weather-card-note.js` | The note writer. It loads only for cards that write their own note (`show_note`). |
 | `animated-weather-card-planes.js` | The planes. It loads only for cards with a flights sensor (`flights_entity`). |
 | `animated-weather-card-forecast.js` | The forecast, the clock, the forecast card, the nightstand and the view that opens on tap. It loads only for cards that use one of them. |
+| `animated-weather-card-webgl.js` | Hardware precipitation. It loads only when a card that enables WebGL draws rain, snow, sleet or hail. |
 | `animated-weather-card-dev.js` | The dev card, for trying the cards on any weather at any time. It loads only for the dev card and cards with `dev_mode: true`, so a manual install can leave it out. |
 
 <!-- ha-marketplace:exclude-start -->
@@ -146,6 +147,7 @@ When you update Home Assistant to 2026.11 or later, the card moves to the Market
 ### Manual
 
 1. Download [`animated-weather-card.js`](https://github.com/alexsto1an/ha-ani-weather-card/releases/latest/download/animated-weather-card.js), [`animated-weather-card-editor.js`](https://github.com/alexsto1an/ha-ani-weather-card/releases/latest/download/animated-weather-card-editor.js) and [`animated-weather-card-note.js`](https://github.com/alexsto1an/ha-ani-weather-card/releases/latest/download/animated-weather-card-note.js) from the [latest release](https://github.com/alexsto1an/ha-ani-weather-card/releases/latest). Add [`animated-weather-card-forecast.js`](https://github.com/alexsto1an/ha-ani-weather-card/releases/latest/download/animated-weather-card-forecast.js) if you use the forecast, the clock, the forecast card or the nightstand, [`animated-weather-card-planes.js`](https://github.com/alexsto1an/ha-ani-weather-card/releases/latest/download/animated-weather-card-planes.js) if you fly planes, and [`animated-weather-card-dev.js`](https://github.com/alexsto1an/ha-ani-weather-card/releases/latest/download/animated-weather-card-dev.js) if you use the dev card. You can also build them from source with `npm install && npm run build`.
+   If you enable WebGL, add [`animated-weather-card-webgl.js`](https://github.com/alexsto1an/ha-ani-weather-card/releases/latest/download/animated-weather-card-webgl.js) beside them.
 2. Copy the files to your `config/www/` folder. If you had to create `www/`, restart Home Assistant once so `/local/` is served.
 3. Go to **Settings → Dashboards → ⋮ → Resources → Add resource** and add:
    - URL: `/local/animated-weather-card.js?v=1`
@@ -837,7 +839,7 @@ sunset_hour: 19
 | --- | --- | --- |
 | `animate` | `true` | Set to `false` for a still sky: the condition's colour and light, no motion. The sun, and a clear night's moon and stars, stay, still |
 | `spill_particles` | `true` | Let rain, snow, sleet and leaves fall out of the card onto the dashboard, and clouds drift a little above its top edge. Turn it off to keep all weather inside the card |
-| `use_webgl` | `false` | Try experimental hardware WebGL 2 for rain (including splashes), snow, sleet and hail. Each falls back to its standard effect if WebGL is unavailable or its context is lost. In the editor: **Show all settings → Sky and motion → WebGL (experimental)** |
+| `use_webgl` | `false` | Try experimental hardware WebGL 2 for rain (including splashes), snow, sleet and hail. These effects share one canvas per card and use standard rendering while the WebGL bundle loads, if it can't load, or if WebGL is unavailable or lost. In the editor: **Show all settings → Sky and motion → WebGL (experimental)** |
 | `engine_mode` | `auto` | `auto` lets the weather set how much of it there is: rain and snow from your rain rate sensor or the forecast's hour under way, clouds from cloud cover, fog from visibility, leaves and swooshes from the wind and its gusts, and a clear night's stars thin under cloud. Each value comes from a reading's own sensor first, then the weather entity, then the forecast, and the condition sets the least: pouring always pours, and a cloudy sky keeps its clouds. Dragged through the hours, each hour shows its own. `manual` uses the [weather engine](#weather-engine) settings below instead. A card that already sets `engine_settings` stays manual unless it says `auto` |
 | `disable_lightning_shake` | `false` | Turn off the card's small jolt on lightning strikes |
 | `auto_pause` | `false` | Also pause while the browser window is in the background. Cards always pause while the tab is hidden or the card is off-screen |
@@ -1042,7 +1044,7 @@ npm install
 npm run dev          # rebuild on change
 npm test             # Vitest suite
 npm run type-check
-npm run build        # the six bundles, written to the repository root
+npm run build        # the seven bundles, written to the repository root
 ```
 
 To try a change in Home Assistant, copy the six `.js` files to `config/www/` and add the dev card to a dashboard.
@@ -1070,7 +1072,7 @@ Every card on its simulated weather says **Simulated** in its corner, so none is
 
 ### How it's built
 
-- **Six bundles,** built with esbuild. The card bundle loads the editor, the forecast, the note writer, the planes and the dev card from its own folder when they're needed, so most dashboards only download the first.
+- **Seven bundles,** built with esbuild. The card bundle loads the editor, the forecast, the note writer, the planes, the dev card and WebGL from its own folder when they're needed, so most dashboards only download the first.
 - **One forecast for the page.** The main bundle holds the cards, their skies and one forecast subscription per weather entity; the forecast bundle draws the forecast, the clock, the forecast card, the view on tap, the nightstand and the wall.
 - **One animation class per kind of weather,** on a shared lifecycle base and run by an animation controller. Rain, snow and sleet draw from fixed pools of recycled particles.
 - **Skies defined in OKLCH,** with tests for contrast at every point where text sits.

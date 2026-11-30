@@ -30,6 +30,11 @@ describe('what a release gives HACS', () => {
         expect(workflow).not.toMatch(/\.zip\b/);
     });
 
+    it('ships WebGL shaders only in the optional bundle', () => {
+        expect(read('animated-weather-card.js')).not.toContain('drawArraysInstanced');
+        expect(read('animated-weather-card-webgl.js')).toContain('drawArraysInstanced');
+    });
+
     it('carries GSAP once, in the main bundle, with its license, and fetches nothing from a CDN', () => {
         const main = read('animated-weather-card.js');
         expect(main).toMatch(/GSAP 3\.\d+\.\d+/);

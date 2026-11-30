@@ -6,8 +6,8 @@ import { getWeatherSettings, getTimeAwareAnimationColor, devLog } from './utils'
 import { DEFAULT_ENGINE_SETTINGS } from './constants';
 import { ParticlePool, prewarm, areaFactor } from './particle-pool';
 import { RAIN_DROP_LENGTH, RAIN_JOIN_STAGGER, RAIN_REBOUNDS, RAIN_SPLASH_DOTS, rainDot, rainDropOpacity, rainDropWidth, rainFall, rainPoolSize, rainRebound } from './rain-motion';
-import { WebGLRain } from './rain-webgl';
-import { mountWebGLParticles } from './precipitation-webgl';
+import type { WebGLRain } from './rain-webgl';
+import { startPrecipitation } from './webgl-link';
 import type { GSAPTimeline, RainKind } from './types';
 
 export type { RainKind };
@@ -41,6 +41,7 @@ export class RainAnimation extends BaseAnimation {
     protected rainConfig: RainAnimationConfig;
     private pool?: ParticlePool;
     private gpu?: WebGLRain;
+    private cancelWebGL?: () => void;
     private paused = false;
     private splashLayer?: HTMLElement;
     private splashColor = 'white';
@@ -98,18 +99,13 @@ export class RainAnimation extends BaseAnimation {
 
         this.splashBounce = settings.splashBounce / DEFAULT_ENGINE_SETTINGS.splashBounce;
         const startDom = () => this.startDom(rainLayer, card, spill, color);
-        if (this.cardConfig.use_webgl === true) {
-            this.gpu = mountWebGLParticles(rainLayer, 'rain', (canvas, lost) => {
-                canvas.style.color = color;
-                return new WebGLRain(canvas, card, { spill, splash: this.rainConfig.splashEnabled, bounce: this.splashBounce, lost });
-            }, renderer => renderer.resizePopulation(this.kind, this.dropCount(), true),
-            () => { this.gpu = undefined; startDom(); });
-            if (this.gpu) {
-                if (!this.paused) this.gpu.resume();
-                return;
-            }
-        }
-        startDom();
+        this.cancelWebGL = startPrecipitation(this.cardConfig.use_webgl === true, startDom, bundle => {
+            if (!rainLayer.isConnected) return false;
+            this.gpu = bundle.rain(card, rainLayer, { spill, splash: this.rainConfig.splashEnabled, bounce: this.splashBounce },
+                color, this.kind, this.dropCount(), () => { this.gpu = undefined; startDom(); });
+            if (!this.paused) this.gpu?.resume();
+            return !!this.gpu;
+        }, () => this.stopDom());
     }
 
     private startDom(layer: HTMLElement, card: HTMLElement, spill: boolean, color: string): void {
@@ -202,11 +198,24 @@ export class RainAnimation extends BaseAnimation {
      * Stop the rain animation
      */
     protected async onStop(): Promise<void> {
+        this.cancelWebGL?.();
+        this.cancelWebGL = undefined;
         this.gpu?.stop();
         this.gpu = undefined;
         this.paused = false;
+        this.stopDom();
+
+        // Stragglers from an older version of the card
+        this.element.querySelectorAll(`${this.layerSelector} .raindrop, ${this.layerSelector} .rain-splash-svg`)
+            .forEach(el => el.remove());
+
+        devLog(this.config.devMode, `Rain animation stopped`);
+    }
+
+    private stopDom(): void {
         this.pool?.stop();
         this.pool = undefined;
+        this.particles = [];
         this.splashDots.forEach(dot => {
             window.AnimatedWeatherCardGsap?.killTweensOf(dot);
             dot.remove();
@@ -218,11 +227,6 @@ export class RainAnimation extends BaseAnimation {
         });
         this.rebounds = [];
 
-        // Stragglers from an older version of the card
-        this.element.querySelectorAll(`${this.layerSelector} .raindrop, ${this.layerSelector} .rain-splash-svg`)
-            .forEach(el => el.remove());
-
-        devLog(this.config.devMode, `Rain animation stopped`);
     }
 
     /**

@@ -37,7 +37,7 @@ jobs:
 
       - name: Verify committed bundles match a fresh build
         # The committed bundles (`animated-weather-card.js`, `-editor.js`,
-        # `-dev.js`, `-note.js`, `-planes.js` and `-forecast.js`) are what
+        # `-dev.js`, `-note.js`, `-planes.js`, `-forecast.js` and `-webgl.js`) are what
         # anyone who installs the default branch instead of a release gets
         # (HACS and a manual install pull the files directly). If
         # a PR touches source but forgets to rebuild, or to add a new
