@@ -1,5 +1,5 @@
 // GSAP, bundled: the card never fetches code at runtime, and moves without internet access
-import { STRIP_SIZE_MAX, textScale, textSizeVars } from './text-size';
+import { STRIP_SIZE_MAX, TEXT_BASE_PX, forecastScale, textSizeVars } from './text-size';
 import { UNIT_LIGHT_EDGE } from './styles/card';
 import { gsap } from 'gsap';
 // Import types
@@ -351,7 +351,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         const config = this.config ?? {};
         const own = this.surface === 'view' || config.layout === 'nightstand';
         // The forecast card takes the forecast's size alone, and its strip no more than it has room for
-        const forecast = config.compact ? Math.min(STRIP_SIZE_MAX, textScale(config.forecast_size)) * 100 : config.forecast_size;
+        const forecast = config.compact ? Math.min(STRIP_SIZE_MAX, forecastScale(config.forecast_size)) * TEXT_BASE_PX.forecast_size : config.forecast_size;
         const vars = textSizeVars(own ? {} : this.surface === 'forecast' ? { forecast_size: forecast } : config, this.heroClock());
         for (const [name, value] of Object.entries(vars)) {
             if (value === null) this.style.removeProperty(name);

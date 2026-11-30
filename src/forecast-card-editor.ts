@@ -3,6 +3,7 @@
 // rest, which open in place under them. Any option the config has changed from its default shows either way. Which
 // row shows when is FORECAST_TABLE (editor-rows.ts); the switch, the rows and the CSS are the weather card's editor's.
 
+import { TEXT_BASE_PX } from './text-size';
 import { bindPlaceFields, placeFieldsHtml, PLACE_FIELDS_CSS } from './place-editor';
 import type { HomeAssistant, AnimatedWeatherCardConfig as ForecastCardConfig } from './types';
 import { readActions } from './actions';
@@ -94,10 +95,10 @@ export class AnimatedForecastCardEditor extends HTMLElement {
                   row('forecast_days', select('forecast_days', 'Days')),
                   row('show_chips', sw('show_chips', 'Buttons under the hours', c.show_chips !== false, 'One for each value, to change what the hours show. Off, they stay on what Hours show says')),
                   row('forecast_graph', select('forecast_graph', 'Graph')),
-                  sizeRows('forecast_size', 'Text size', c.forecast_size, 'The hours, their figures and the days'),
-                  unitRows(false),
+                  sizeRows('forecast_size', 'Text size', c.forecast_size, 'The hours, their figures and the days. Small and Large are relative to the card\'s own size; Custom is the figures\' exact size in px'),
                   row('weather_effects', sw('weather_effects', 'Weather', !!c.weather_effects, 'Rain, snow, fog, wind and lightning behind the forecast, going to the hour you drag to')),
               ].join(''))}
+              ${section('units', ['units', 'Units'], unitRows(false))}
               ${section('sky', ['place', 'Sun and place'], [
                   row('sun_entity', picker('sun-picker', 'Sun', c.sun_entity, 'Sets the sky\'s time of day and the icons\' light. Usually sun.sun')),
                   row('another_place', sw('another_place', 'Weather for another place', this.placeOn, 'Its sun, and its times in its time zone')),
@@ -143,7 +144,7 @@ export class AnimatedForecastCardEditor extends HTMLElement {
         bindSelect(this, 'forecast_metric', METRIC_OPTIONS, c.forecast_metric ?? 'temp', v => this._update({ forecast_metric: v === 'temp' ? undefined : v as ForecastCardConfig['forecast_metric'] }));
         bindSelect(this, 'forecast_graph', GRAPH_OPTIONS, c.forecast_graph ?? 'line', v => this._update({ forecast_graph: v === 'line' ? undefined : v as ForecastCardConfig['forecast_graph'] }));
         bindUnits(this, c, false, patch => this._update(patch as Partial<ForecastCardConfig>));
-        bindSize(this, 'forecast_size', c.forecast_size, size => this._update({ forecast_size: size }));
+        bindSize(this, 'forecast_size', c.forecast_size, TEXT_BASE_PX.forecast_size, false, size => this._update({ forecast_size: size }));
         // The usual counts, and any other YAML set (0 to 10), so the select shows what the card does
         const days = String(c.forecast_days ?? 7);
         const dayOptions = DAYS.some(d => d.value === days) || !Number.isFinite(Number(days)) ? DAYS

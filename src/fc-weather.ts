@@ -22,7 +22,7 @@
 // first line sits low enough in the card for the light (0.43 of a narrow
 // card's height).
 
-import { textScale } from './text-size';
+import { forecastScale } from './text-size';
 import type { ForecastExtras, ForecastHost } from './forecast-host';
 import { SKY_GLOW, SKY_GLOW_WIDE, sampleSkyAt, relativeLuminance, type SkyCondition, type SkyPhase } from './sky';
 import { HOUR, Slot, Timeline, classOf, clamp, esc, num, ownControl, sunModel, wetNoun, phaseWeights } from './fc-core';
@@ -349,7 +349,7 @@ export function attachWeather(host: ForecastHost): ForecastExtras {
         }
         if (sec && m.hours.length) {
             const w = rowWidth();
-            const size = textScale(host.config().forecast_size);
+            const size = forecastScale(host.config().forecast_size);
             const cols = hourCols(w, wide() ? 8 : 6, size);
             tintsFor = iconTints(host, m, { y0: 0.5, y1: 0.66, glow: wide() ? SKY_GLOW_WIDE : SKY_GLOW, reach: cols });
             hourly = createHourly({

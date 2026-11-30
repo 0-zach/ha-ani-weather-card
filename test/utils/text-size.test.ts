@@ -1,49 +1,74 @@
 import { describe, it, expect } from 'vitest';
 import '../../src/animated-weather-card';
-import { TEXT_SIZES, TEXT_SIZE_OPTIONS, isCustomSize, isOwnSize, sizeChoice, textScale, textSizeVars } from '../../src/text-size';
+import { BIG_SIZES, TEXT_SIZES, TEXT_SIZE_OPTIONS, customPx, forecastScale, isCustomSize, isOwnSize, sizeChoice, stepScale, textSizeVars } from '../../src/text-size';
 import { hourCols } from '../../src/fc-row';
 import { getMainCardStyles } from '../../src/styles/card';
 
 type Card = HTMLElement & { setConfig(config: object): void };
 
 describe('the text\'s sizes', () => {
-    it('are a named step or a percentage of the card\'s own, and the card\'s own for anything else', () => {
+    it('are a named step, relative to the card\'s own size, or a size of its own in px', () => {
         expect(Object.keys(TEXT_SIZES)).toEqual(['xsmall', 'small', 'medium', 'large', 'xlarge']);
-        expect(textScale('medium')).toBe(1);
-        expect(textScale('xsmall')).toBeLessThan(textScale('small'));
-        expect(textScale('xlarge')).toBeGreaterThan(textScale('large'));
-        expect(textScale(130)).toBe(1.3);
-        expect(textScale('130')).toBe(1.3);
-        // Kept to its range
-        expect(textScale(10)).toBe(0.5);
-        expect(textScale(900)).toBe(2.5);
-        for (const v of [undefined, null, '', 'huge', NaN, {}, 'constructor', '1; color: red']) expect(textScale(v), String(v)).toBe(1);
+        expect(stepScale('medium')).toBe(1);
+        expect(stepScale('xsmall')).toBeLessThan(stepScale('small'));
+        expect(stepScale('xlarge')).toBeGreaterThan(stepScale('large'));
+        // The big value's steps reach further down: three quarters of 80 px is still large
+        expect(stepScale('xsmall', true)).toBe(0.5);
+        expect(stepScale('small', true)).toBe(0.75);
+        expect(stepScale('medium', true)).toBe(1);
+        expect(stepScale('xlarge', true)).toBe(BIG_SIZES.xlarge);
+        // A number is a size in px, kept to its range, however it's written
+        expect(customPx(24)).toBe(24);
+        expect(customPx('24')).toBe(24);
+        expect(customPx('24px')).toBe(24);
+        expect(customPx(2)).toBe(6);
+        expect(customPx(900)).toBe(300);
+        for (const v of [undefined, null, '', 'huge', 'large', NaN, {}, 'constructor', '1; color: red', '24pt', '-5']) expect(customPx(v), String(v)).toBeNull();
+        for (const v of [undefined, null, '', 'huge', 24, '24px', {}, 'constructor']) expect(stepScale(v), String(v)).toBe(1);
         expect(isOwnSize(undefined)).toBe(true);
-        expect(isOwnSize(100)).toBe(true);
+        expect(isOwnSize('medium')).toBe(true);
         expect(isOwnSize('large')).toBe(false);
-        expect(isCustomSize(120)).toBe(true);
-        expect(isCustomSize('120')).toBe(true);
+        expect(isOwnSize(16)).toBe(false);
+        expect(isCustomSize(20)).toBe(true);
         expect(isCustomSize('large')).toBe(false);
         expect(isCustomSize(undefined)).toBe(false);
         expect(sizeChoice(undefined)).toBe('medium');
         expect(sizeChoice('small')).toBe('small');
-        expect(sizeChoice(140)).toBe('custom');
+        expect(sizeChoice(40)).toBe('custom');
         expect(sizeChoice('nonsense')).toBe('medium');
+        // The forecast's is a share of its figures' own 15 px, since its hours and days grow with them
+        expect(forecastScale('large')).toBe(1.25);
+        expect(forecastScale(30)).toBe(2);
+        expect(forecastScale(undefined)).toBe(1);
     });
 
-    it('write nothing for a card left as it is, and each size as a scale on the card\'s own', () => {
+    it('write nothing for a card left as it is, a step as a scale on the card\'s own size, and a size in px as itself', () => {
         for (const value of Object.values(textSizeVars({}, false))) expect(value).toBeNull();
-        const vars = textSizeVars({ temperature_size: 'large', clock_size: 80, condition_size: 'xsmall', readings_size: 150, forecast_size: 'xlarge' }, false);
-        expect(vars['--awc-ts-hero']).toBe('1.25');
-        expect(vars['--awc-ts-clock']).toBe('0.8');
-        expect(vars['--awc-ts-cond']).toBe('0.75');
-        expect(vars['--awc-ts-read']).toBe('1.5');
-        expect(vars['--fc-label']).toBe('16.5px');
-        expect(vars['--fc-value']).toBe('22.5px');
+        const steps = textSizeVars({ temperature_size: 'xsmall', clock_size: 'small', condition_size: 'xsmall', readings_size: 'xlarge', forecast_size: 'xlarge' }, false);
+        expect(steps['--awc-ts-hero']).toBe('0.5');
+        expect(steps['--awc-px-hero']).toBeNull();
+        expect(steps['--awc-ts-clock']).toBe('0.875');
+        expect(steps['--awc-ts-cond']).toBe('0.75');
+        expect(steps['--awc-ts-read']).toBe('1.5');
+        expect(steps['--fc-label']).toBe('16.5px');
+        expect(steps['--fc-value']).toBe('22.5px');
+        const exact = textSizeVars({ temperature_size: 48, clock_size: 20, condition_size: 22, readings_size: 14, forecast_size: 18 }, false);
+        expect(exact['--awc-px-hero']).toBe('48px');
+        expect(exact['--awc-ts-hero']).toBeNull();
+        expect(exact['--awc-px-clock']).toBe('20px');
+        expect(exact['--awc-px-cond']).toBe('22px');
+        expect(exact['--awc-lh-cond']).toBe('28.6px');
+        expect(exact['--awc-px-read']).toBe('14px');
+        expect(exact['--fc-value']).toBe('18px');
+        expect(exact['--fc-label']).toBe('13.2px');
         // With the time as the big value, the big value is the clock's and the temperature's is beside the condition
-        const clock = textSizeVars({ temperature_size: 'large', clock_size: 80 }, true);
-        expect(clock['--awc-ts-hero']).toBe('0.8');
+        const clock = textSizeVars({ temperature_size: 'large', clock_size: 'xsmall' }, true);
+        expect(clock['--awc-ts-hero']).toBe('0.5');
         expect(clock['--awc-ts-lead']).toBe('1.25');
+        const clockPx = textSizeVars({ temperature_size: 24, clock_size: 64 }, true);
+        expect(clockPx['--awc-px-hero']).toBe('64px');
+        expect(clockPx['--awc-px-lead']).toBe('24px');
+        expect(clockPx['--awc-px-clock']).toBeNull();
         // Only numbers and px lengths ever reach the card's style
         for (const value of Object.values(textSizeVars({ temperature_size: '1; color: red' as never, forecast_size: '</style>' as never }, false))) expect(value).toBeNull();
     });
@@ -52,9 +77,15 @@ describe('the text\'s sizes', () => {
         const card = document.createElement('animated-weather-card') as Card;
         card.setConfig({ entity: 'weather.home', temperature_size: 'xlarge', forecast_size: 'small' });
         expect(card.style.getPropertyValue('--awc-ts-hero')).toBe('1.5');
+        expect(card.style.getPropertyValue('--awc-px-hero')).toBe('');
+        // A size in px takes the step's place
+        card.setConfig({ entity: 'weather.home', temperature_size: 40 });
+        expect(card.style.getPropertyValue('--awc-px-hero')).toBe('40px');
+        expect(card.style.getPropertyValue('--awc-ts-hero')).toBe('');
+        card.setConfig({ entity: 'weather.home', temperature_size: 'xlarge', forecast_size: 'small' });
         expect(card.style.getPropertyValue('--fc-label')).toBe('9.63px');
         card.setConfig({ entity: 'weather.home' });
-        for (const name of ['--awc-ts-hero', '--awc-ts-lead', '--fc-label', '--fc-value']) expect(card.style.getPropertyValue(name), name).toBe('');
+        for (const name of ['--awc-ts-hero', '--awc-px-hero', '--awc-ts-lead', '--fc-label', '--fc-value']) expect(card.style.getPropertyValue(name), name).toBe('');
         // The nightstand sizes its text by its frame
         card.setConfig({ entity: 'weather.home', layout: 'nightstand', temperature_size: 'xlarge' });
         expect(card.style.getPropertyValue('--awc-ts-hero')).toBe('');
@@ -64,7 +95,7 @@ describe('the text\'s sizes', () => {
         expect(forecast.style.getPropertyValue('--fc-value')).toBe('18.75px');
         expect(forecast.style.getPropertyValue('--awc-ts-hero')).toBe('');
         // Its strip is two rows tall: no larger than it has room for
-        forecast.setConfig({ entity: 'weather.home', compact: true, forecast_size: 250 });
+        forecast.setConfig({ entity: 'weather.home', compact: true, forecast_size: 40 });
         expect(forecast.style.getPropertyValue('--fc-value')).toBe('22.5px');
         forecast.setConfig({ entity: 'weather.home', compact: true, forecast_size: 'small' });
         expect(forecast.style.getPropertyValue('--fc-value')).toBe('13.13px');
@@ -77,10 +108,11 @@ describe('the text\'s sizes', () => {
             .map(m => /font-size:\s*([^;]+);/.exec(m[2])![1]);
         const temperature = sizes(/\.temperature$/);
         expect(temperature.length).toBeGreaterThan(10);
-        for (const size of temperature) expect(size).toMatch(/^calc\(\d+px \* var\(--awc-ts-hero, 1\)\)$/);
+        // A size in px where one is set, else the card's own times the step's scale
+        for (const size of temperature) expect(size).toMatch(/^var\(--awc-px-hero, calc\(\d+px \* var\(--awc-ts-hero, 1\)\)\)$/);
         const readings = sizes(/\.attribute-value$/);
         expect(readings.length).toBeGreaterThan(3);
-        for (const size of readings) expect(size).toMatch(/var\(--awc-ts-read, 1\)/);
+        for (const size of readings) expect(size).toMatch(/^var\(--awc-px-read, calc\(\d+px \* var\(--awc-ts-read, 1\)\)\)$/);
         for (const size of sizes(/\.weather-desc$/)) expect(size).toMatch(/var\(--awc-ts-cond, 1\)/);
         expect(TEXT_SIZE_OPTIONS).toHaveLength(5);
     });

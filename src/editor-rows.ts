@@ -240,7 +240,8 @@ export const ROWS: Readonly<Record<string, RowSpec>> = {
 export const SECTIONS: Readonly<Record<string, readonly string[]>> = {
     start: ['preset'],
     weather: ['entity', 'name', 'show_location', 'outdoor_sensor_entity', 'feels_like_entity', 'another_place', 'place_fields'],
-    look: ['layout', 'color_palette', 'temperature_decimals', 'temperature_unit', 'wind_speed_unit'],
+    look: ['layout', 'color_palette', 'temperature_decimals'],
+    units: ['temperature_unit', 'wind_speed_unit'],
     nightstand: ['why_nightstand_only', 'alarm_entity', 'wake_time', 'night', 'night_sensor', 'night_lux', 'bed_time', 'night_red'],
     forecast: ['why_forecast_nightstand', 'show_forecast', 'forecast_days', 'forecast_metric', 'show_chips', 'forecast_graph', 'time_date', 'hero'],
     note: ['note', 'why_note_compact', 'why_note_nightstand', 'note_tone', 'note_ai_task_entity', 'note_calendar', 'note_entity', 'note_attribute', 'note_max_age'],
@@ -333,7 +334,8 @@ export const FORECAST_TABLE: RowTable = {
     },
     sections: {
         forecast: ['entity', 'layout', 'color_palette', 'forecast_metric'],
-        shows: ['show_summary', 'show_hours', 'forecast_days', 'show_chips', 'forecast_graph', 'forecast_size', 'forecast_size_custom', 'temperature_unit', 'wind_speed_unit', 'weather_effects'],
+        shows: ['show_summary', 'show_hours', 'forecast_days', 'show_chips', 'forecast_graph', 'forecast_size', 'forecast_size_custom', 'weather_effects'],
+        units: ['temperature_unit', 'wind_speed_unit'],
         sky: ['sun_entity', 'another_place', 'place_fields'],
         interactions: ['actions'],
         dev: ['dev_mode'],

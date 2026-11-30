@@ -8,7 +8,7 @@
 // Every edit after that writes the config and shows or hides rows by attribute (`sync`), so focus, open drawers and
 // the scroll survive. The switch is the editor's own, kept per browser, never in the card's YAML.
 
-import { TEXT_SIZE_OPTIONS, isOwnSize } from './text-size';
+import { TEXT_BASE_PX, TEXT_SIZE_OPTIONS, isOwnSize } from './text-size';
 import { HomeAssistant, LovelaceCardEditor, AnimatedWeatherCardConfig } from './types';
 import { DEFAULT_ENGINE_SETTINGS } from './constants';
 import { getConfigEditorStyles } from './styles/editor';
@@ -232,8 +232,9 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             row('layout', seg('layout', 'Layout', [['default', 'Regular'], ['compact', 'Compact'], ['nightstand', 'Nightstand']], layout)),
             row('color_palette', seg('color_palette', 'Colors', [['default', 'Sky'], ['theme', 'Theme']], c.color_palette === 'theme' ? 'theme' : 'default')),
             row('temperature_decimals', sw('temperature_decimals', 'One decimal', Number(c.temperature_decimals) === 1, '21.5° rather than 22°')),
-            unitRows(true),
         ].join(''))}
+
+        ${section('units', ['units', 'Units'], unitRows(true))}
 
         ${section('nightstand', ['nightstand', 'Nightstand'], [
             row('why_nightstand_only', why('These apply with the Nightstand layout.')),
@@ -281,7 +282,8 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             row('indoor_line', select('indoor_line', 'Indoor line starts with')),
           ].join(''), 0)}
           ${drawer('text', 'Text size', [
-            sizeRows('temperature_size', 'Temperature', c.temperature_size, 'Each is the card\'s own size unless you change it. The card still fits its frame: text too large for it steps down'),
+            `<p class="help">Small, Large and the rest are relative to the size the card gives each text, which changes with the card's width and with what fits. Custom is an exact size in px.</p>`,
+            sizeRows('temperature_size', 'Temperature', c.temperature_size),
             sizeRows('clock_size', 'Time and date', c.clock_size),
             sizeRows('condition_size', 'Condition', c.condition_size),
             sizeRows('readings_size', 'Readings', c.readings_size),
@@ -592,7 +594,13 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             this._set(value === 'none' ? { show_flight_labels: false } : { show_flight_labels: undefined, flight_label: value === 'flight' ? undefined : value });
         });
         bindUnits(this, c1, true, patch => this._set(patch as Record<string, unknown>));
-        for (const key of TEXT_SIZE_OPTIONS) bindSize(this, key, c1[key], size => this._set({ [key]: size }));
+        // The big value's steps reach further: the temperature's, or the time's with it as the big value
+        const bigClock = c1.hero === 'clock';
+        for (const key of TEXT_SIZE_OPTIONS) {
+            const big = key === (bigClock ? 'clock_size' : 'temperature_size');
+            const base = key === 'clock_size' && bigClock ? TEXT_BASE_PX.temperature_size : key === 'temperature_size' && bigClock ? TEXT_BASE_PX.condition_size : TEXT_BASE_PX[key];
+            bindSize(this, key, c1[key], base, big, size => this._set({ [key]: size }));
+        }
         // The usual pace, or slower so a plane and its tag can be followed; YAML takes any value from 0.25 to 2
         const speed = String(c1.plane_speed ?? 1);
         this._bindSelect('plane_speed', [

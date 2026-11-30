@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, beforeEach } from 'vitest';
 import '../../src/animated-weather-card-editor';
 
-// The text sizes' lists and their custom percentage, and the units' lists, in the weather card's editor and the
+// The text sizes' lists and their custom size in px, and the units' lists, in the weather card's editor and the
 // forecast card's: what each choice writes to the card
 
 if (!customElements.get('ha-select')) customElements.define('ha-select', class extends HTMLElement {});
@@ -43,28 +43,37 @@ describe('the editors\' text sizes', () => {
             expect(select.options.map(o => o.value), key).toEqual(['xsmall', 'small', 'medium', 'large', 'xlarge', 'custom']);
             expect(select.value, key).toBe('medium');
             expect(shown(`${key}_custom`), key).toBe(false);
+            // Each step says what it's relative to
+            expect(select.options.find(o => o.value === 'medium')!.label, key).toBe('Default (the card\'s own size)');
+            expect(select.options.find(o => o.value === 'large')!.label, key).toBe('Large (125% of the default)');
+            expect(select.options.find(o => o.value === 'custom')!.label, key).toBe('Custom size in px');
         }
+        // The big value's steps reach further down than a line of text's
+        const label = (key: string) => $<HTMLElement & { options: Array<{ value: string; label: string }> }>(`#${key}`).options.find(o => o.value === 'xsmall')!.label;
+        expect(label('temperature_size')).toBe('Extra small (50% of the default)');
+        expect(label('condition_size')).toBe('Extra small (75% of the default)');
     });
 
-    it('write a named step by its name, nothing for the card\'s own, and a percentage for Custom, in a field of its own', async () => {
+    it('write a named step by its name, nothing for the card\'s own, and a size in px for Custom, in a field of its own', async () => {
         await open('animated-weather-card-editor', WEATHER);
         pick('temperature_size', 'large');
         expect(last().temperature_size).toBe('large');
         expect(shown('temperature_size_custom')).toBe(false);
         // Custom starts from the size it had, and shows its field
         pick('temperature_size', 'custom');
-        expect(last().temperature_size).toBe(125);
-        expect($('#temperature_size_custom').value).toBe('125');
+        // Large on a temperature the card gives 80 px
+        expect(last().temperature_size).toBe(100);
+        expect($('#temperature_size_custom').value).toBe('100');
         await flush();
         expect(shown('temperature_size_custom')).toBe(true);
         type('temperature_size_custom', '140');
         expect(last().temperature_size).toBe(140);
         // Kept to its range, and the field says so
         type('temperature_size_custom', '900');
-        expect(last().temperature_size).toBe(250);
-        expect($('#temperature_size_custom').value).toBe('250');
+        expect(last().temperature_size).toBe(300);
+        expect($('#temperature_size_custom').value).toBe('300');
         type('temperature_size_custom', '5');
-        expect(last().temperature_size).toBe(50);
+        expect(last().temperature_size).toBe(6);
         // Nothing typed writes nothing
         const before = sent.length;
         type('temperature_size_custom', '');
@@ -80,11 +89,12 @@ describe('the editors\' text sizes', () => {
         expect('temperature_size' in last()).toBe(false);
     });
 
-    it('open on what the card has: a step, or a percentage with its field', async () => {
-        await open('animated-weather-card-editor', { ...WEATHER, condition_size: 'small', readings_size: 130 });
+    it('open on what the card has: a step, or a size in px with its field', async () => {
+        await open('animated-weather-card-editor', { ...WEATHER, condition_size: 'small', readings_size: 20 });
         expect($<HTMLElement & { value: string }>('#condition_size').value).toBe('small');
         expect($<HTMLElement & { value: string }>('#readings_size').value).toBe('custom');
-        expect($('#readings_size_custom').getAttribute('value')).toBe('130');
+        expect($('#readings_size_custom').getAttribute('value')).toBe('20');
+        expect($('#readings_size_custom').getAttribute('label')).toBe('Readings size (px)');
         expect(shown('readings_size_custom')).toBe(true);
         expect(shown('condition_size_custom')).toBe(false);
     });
@@ -94,9 +104,10 @@ describe('the editors\' text sizes', () => {
         pick('forecast_size', 'xlarge');
         expect(last().forecast_size).toBe('xlarge');
         pick('forecast_size', 'custom');
-        expect(last().forecast_size).toBe(150);
-        type('forecast_size_custom', '110');
-        expect(last().forecast_size).toBe(110);
+        // Extra large on figures the card gives 15 px
+        expect(last().forecast_size).toBe(23);
+        type('forecast_size_custom', '18');
+        expect(last().forecast_size).toBe(18);
         pick('forecast_size', 'medium');
         expect('forecast_size' in last()).toBe(false);
     });
@@ -105,6 +116,11 @@ describe('the editors\' text sizes', () => {
 describe('the editors\' units', () => {
     it('are Home Assistant\'s until one is picked, and write nothing for Home Assistant\'s', async () => {
         await open('animated-weather-card-editor', WEATHER);
+        // In a section of their own, named for what they are
+        expect($('[data-sec="units"]').textContent).toContain('Units');
+        expect($('[data-sec="units"] #temperature_unit').getAttribute('label')).toBe('Temperature unit');
+        expect($('[data-sec="units"] #wind_speed_unit').getAttribute('label')).toBe('Wind speed unit');
+        expect($<HTMLElement & { options: Array<{ label: string }> }>('#temperature_unit').options.map(o => o.label)).toEqual(['Same as Home Assistant', 'Celsius (°C)', 'Fahrenheit (°F)', 'Both (°C and °F)']);
         const temperature = $<HTMLElement & { options: Array<{ value: string }>; value: string }>('#temperature_unit');
         expect(temperature.options.map(o => o.value)).toEqual(['auto', 'C', 'F', 'both']);
         expect(temperature.value).toBe('auto');

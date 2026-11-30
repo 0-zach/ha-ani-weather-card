@@ -19,7 +19,7 @@
 // its days, its sky and its weather follow, as the weather card shows them.
 
 import { convertTemperature } from './units';
-import { STRIP_SIZE_MAX, textScale } from './text-size';
+import { STRIP_SIZE_MAX, forecastScale } from './text-size';
 import type { ForecastExtras, ForecastHost } from './forecast-host';
 import { HOUR, Slot, esc, ownControl } from './fc-core';
 import { conditionNoun, dayName, timeHtml, week } from './fc-data';
@@ -104,7 +104,7 @@ export function attachForecastCard(host: ForecastHost): ForecastExtras {
             const rw = wide() ? Math.max(200, root.clientWidth * 0.5) : (root.clientWidth || 353) - 2 * pad;
             // The strip's first and last labels sit on the compact weather card's text edges
             // The strip is two rows tall: larger hours take the icons' room, and grow no further than it has
-            const size = strip ? Math.min(STRIP_SIZE_MAX, textScale(host.config().forecast_size)) : textScale(host.config().forecast_size);
+            const size = strip ? Math.min(STRIP_SIZE_MAX, forecastScale(host.config().forecast_size)) : forecastScale(host.config().forecast_size);
             const cols = strip ? hourCols(rw - 20, 5, size) + 1 : hourCols(rw, wide() ? 8 : 6, size);
             const pitch = strip ? (rw - 20) / (cols - 1) : rw / cols;
             const tints = iconTints(host, m, { y0: strip ? 0.2 : 0.16, y1: strip ? 0.6 : 0.36, glow: FORECAST_GLOW, reach: cols });

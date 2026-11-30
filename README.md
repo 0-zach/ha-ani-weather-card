@@ -631,7 +631,7 @@ cards:
 | `forecast_metric` | `temp` | What the row shows first: `temp`, `feels`, `chance`, `amount`, `uv`, `wind`, `gust`, `humidity`, `dew`, `cloud` or `pressure`. One your integration doesn't report starts on the temperature |
 | `show_chips` | `true` | The chips under the hours, which change what the hours and the days show. `false` leaves them out, so the card stays on `forecast_metric`; the view on tap keeps them |
 | `forecast_graph` | `line` | The hours' graph, the same for every metric: `line`, `area` (the line over a soft fill), `bars`, or `none` (the values alone) |
-| `forecast_size` | `medium` | The size of the hours, their figures and the days: `xsmall`, `small`, `medium`, `large`, `xlarge`, or a percentage of the card's own size from 50 to 250. Larger hours stand further apart, so the row shows fewer of them; on the strip they take the icons' room, up to `xlarge` |
+| `forecast_size` | `medium` | The size of the hours, their figures and the days: a step relative to the card's own size (`xsmall`, `small`, `medium`, `large`, `xlarge`), or a number for the figures' exact size in px. Larger hours stand further apart, so the row shows fewer of them; on the strip they take the icons' room, up to `xlarge` |
 | `temperature_unit`, `wind_speed_unit` | your Home Assistant's | The card's temperatures, `C` or `F`, and its winds, `km/h`, `mph`, `m/s`, `kn` or `ft/s`, as on the weather card |
 | `color_palette` | `default` | `default` for the sky, or `theme` for your dashboard's colours |
 | `dev_mode` | `false` | The card always runs on the [dev card](#the-dev-card)'s simulated weather, and needs no `entity`, as the weather card's `dev_mode` |
@@ -740,26 +740,27 @@ wind_speed_unit: mph       # km/h, mph, m/s, kn or ft/s
 - **A note written by your AI** is in the card's units, and a card in units of its own keeps a note of its own.
 - **The forecast card** takes both options; the sun tracker has no temperatures.
 
-In the editor they're **Temperatures in** and **Wind in**, with **Show all settings** on.
+In the editor they're under **Units**, with **Show all settings** on.
 
 ### Larger or smaller text
 
-Each part of the card has its own size: the temperature, the time and date, the condition, the readings and the forecast. Each takes `xsmall`, `small`, `medium` (the card's own), `large` or `xlarge`, or a number for a percentage of the card's own size.
+Each part of the card has its own size: the temperature, the time and date, the condition, the readings and the forecast. Each takes a step, `xsmall`, `small`, `medium`, `large` or `xlarge`, or a number, which is an exact size in px.
 
 ```yaml
 type: custom:animated-weather-card
 entity: weather.forecast_home
 show_forecast: true
 show_clock: true
-temperature_size: large
+temperature_size: small    # a step, relative to the card's own size
 clock_size: xlarge
-condition_size: small
-readings_size: 120      # percent
-forecast_size: large
+condition_size: large
+readings_size: 20          # an exact size, in px
+forecast_size: 18
 ```
 
-- **A size is a share of the card's own.** The card's text changes with its width and with what fits, so `large` is a quarter larger than the card would make it, at any width.
-- **The card still fits its frame.** Text too large for it steps down as it always has, and lines that no longer fit step out, so the largest sizes want a larger card.
+- **A step is relative to the card's own size,** `medium`, which changes with the card's width and with what fits. `small` is 87.5% of it and `xsmall` 75%, `large` 125% and `xlarge` 150%. The big value's steps reach further down, since it's so large to start with: `small` is 75% and `xsmall` 50%.
+- **A number is an exact size in px,** from 6 to 300, as Home Assistant's own type sizes are. The card shows that text at that size at any width, and doesn't shrink it to fit, so a size too large for the frame pushes other lines out. For the forecast it's the size of the hours' figures, and the hours and days grow with them.
+- **With a step, the card still fits its frame.** Text too large for it steps down as it always has, and lines that no longer fit step out.
 - **With `hero: clock`,** `clock_size` sizes the big time and `temperature_size` the temperature beside the condition.
 - **Larger hours stand further apart,** so the row shows fewer of them.
 - **The forecast card** takes `forecast_size`. Its strip is two rows tall, so larger hours take its icons' room, and grow no further than `xlarge`.
@@ -862,7 +863,7 @@ sunset_hour: 19
 | `temperature_decimals` | `0` | `1` shows the temperature, "feels like" and the indoor temperature to one decimal, `21.5°`, in your language's format. `0` rounds them to whole degrees |
 | `temperature_unit` | your Home Assistant's | The card's temperatures: `C` or `F`, whatever Home Assistant gives them in, or `both` for Home Assistant's own with the other unit's temperature beside the big one. With it set, the big temperature says its unit, `21°C`. See [Another unit](#another-unit) |
 | `wind_speed_unit` | your Home Assistant's | The card's wind speeds and gusts: `km/h`, `mph`, `m/s`, `kn` or `ft/s` |
-| `temperature_size`, `clock_size`, `condition_size`, `readings_size`, `forecast_size` | `medium` | The size of the temperature, the time and date, the condition, the readings' values, and the forecast's hours, figures and days: `xsmall`, `small`, `medium`, `large`, `xlarge`, or a number, a percentage of the card's own size from 50 to 250. See [Larger or smaller text](#larger-or-smaller-text). The wall, the nightstand and the view on tap size their text by their frame |
+| `temperature_size`, `clock_size`, `condition_size`, `readings_size`, `forecast_size` | `medium` | The size of the temperature, the time and date, the condition, the readings' values, and the forecast's hours, figures and days. A step relative to the card's own size (`xsmall`, `small`, `medium`, `large`, `xlarge`), or a number for an exact size in px, 6 to 300. See [Larger or smaller text](#larger-or-smaller-text). The wall, the nightstand and the view on tap size their text by their frame |
 | `show_location` | `true` | Show the location name |
 | `show_attributes` | `true` | Show the readings' row |
 | `readings` | humidity, wind, pressure, sun | The readings, in order: a type, or a type with its `entity`. See [The readings](#the-readings) and [A reading](#a-reading) |

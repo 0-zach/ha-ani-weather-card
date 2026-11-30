@@ -202,8 +202,8 @@ const CARD_CSS = `
 .compact-meta > .awc-date:not(:empty) { margin-right: 8px; }
 .awc-place[hidden] { display: none; }
 /* clock_size (text-size.ts): the time and the date at their own size, on a line as tall as they need */
-.location > :is(.awc-clock, .awc-date), .compact-meta > :is(.awc-clock, .awc-date) { font-size: calc(1em * var(--awc-ts-clock, 1)); }
-.animated-weather-card:not([data-fc-view]) .location:has(> :is(.awc-clock, .awc-date):not(:empty)) { line-height: calc(20px * max(1, var(--awc-ts-clock, 1))); }
+.location > :is(.awc-clock, .awc-date), .compact-meta > :is(.awc-clock, .awc-date) { font-size: var(--awc-px-clock, calc(1em * var(--awc-ts-clock, 1))); }
+.animated-weather-card:not([data-fc-view]) .location:has(> :is(.awc-clock, .awc-date):not(:empty)) { line-height: max(calc(20px * max(1, var(--awc-ts-clock, 1))), var(--awc-lh-clock, 0px)); }
 .awc-time { position: relative; display: inline-block; white-space: nowrap; vertical-align: baseline; }
 .awc-time > i, .awc-old > i, .awc-new > i { font-style: normal; }
 .awc-old { position: absolute; top: 0; white-space: nowrap; pointer-events: none; }
@@ -245,9 +245,9 @@ const CARD_CSS = `
 /* ── The condition's line: H and L beside it, stopped where even full-strength text meets the light ── */
 .awc-desc-row {
   display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; margin-top: 8px; min-width: 0; white-space: nowrap;
-  max-width: calc(74cqi - var(--awc-pad)); height: calc(22px * max(var(--awc-ts-cond, 1), var(--awc-ts-lead, 1))); overflow: hidden;
+  max-width: calc(74cqi - var(--awc-pad)); height: max(calc(22px * max(var(--awc-ts-cond, 1), var(--awc-ts-lead, 1))), var(--awc-lh-cond, 0px), var(--awc-lh-lead, 0px)); overflow: hidden;
 }
-@container awc (min-width: 460px) { .awc-desc-row { height: calc(24px * max(var(--awc-ts-cond, 1), var(--awc-ts-lead, 1))); } }
+@container awc (min-width: 460px) { .awc-desc-row { height: max(calc(24px * max(var(--awc-ts-cond, 1), var(--awc-ts-lead, 1))), var(--awc-lh-cond, 0px), var(--awc-lh-lead, 0px)); } }
 @container awc (min-width: 640px) { .awc-desc-row { max-width: none; } }
 .awc-desc-row > .weather-desc { margin-top: 0 !important; }
 .animated-weather-card:is([data-height="short"], [data-height="tight"], [data-height="snug"], [data-height="close"]) .awc-desc-row { margin-top: 4px; }
