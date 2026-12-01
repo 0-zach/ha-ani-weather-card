@@ -552,10 +552,10 @@ const formatReading = (row, value = station.readings[row.id]) => Number(value).t
 
 readingsEl.innerHTML = `
     <div class="reading-group" role="group" aria-labelledby="group-forecast">
-        <h3 id="group-forecast">Forecast</h3>
+        <h4 id="group-forecast">Forecast</h4>
         <div class="reading reading-forecast" data-id="forecast">
             <span class="reading-dot" aria-hidden="true"></span>
-            <span class="reading-name"><span class="reading-label">Weather</span><span class="reading-entity">weather.forecast_home</span></span>
+            <span class="reading-name"><span class="reading-label">Weather</span><span class="reading-entity">weather.<wbr>forecast_<wbr>home</span></span>
             <div class="forecast-picker" role="radiogroup" aria-label="Forecast">${FORECASTS.map(id => `
                 <label class="forecast-option">
                     <input type="radio" name="forecast" value="${id}"${id === station.condition ? ' checked' : ''}>
@@ -565,10 +565,10 @@ readingsEl.innerHTML = `
         </div>
     </div>${['Outside', 'Indoors'].map(group => `
     <div class="reading-group" role="group" aria-labelledby="group-${group.toLowerCase()}">
-        <h3 id="group-${group.toLowerCase()}">${group}</h3>${STATION.filter(row => row.group === group).map(row => `
+        <h4 id="group-${group.toLowerCase()}">${group}</h4>${STATION.filter(row => row.group === group).map(row => `
         <div class="reading" data-id="${row.id}">
             <span class="reading-dot" aria-hidden="true"></span>
-            <span class="reading-name"><span class="reading-label">${row.label}</span><span class="reading-entity">${row.entity}</span></span>
+            <span class="reading-name"><span class="reading-label">${row.label}</span><span class="reading-entity">${row.entity.replace(/([._])/g, '$1<wbr>')}</span></span>
             <span class="reading-value"><span class="reading-number">${formatReading(row)}</span><span class="reading-unit">${row.shown ?? row.unit}</span></span>
             <span class="steppers">${row.step ? `
                 <button type="button" class="stepper" data-step="-1" aria-label="Lower the ${group.toLowerCase()} ${row.label.toLowerCase()}">${svgIcon('mdi:minus')}</button>
@@ -576,6 +576,23 @@ readingsEl.innerHTML = `
             </span>
         </div>`).join('')}
     </div>`).join('')}`;
+
+/** A long list opens on its first rows: a button under it shows the rest (the list's CSS says which rows wait). */
+function foldRest(list, more, fewer) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'more-toggle';
+    button.setAttribute('aria-expanded', 'false');
+    button.innerHTML = `<span class="more-label">${more}</span><span class="code-toggle-icon" aria-hidden="true">${svgIcon('mdi:chevron-down')}</span>`;
+    button.addEventListener('click', () => {
+        const open = !list.hasAttribute('data-all');
+        list.toggleAttribute('data-all', open);
+        button.setAttribute('aria-expanded', String(open));
+        button.querySelector('.more-label').textContent = open ? fewer : more;
+    });
+    list.append(button);
+}
+foldRest(readingsEl, `All ${STATION.length + 1} readings`, 'Fewer readings');
 
 function nameForecastOptions() {
     for (const id of FORECASTS) {
@@ -2206,7 +2223,8 @@ document.fonts?.ready.then(placeScrubber);
 placeThumb();
 
 // ── Controls ───────────────────────────────────────────────────────────
-form.addEventListener('change', (event) => {
+// On the hero, not its form: the palette stands under the card, outside the form
+$('#sky').addEventListener('change', (event) => {
     const input = event.target;
     const { name, value } = input;
     const segmented = input.closest('.segmented');
@@ -2588,13 +2606,14 @@ palettesEl.innerHTML = PALETTES.map((palette) => {
 }).join('');
 paintsEl.innerHTML = ['Skies', 'Details'].map(group => `
     <div class="paint-group" role="group" aria-labelledby="paint-${group.toLowerCase()}">
-        <h3 id="paint-${group.toLowerCase()}">${group}</h3>${PAINTS.filter(row => row.group === group).map(row => `
+        <h4 id="paint-${group.toLowerCase()}">${group}</h4>${PAINTS.filter(row => row.group === group).map(row => `
         <label class="paint-row" data-id="${row.id}">
             <span class="swatch"><input type="color" aria-label="${row.label}"></span>
             <span class="paint-name">${row.label}</span>
             <span class="paint-hex"></span>
         </label>`).join('')}
     </div>`).join('');
+foldRest(paintsEl, `All ${PAINTS.length} colours`, 'Fewer colours');
 
 /** Draw every paint where its colour is, and the palette they add up to, if any. */
 function drawPaint() {
@@ -2999,13 +3018,198 @@ drawSeasons();
 // cloudy sky shows meanwhile, and stays if your location doesn't arrive
 goLive();
 
-// On a phone, a stuck card gets a band of the room behind it
-const stuck = new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-        entry.target.classList.toggle('is-stuck', entry.isIntersecting && entry.intersectionRatio < 1 && entry.boundingClientRect.top <= 0);
+// ── Make it yours: one panel at a time, under its rail of tabs ─────────
+// Each panel is a section of its own with its own card. A hidden panel has
+// no size, so its card is set up when its tab is first picked (a lab's own
+// observer does it as it comes into view; the station's card is refitted).
+const tabsEl = $('#yours-tabs');
+const tabs = [...tabsEl.querySelectorAll('.tab')];
+const panelOf = (tab) => document.getElementById(tab.getAttribute('aria-controls'));
+const tabsThumb = tabsEl.querySelector('.tabs-thumb');
+function placeTabsThumb() {
+    const tab = tabs.find(t => t.getAttribute('aria-selected') === 'true');
+    if (!tab?.offsetWidth) return;
+    tabsThumb.style.setProperty('--x', `${tab.offsetLeft}px`);
+    tabsThumb.style.setProperty('--w', `${tab.offsetWidth}px`);
+}
+/**
+ * Bring a place on the page to the top of the view, under the bar. Cards between here and there are set up as they
+ * come near and change the page's height, so the place is checked again as they settle, until the visitor scrolls.
+ */
+let landing = 0;
+function land(target, smooth = false) {
+    const run = ++landing;
+    const off = () => target.getBoundingClientRect().top - parseFloat(getComputedStyle(target).scrollMarginTop || 0);
+    // A long way is a jump: a glide over several screens of cards being set up never arrives
+    const far = Math.abs(off()) > 1.5 * innerHeight;
+    target.scrollIntoView({ behavior: smooth && !far && !reduceMotion ? 'smooth' : 'instant', block: 'start' });
+    const stop = () => { landing++; };
+    for (const type of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(type, stop, { once: true, passive: true });
+    for (const ms of [450, 900, 1600, 2400]) {
+        setTimeout(() => {
+            if (run === landing && Math.abs(off()) > 2) target.scrollIntoView({ behavior: 'instant', block: 'start' });
+        }, ms);
     }
-}, { threshold: [0, 1], rootMargin: '-1px 0px 0px 0px' });
-stuck.observe(stage);
-stuck.observe(stationStage);
-stuck.observe(tuneLab.stage);
-stuck.observe(paintLab.stage);
+}
+
+/** Show a panel. From a hand on the rail, the page keeps its place unless the panel's top has gone under the rail. */
+function showTab(id, { arrive = true } = {}) {
+    const tab = tabs.find(t => t.getAttribute('aria-controls') === id);
+    if (!tab) return false;
+    const was = tabs.find(t => t.getAttribute('aria-selected') === 'true');
+    if (was === tab) return true;
+    for (const other of tabs) {
+        const on = other === tab;
+        other.setAttribute('aria-selected', String(on));
+        other.tabIndex = on ? 0 : -1;
+        panelOf(other).hidden = !on;
+    }
+    placeTabsThumb();
+    const panel = panelOf(tab);
+    if (arrive && !reduceMotion) {
+        panel.classList.add('is-arriving');
+        setTimeout(() => panel.classList.remove('is-arriving'), 320);
+    }
+    // The panel above was taller or shorter: bring this one's top back under the rail if it left the view
+    const top = panel.getBoundingClientRect().top;
+    if (top < tabsEl.getBoundingClientRect().bottom || top > innerHeight * 0.6) land(panel);
+    if (id === 'station') requestAnimationFrame(() => { placeStationLight(); placeRings(); });
+    catchUp();
+    return true;
+}
+tabsEl.addEventListener('click', (event) => {
+    const tab = event.target.closest('.tab');
+    if (!tab) return;
+    showTab(tab.getAttribute('aria-controls'));
+    // The address names the panel, so it can be shared
+    history.replaceState(null, '', `#${tab.getAttribute('aria-controls')}`);
+});
+// Arrows move along the rail and pick as they go, as a tablist does
+tabsEl.addEventListener('keydown', (event) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    const edge = { Home: 0, End: tabs.length - 1 }[event.key];
+    if (step === undefined && edge === undefined) return;
+    event.preventDefault();
+    const next = tabs[edge ?? (tabs.indexOf(document.activeElement) + step + tabs.length) % tabs.length];
+    showTab(next.getAttribute('aria-controls'), { arrive: false });
+    next.focus();
+});
+new ResizeObserver(placeTabsThumb).observe(tabsEl);
+document.fonts?.ready.then(placeTabsThumb);
+placeTabsThumb();
+requestAnimationFrame(() => tabsEl.classList.add('is-ready'));
+
+// ── The way around: the bar, where you are, the index, and links into a tab ──
+const topbar = document.querySelector('.topbar');
+const barHeight = () => topbar.querySelector('.topbar-inner').getBoundingClientRect().bottom;
+const spyLinks = [...document.querySelectorAll('.topnav a[data-spy]')];
+const chapters = spyLinks.map(link => document.getElementById(link.dataset.spy));
+const indexHere = $('#index-here');
+const tabsBar = document.querySelector('.tabs-bar');
+const yoursBody = document.querySelector('.yours-body');
+let chapterNow = null;
+function spy() {
+    topbar.classList.toggle('is-scrolled', scrollY > 8);
+    // The tabs leave with their chapter: gone once the next one holds most of the view
+    tabsBar.classList.toggle('is-past', yoursBody.getBoundingClientRect().bottom < innerHeight * 0.55);
+    // The chapter whose opening has passed the upper third of the view; the last one once the page has run out
+    const line = innerHeight * 0.35;
+    let here = chapters[0];
+    for (const chapter of chapters) if (chapter.getBoundingClientRect().top <= line) here = chapter;
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) here = chapters.at(-1);
+    if (here === chapterNow) return;
+    chapterNow = here;
+    for (const link of spyLinks) {
+        if (link.dataset.spy === here.id) {
+            link.setAttribute('aria-current', 'true');
+            indexHere.textContent = link.textContent;
+        } else link.removeAttribute('aria-current');
+    }
+}
+let spying = 0;
+const spySoon = () => { spying ||= requestAnimationFrame(() => { spying = 0; spy(); }); };
+addEventListener('scroll', spySoon, { passive: true });
+addEventListener('resize', spySoon);
+spy();
+
+const indexButton = $('#index-button');
+const indexEl = $('#index');
+indexButton.querySelector('.index-chevron').innerHTML = svgIcon('mdi:chevron-down');
+let indexClosing = 0;
+let indexAt = 0;
+function openIndex(open, { focus = false } = {}) {
+    if (open === (indexButton.getAttribute('aria-expanded') === 'true')) return;
+    indexAt = scrollY;
+    indexButton.setAttribute('aria-expanded', String(open));
+    clearTimeout(indexClosing);
+    if (open) {
+        indexEl.hidden = false;
+        void indexEl.offsetWidth;
+        indexEl.dataset.open = '';
+    } else {
+        delete indexEl.dataset.open;
+        indexClosing = setTimeout(() => { indexEl.hidden = true; }, reduceMotion ? 0 : 150);
+        if (focus) indexButton.focus();
+    }
+}
+indexButton.addEventListener('click', () => openIndex(indexButton.getAttribute('aria-expanded') !== 'true'));
+addEventListener('keydown', (event) => { if (event.key === 'Escape') openIndex(false, { focus: indexEl.contains(document.activeElement) }); });
+addEventListener('pointerdown', (event) => { if (!indexEl.contains(event.target) && !indexButton.contains(event.target)) openIndex(false); });
+// The page moving under it closes it: it belongs to where it was opened
+addEventListener('scroll', () => { if (Math.abs(scrollY - indexAt) > 48) openIndex(false); }, { passive: true });
+
+/** Go to a place on the page by its id: a panel's tab is picked first, and anything inside a panel brings its tab. */
+function goTo(id, { smooth = false } = {}) {
+    const target = id && document.getElementById(id);
+    if (!target) return false;
+    const panel = target.closest('.yours-panel');
+    if (panel) showTab(panel.id, { arrive: false });
+    land(target, smooth);
+    return true;
+}
+/** An index entry can also set the page up: the aurora's key, a layout's chip. */
+function pick(spec) {
+    const [name, value] = spec.split(':');
+    const input = document.querySelector(`input[name="${name}"][value="${value}"]`);
+    if (!input || input.checked) return;
+    input.checked = true;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+document.addEventListener('click', (event) => {
+    const link = event.target.closest('a[href^="#"]');
+    if (!link || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    const id = link.getAttribute('href').slice(1);
+    if (!goTo(id, { smooth: true })) return;
+    event.preventDefault();
+    history.pushState(null, '', `#${id}`);
+    if (indexEl.contains(link)) openIndex(false);
+    if (link.dataset.pick) pick(link.dataset.pick);
+});
+addEventListener('hashchange', () => goTo(location.hash.slice(1)));
+addEventListener('popstate', () => goTo(location.hash.slice(1)));
+// A link that names a hidden panel lands nowhere on its own: pick its tab, then go there once the page has its heights
+if (location.hash.length > 1) {
+    goTo(location.hash.slice(1));
+    addEventListener('load', () => setTimeout(() => goTo(location.hash.slice(1)), 300), { once: true });
+}
+
+// On a phone, a stuck card gets a band of the room behind it. A card sticks under the bar, and under the tabs
+// where it has them.
+const stickTop = (el) => parseFloat(getComputedStyle(el).top) || 0;
+function watchStuck(el, always = false) {
+    let frame = 0;
+    const check = () => {
+        frame ||= requestAnimationFrame(() => {
+            frame = 0;
+            const sticks = (always || onPhone()) && getComputedStyle(el).position === 'sticky';
+            const box = el.getBoundingClientRect();
+            el.classList.toggle('is-stuck', sticks && box.height > 0 && box.top <= stickTop(el) + 1 && scrollY > 0);
+        });
+    };
+    addEventListener('scroll', check, { passive: true });
+    addEventListener('resize', check);
+    check();
+}
+for (const el of [stage, stationStage, tuneLab.stage, paintLab.stage]) watchStuck(el);
+// The tabs' rail, at any width: the wall's colour behind it once a panel runs under it
+watchStuck(document.querySelector('.tabs-bar'), true);

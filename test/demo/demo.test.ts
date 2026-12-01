@@ -909,6 +909,48 @@ describe('the demo build', () => {
     });
 });
 
+describe('the demo page', () => {
+    const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf8');
+    const page = read('demo/index.html');
+    const ids = new Set([...page.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]));
+
+    it('links only to places it has', () => {
+        for (const [, target] of page.matchAll(/href="#([^"]+)"/g)) expect(ids, `#${target}`).toContain(target);
+        for (const [, target] of page.matchAll(/aria-controls="([^"]+)"/g)) expect(ids, target).toContain(target);
+    });
+
+    it('names a chapter in the top bar for each one on the page, in order', () => {
+        const chapters = [...page.matchAll(/<header class="chapter-head" id="([^"]+)">/g)].map(m => m[1]);
+        const bar = page.match(/<nav class="topnav"[\s\S]*?<\/nav>/)![0];
+        expect([...bar.matchAll(/data-spy="([^"]+)"/g)].map(m => m[1])).toEqual(['sky', ...chapters]);
+        for (const [, href, spy] of bar.matchAll(/href="#([^"]+)" data-spy="([^"]+)"/g)) expect(href).toBe(spy);
+    });
+
+    it('gives each tab a panel, with one shown to start', () => {
+        const tabs = [...page.matchAll(/<button type="button" class="tab" role="tab" id="tab-([a-z]+)" aria-controls="([a-z]+)" aria-selected="(true|false)"/g)];
+        const panels = [...page.matchAll(/<section class="[^"]*yours-panel" id="([a-z]+)" role="tabpanel"[^>]*?( hidden)?>/g)];
+        expect(tabs.map(m => m[2])).toEqual(panels.map(m => m[1]));
+        for (const [, id, controls] of tabs) expect(id).toBe(controls);
+        expect(tabs.filter(m => m[3] === 'true')).toHaveLength(1);
+        expect(panels.map(m => !m[2])).toEqual(tabs.map(m => m[3] === 'true'));
+    });
+
+    it('sets the page up from the index only with choices the page has', () => {
+        const picks = [...page.matchAll(/data-pick="([a-z-]+):([a-z-]+)"/g)].map(m => [m[1], m[2]]);
+        expect(picks.length).toBeGreaterThan(0);
+        const script = read('demo/demo.js');
+        for (const [name, value] of picks) {
+            expect(script, name).toContain(`name="${name}"`);
+            if (name === 'layout-preset') expect(DEMO_PRESETS.map((p: { id: string }) => p.id)).toContain(value);
+            else expect(script).toContain(`name="${name}" value="${value}"`);
+        }
+    });
+
+    it('keeps to the voice: no em dashes', () => {
+        expect(page).not.toContain('—');
+    });
+});
+
 describe('the mark', () => {
     const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf8');
     const pages = ['demo/index.html', 'demo/setup/index.html'].map(read);
