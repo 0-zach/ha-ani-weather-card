@@ -46,7 +46,7 @@ Turn on `show_forecast` and the card adds today's high and low, a line on what t
 
 The download includes a second card, just for the sun. It shows the sun's path across the day, with the next sunrise or sunset as the headline. Below are first light, last light, solar noon, the length of the day and the moon phase. Its sky follows the sun in the same palette as the weather card. The path is lit as far as the sun has come, with the way ahead quieter, and the sun's light breathes: round and gold when it's high, wider, warmer and quieter near the horizon. South of the equator, the sun crosses it from right to left, as it crosses your sky.
 
-![The sun tracker in the late afternoon and after dark: the sunset 1m 19s earlier than yesterday's, the sunrise 1m 44s later, the day 3m 3s shorter, and the moon at its first quarter](docs/images/tracker.webp)
+![The sun tracker in the late afternoon and after dark: the path lit as far as the sun has come, the sunset 2m 22s earlier than yesterday's, the sunrise 1m 40s later, the day 4m 2s shorter, and the moon at its first quarter](docs/images/tracker.webp)
 
 ## Better together.
 
@@ -73,6 +73,12 @@ Connect the [Flightradar24 integration](https://github.com/AlexandrErohin/home-a
 
 ![A Boeing 787 crossing a clear afternoon sky, and a 747 crossing a clear night under a half moon, shown by its lights](docs/images/planes.webp)
 
+## Dressed for the season.
+
+Turn the seasons on and the card follows the calendar where it is. Through December, fairy lights hang along its top edge, lit from dusk to dawn, snow banks up along its foot while it really snows, and now and then a sleigh crosses the moon. On New Year's Eve there are fireworks as each hour of the evening starts, and a quarter of an hour of them from midnight. Halloween brings lanterns, bats and a witch, the meteor showers their shooting stars, your country's day its fireworks, and midsummer its fireflies. They're off until you turn them on, and all of them stay behind the numbers.
+
+![Three weather cards with the seasons on: fairy lights and settled snow on a snowy December night, a sleigh crossing a full moon on Christmas Eve under the lights and one bright star, and New Year's fireworks beside a half moon](docs/images/seasons.webp)
+
 ## At home in any theme.
 
 Prefer your dashboard's own look? The theme palette drops the sky and draws the weather in your theme's colours, light or dark. Or keep the sky and recolour it: pick per-condition colours in the editor, or define whole gradients in your theme.
@@ -87,7 +93,7 @@ Prefer your dashboard's own look? The theme palette drops the sky and draws the 
 - **Rests when unseen.** Motion pauses while the tab is hidden or the card is scrolled out of view. It can also pause while the window is in the background.
 - **Respects reduced motion.** If reduced motion is on in your system settings, the sky stays still: the same colour and light, with no moving weather. The sun stays, and so do a clear night's moon and stars, which don't twinkle.
 - **Readable in every sky.** Text sits above the weather, and every built-in sky is tested to meet WCAG AA contrast for the card's text. Screen readers hear temperature and condition changes, and decorative layers are hidden from them.
-- **Light to load.** The card is about 104 KB gzipped, with GSAP, its animation library, inside, so it moves without internet access. The visual editor, the forecast, the note writer, the planes and the dev card load only when they're needed.
+- **Light to load.** The card is about 114 KB gzipped, with GSAP, its animation library, inside, so it moves without internet access. The visual editor, the forecast, the note writer, the planes, the seasons, WebGL and the dev card load only when they're needed.
 - **Set up visually.** Every weather card option is in the visual editor. YAML is there when you want it.
 
 ## Built with AI.

@@ -523,6 +523,21 @@ seasonal: auto</code></pre>
                     <p>Set <code>seasonal: christmas</code>, <code>new_year</code>, <code>halloween</code>, <code>meteors</code>, <code>national_day</code>, <code>lanterns</code> or <code>fireflies</code> to show a season whatever the date, which is also how to try one out. Set <code>seasonal_lights_style: multi</code> for a string of colours in place of the warm white. The sleigh, the witch and the fireworks need a night sky that could show them, so there are none by day, in fog, in a storm or in heavy rain. Try each on the <a href="../#seasons">demo</a>.</p>
                     <p>The aurora is apart from the seasons, since it's real: with Home Assistant's <a href="https://www.home-assistant.io/integrations/aurora/">Aurora integration</a>, give the card its sensor as <code>aurora_entity</code>, and a clear night shows the aurora while there's a chance of seeing it where you are.</p>
 
+                    <h3 id="units">Units and text size</h3>
+                    <p>The weather card and the forecast card show Home Assistant's units unless you give a card its own, under <b>Units</b> in the editor: <code>temperature_unit</code> (<code>C</code>, <code>F</code>, or <code>both</code>, which puts the other unit's temperature before the condition) and <code>wind_speed_unit</code> (<code>km/h</code>, <code>mph</code>, <code>m/s</code>, <code>kn</code>, <code>ft/s</code>). The text has sizes too, under <b>Text size</b>: <code>temperature_size</code>, <code>clock_size</code>, <code>condition_size</code>, <code>readings_size</code> and <code>forecast_size</code> each take a step relative to the card's own size, from <code>xsmall</code> to <code>xlarge</code>, or a number for an exact size in px.</p>
+                    <div class="code" data-lang="yaml">
+                        <div class="code-bar"><span class="code-name">Card YAML</span><button type="button" class="copy"><span class="copy-icon" aria-hidden="true"></span><span class="copy-label">Copy</span></button></div>
+                        <pre><code>type: custom:animated-weather-card
+entity: weather.forecast_home
+sun_entity: sun.sun
+temperature_unit: both
+wind_speed_unit: mph
+temperature_size: large</code></pre>
+                    </div>
+
+                    <h3 id="webgl">WebGL</h3>
+                    <p>Rain, snow, sleet and hail can be drawn with WebGL, which is experimental: turn on <b>WebGL (experimental)</b> under <b>Sky and motion</b>, or set <code>use_webgl: true</code>. The card draws them the standard way where WebGL isn't available.</p>
+
                     <h3 id="theme">Your theme</h3>
                     <p>The theme palette drops the sky and draws the weather in your dashboard's own colours, light or dark. The temperature and the rain take your theme's accent colour; set <code>temperature_color</code> and <code>rain_color</code> under <code>custom_colors</code> to keep them white, or any colour.</p>
                     <div class="code" data-lang="yaml">
