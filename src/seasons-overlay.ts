@@ -481,7 +481,7 @@ const CSS = `
   80% { transform: skewX(calc(var(--awc-sway, 0deg) * 0.08)); }
 }
 
-/* Settled snow: a cap on each socket, a crescent in each swag and a drift along the card's foot. It has volume, so
+/* Settled snow: a drift along the card's foot. It has volume, so
    it grows from the bottom while it snows and sinks as it melts; it never fades in */
 .awc-seasons { --awc-snow-hi: #ffffff; --awc-snow-lo: #cdd9ec; --awc-snow-back: rgba(214, 225, 242, 0.55); }
 .animated-weather-card[data-phase="night"] .awc-seasons { --awc-snow-hi: #e3ebf8; --awc-snow-lo: #b4c0d4; --awc-snow-back: rgba(180, 192, 212, 0.5); }
@@ -492,11 +492,6 @@ const CSS = `
 .awc-seasons[data-snowing] .awc-drift-back { transition: transform 120s cubic-bezier(0.2, 0.7, 0.3, 1); }
 .awc-seasons[data-snowing] .awc-drift-front { transition: transform 140s cubic-bezier(0.2, 0.7, 0.3, 1) 40s; }
 .awc-seasons[data-still] .awc-snow { transition: none; }
-.awc-cap {
-  position: absolute; left: 50%; top: calc(-1.7px * var(--awc-k, 1)); width: calc(4.8px * var(--awc-k, 1)); height: calc(2.1px * var(--awc-k, 1)); margin-left: calc(-2.4px * var(--awc-k, 1));
-  border-radius: 50% 50% 0 0 / 100% 100% 0 0; background: linear-gradient(var(--awc-snow-hi), var(--awc-snow-lo));
-}
-.awc-crescent { position: absolute; top: 0; left: 0; display: block; overflow: visible; fill: url(#awc-drift-shade) var(--awc-snow-hi); }
 .awc-drift { position: absolute; left: 0; bottom: 0; display: block; }
 .awc-drift-back { fill: var(--awc-snow-back); }
 .awc-drift-front path + path { fill: none; stroke: var(--awc-snow-hi); stroke-width: 0.5; stroke-opacity: 0.35; }
@@ -535,14 +530,15 @@ const CSS = `
 @keyframes awc-lantern-flame { 0% { opacity: 0.8; } 22% { opacity: 1; } 47% { opacity: 0.86; } 71% { opacity: 0.97; } 100% { opacity: 0.78; } }
 .awc-seasons[data-still] .awc-skylantern i { animation: none; }
 
-/* Fireflies: each drifts about its own place and flashes on its own beat, a quick rise and a slower fall */
+/* Fireflies: each drifts about its own place and flashes on its own beat, a quick rise and a slower fall, in a
+   firefly's yellow-green, so none reads as one of the stars */
 .awc-fireflies { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity 3s ease; }
 .awc-fireflies[data-on] { opacity: 1; }
 .awc-firefly { position: absolute; width: 0; height: 0; animation: awc-firefly-x var(--awc-dx-s, 9s) ease-in-out infinite alternate; animation-delay: var(--awc-dd, 0s); }
 .awc-firefly i { position: absolute; display: block; }
 .awc-firefly-y { left: 0; top: 0; animation: awc-firefly-y var(--awc-dy-s, 7s) ease-in-out infinite alternate; animation-delay: var(--awc-dd, 0s); }
-.awc-firefly-light { left: 0; top: 0; width: calc(7px * var(--awc-fk, 1)); height: calc(7px * var(--awc-fk, 1)); margin: calc(-3.5px * var(--awc-fk, 1)) 0 0 calc(-3.5px * var(--awc-fk, 1)); border-radius: 50%; opacity: 0;
-  background: radial-gradient(circle, #fbffd8 0%, #e6f28a 16%, rgba(214, 240, 110, 0.32) 30%, rgba(214, 240, 110, 0.1) 55%, transparent 72%);
+.awc-firefly-light { left: 0; top: 0; width: calc(9px * var(--awc-fk, 1)); height: calc(9px * var(--awc-fk, 1)); margin: calc(-4.5px * var(--awc-fk, 1)) 0 0 calc(-4.5px * var(--awc-fk, 1)); border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, #f1ffc4 0%, #b6f23e 14%, rgba(132, 226, 48, 0.45) 30%, rgba(110, 214, 50, 0.14) 56%, transparent 72%);
   animation: var(--awc-fn, awc-firefly-flash-6) var(--awc-fs, 6s) linear infinite; animation-delay: var(--awc-fd, 0s); }
 .awc-firefly-z { left: 0; top: 0; animation: awc-firefly-z var(--awc-dz-s, 3.4s) ease-in-out infinite alternate; }
 @keyframes awc-firefly-z { from { transform: translate(-3px, 1.5px); } to { transform: translate(3px, -1.5px); } }
@@ -959,7 +955,7 @@ class Overlay implements SeasonsOverlay {
         this.strung = made;
         lights.textContent = '';
         if (!width) return;
-        lights.innerHTML = (strung ? stringLights(width, snow, palette, !christmas) : '') + (snow ? snowDrift(width) : '');
+        lights.innerHTML = (strung ? stringLights(width, palette, !christmas) : '') + (snow ? snowDrift(width) : '');
         this.veilStars();
     }
 
@@ -2234,11 +2230,10 @@ class Overlay implements SeasonsOverlay {
 
 /**
  * A string of lights across a width: the wire in swags of their own widths, hung just inside the card's corners, a
- * bulb about every 21 px, each hanging a little off true. With `snow`, a cap on each socket and a crescent of snow
- * lying in each swag. With a `palette`, each bulb takes one of its colours, never the same as the one before it where
+ * bulb about every 21 px, each hanging a little off true. With a `palette`, each bulb takes one of its colours, never the same as the one before it where
  * there's more than one
  */
-export function stringLights(width: number, snow = false, palette?: readonly BulbColor[], lantern = false): string {
+export function stringLights(width: number, palette?: readonly BulbColor[], lantern = false): string {
     const k = lightsScale(width);
     const inset = END_INSET_PX * k;
     const usable = Math.max(SWAG_MIN_PX, width - inset * 2);
@@ -2264,18 +2259,6 @@ export function stringLights(width: number, snow = false, palette?: readonly Bul
         const wire = `M0 ${top.toFixed(1)}Q${(w / 2).toFixed(1)} ${(top + sag * 2).toFixed(1)} ${w.toFixed(1)} ${top.toFixed(1)}`;
         const drop = (t: number) => top + 4 * sag * t * (1 - t);
         let inner = `<svg class="awc-wire" width="${w.toFixed(1)}" height="${(top + sag + 2).toFixed(1)}" aria-hidden="true"><path d="${wire}"/><path transform="translate(0 -0.5)" d="${wire}"/><circle cx="0" cy="${top.toFixed(1)}" r="0.9"/><circle cx="${w.toFixed(1)}" cy="${top.toFixed(1)}" r="0.9"/></svg>`;
-        if (snow) {
-            // Snow lies in the swag's belly: along the wire and back over it, thickest in the middle
-            let over = '';
-            let under = '';
-            for (let i = 0; i <= 6; i++) {
-                const t = 0.2 + i * 0.1;
-                const px = (t * w).toFixed(1);
-                under += `${i ? 'L' : 'M'}${px} ${drop(t).toFixed(1)}`;
-                over = `L${px} ${(drop(t) - 2.4 * k * Math.sin(Math.PI * i / 6)).toFixed(1)}` + over;
-            }
-            inner += `<svg class="awc-crescent awc-snow" width="${w.toFixed(1)}" height="${(top + sag).toFixed(1)}" aria-hidden="true"><path d="${under}${over}z"/></svg>`;
-        }
         const count = Math.max(2, Math.round(w / gap));
         for (let b = 0; b < count; b++) {
             // Lanterns hang less evenly than a string of bulbs, and no two are quite one size
@@ -2291,7 +2274,7 @@ export function stringLights(width: number, snow = false, palette?: readonly Bul
             }
             inner += `<span class="awc-bulb${lantern ? ' awc-globe' : ''}${colour ? ' awc-dyed' : ''}${blink ? ' awc-blink' : ''}" style="left:${bx.toFixed(1)}px;top:${drop(bx / w).toFixed(1)}px;--awc-tilt:${tilt.toFixed(1)}deg;${size}${colour}`
                 + `--awc-amp:${(0.7 + seeded(n * 13 + 1) * 0.45).toFixed(2)};--awc-gs:${(5.8 + seeded(n * 17 + 2) * 1.6).toFixed(1)}s;--awc-gd:${((seeded(n * 19 + 4) - 0.5) * 0.5).toFixed(2)}s;`
-                + `--awc-tw:${(blink ? (lantern ? 2.5 + f * 2 : 6 + f * 8) : 5 + f * 4).toFixed(1)}s;--awc-twd:${(-f * 9).toFixed(1)}s"><i class="awc-glass"></i><i class="awc-lit"></i>${snow ? '<i class="awc-cap awc-snow"></i>' : ''}</span>`;
+                + `--awc-tw:${(blink ? (lantern ? 2.5 + f * 2 : 6 + f * 8) : 5 + f * 4).toFixed(1)}s;--awc-twd:${(-f * 9).toFixed(1)}s"><i class="awc-glass"></i><i class="awc-lit"></i></span>`;
             n++;
         }
         // A gust travels along the string: each swag leans a moment after the one before it

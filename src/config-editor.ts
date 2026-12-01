@@ -319,7 +319,7 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
           ${drawer('seasons', 'Seasons', [
             row('seasonal', select('seasonal', 'Seasonal effects', 'Off unless you turn them on. Follow the calendar shows each season on its own days, where the card is: Christmas, Halloween, the new year, the meteor showers, your country\'s day, Lunar New Year and Diwali, and midsummer\'s fireflies')),
             row('seasonal_lights', select('seasonal_lights', 'Fairy lights', 'A string along the card\'s top edge, lit from dusk to dawn: warm white at Christmas, orange at Halloween')),
-            row('seasonal_snow', sw('seasonal_snow', 'Settled snow', c.seasonal_snow !== false, 'At Christmas, while it really snows, snow gathers on the lights and along the card\'s foot, and melts after')),
+            row('seasonal_snow', sw('seasonal_snow', 'Settled snow', c.seasonal_snow !== false, 'At Christmas, while it really snows, snow gathers along the card\'s foot, and melts after')),
             row('seasonal_flyovers', sw('seasonal_flyovers', 'Fly-overs', c.seasonal_flyovers !== false, 'The sleigh at Christmas, a witch and bats at Halloween, and fireflies on a warm evening in midsummer\'s month')),
             row('seasonal_sky', sw('seasonal_sky', 'Stars, fireworks and lanterns', c.seasonal_sky !== false, 'Christmas Eve\'s star, the meteor showers\' shooting stars, fireworks on New Year\'s Eve and on your country\'s day, and sky lanterns on Lunar New Year and Diwali')),
             row('country', textField({ id: 'country', label: 'Country', value: c.country, hint: 'This card is set to another place: its two-letter country code, such as FR, for the fireworks on its national day' })),

@@ -77,7 +77,7 @@ describe('the seasons\' drawings', () => {
     it('strings colours instead with seasonal_lights_style: multi, no two neighbours alike, and warm white otherwise', () => {
         const warm = stringLights(353);
         expect(warm).not.toContain('--awc-c:');
-        const html = stringLights(353, false, LIGHT_COLORS);
+        const html = stringLights(353, LIGHT_COLORS);
         const picked = [...html.matchAll(/--awc-c:(#[0-9a-f]{6});--awc-t:(#[0-9a-f]{6});--awc-h:([\d, ]+);/g)];
         expect(picked).toHaveLength(html.match(/class="awc-bulb/g)!.length);
         const known = LIGHT_COLORS.map(c => c[0]);
@@ -221,12 +221,11 @@ describe('the seasons\' drawings', () => {
         expect(h.element.querySelector('style')!.textContent).toContain('[data-qn-night] .awc-seasons { display: none; }');
     });
 
-    it('settles snow on the wire and along the card\'s foot while it snows, and lets it melt when it stops', async () => {
+    it('settles snow along the card\'s foot, and none on the string, while it snows, and lets it melt when it stops', async () => {
         const element = start({ seasonal: 'christmas' }, ['christmas'], { sky: 'snowy' });
         const root = element.querySelector('.awc-seasons')!;
         expect(root.hasAttribute('data-snowing')).toBe(true);
-        expect(element.querySelectorAll('.awc-cap.awc-snow').length).toBe(element.querySelectorAll('.awc-bulb').length);
-        expect(element.querySelectorAll('svg.awc-crescent.awc-snow').length).toBe(element.querySelectorAll('.awc-swag').length);
+        expect(element.querySelector('.awc-swag .awc-snow')).toBeNull();
         expect(element.querySelectorAll('svg.awc-drift.awc-snow')).toHaveLength(2);
         // It has volume: it grows from the bottom, and never fades in
         const css = element.querySelector('style')!.textContent!;
@@ -273,7 +272,6 @@ describe('the seasons\' drawings', () => {
         // Without the lights, the drift alone
         const element = start({ seasonal_lights: false }, ['christmas'], { sky: 'snowy' });
         expect(element.querySelector('.awc-wire')).toBeNull();
-        expect(element.querySelector('.awc-cap')).toBeNull();
         expect(element.querySelector('svg.awc-drift')).not.toBeNull();
     });
 
