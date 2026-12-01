@@ -49,7 +49,7 @@ h3 { margin: 0 0 8px; font-size: 12px; line-height: 16px; font-weight: 600; colo
 [data-off] [data-off] { opacity: 1; }
 
 /* A segmented switch: the picked option in the theme's ink */
-.seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--dc-well); }
+.seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; box-sizing: border-box; gap: 2px; padding: 2px; border-radius: 9px; background: var(--dc-well); }
 .seg button {
   border: 0; border-radius: 7px; padding: 6px 12px; background: transparent; cursor: pointer;
   font-size: 13px; line-height: 18px; font-weight: 500; white-space: nowrap;
@@ -124,6 +124,8 @@ h3 { margin: 0 0 8px; font-size: 12px; line-height: 16px; font-weight: 600; colo
 }
 .readings[open] summary::after { transform: translateY(1px) rotate(-135deg); }
 .r-hint { flex: 1; width: 0; font-size: 12px; line-height: 16px; color: var(--dc-quiet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.season-note { display: block; width: auto; margin: 8px 0 0; overflow: visible; white-space: normal; }
+.btn[hidden] { display: none; }
 .r-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 6px 18px; margin-top: 10px; }
 .reading { display: flex; align-items: center; gap: 6px; min-height: 32px; }
 .r-label { flex: 1; font-size: 13px; line-height: 18px; min-width: 0; }

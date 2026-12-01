@@ -5,9 +5,9 @@
 // over the old one. Each room is lit by its card's own sky.
 
 import {
-    AHEAD_ROWS, AWAY, CARD_ROWS, CONDITIONS, DASHBOARD, DEVICES, ENGINE, ENTITIES, HA, NOTE_FORECASTS, NOTE_VOICES, OPEN_METEO, PAINTS, PALETTES, PHASES, PRESETS, QUIET, WALL_MIN, presetYaml,
+    AHEAD_ROWS, AWAY, CARD_ROWS, CONDITIONS, DASHBOARD, DEVICES, ENGINE, ENTITIES, HA, NOTE_FORECASTS, NOTE_VOICES, OPEN_METEO, PAINTS, PALETTES, PHASES, PRESETS, QUIET, SEASONS, SEASON_LEAVES, SEASON_LIGHTS, WALL_MIN, presetYaml,
     STATION, SUN_TIMES, aheadYaml, buildHass, colorsYaml, conditionIcon, configYaml, customColors, dashboardLayout, dashboardSections, dashboardYaml,
-    engineSettings, engineYaml, forgetNotes, formatEngineValue, liveReading, minutesFor, nextFlight, noteYaml, paletteOf,
+    engineSettings, engineYaml, forgetNotes, formatEngineValue, liveReading, minutesFor, nextFlight, noteYaml, paletteOf, seasonHasLights, seasonOptions, seasonsYaml, SEASON_COLUMNS,
     phaseForHour, phaseForSun, placeName, quietOptions, rowsHeight, WEATHER_INPUTS, WEATHER_READINGS, formatWeatherInput, weatherInputs, weatherYaml,
     solarAt, solarTimes, stationStates, stationReadings, STATION_OPTIONS, sunAt, trackerYaml, trackerHass, TRACKER_COMPARE, SAMPLE_PLACE, weatherState, wmoCondition,
 } from './scene.mjs';
@@ -89,6 +89,8 @@ const state = {
     minutes: minutesFor(openedPhase),
     phase: openedPhase,
     colors: 'sky',
+    // The page's Aurora weather: the Aurora sensor says there's a chance of it
+    aurora: false,
     flights: [],
     flown: 0,
     // Your weather, once the twelfth key has found you (see goLive)
@@ -110,12 +112,13 @@ const stageLight = $('#stage-light');
 
 const hass = () => buildHass({
     conditionId: state.conditionId, phase: state.phase, sun: sunNow(state.minutes), flights: state.flights, live: state.live, sunTimes,
+    aurora: state.aurora && !state.live,
 });
 /** Home Assistant's name for a weather option at the current time of day. */
 const haName = (conditionId) => hass().formatEntityState({ state: weatherState(conditionId, state.phase) });
 
 // ── Weather ────────────────────────────────────────────────────────────
-// Your weather first, a pin, then eleven weathers. The pin is a button, not
+// Your weather first, a pin, then eleven weathers and the aurora. The pin is a button, not
 // a radio, so the arrow keys that walk the weathers never ask for your
 // location, and the day and night glyphs leave it alone. It's pressed from
 // the start: the page asks for your location as it opens, and shows the
@@ -127,7 +130,11 @@ $('#weather').innerHTML = `
     <label class="weather-option">
         <input type="radio" name="condition" value="${c.id}">
         <span class="glyph" data-condition="${c.id}"></span>
-    </label>`).join('');
+    </label>`).join('') + `
+    <label class="weather-option" title="Aurora">
+        <input type="radio" name="condition" value="aurora" aria-label="Aurora">
+        <span class="glyph" data-aurora>${svgIcon('mdi:aurora')}</span>
+    </label>`;
 
 /** Names follow the time of day: "Clear, night" after dark. The note lab's keys too. */
 function nameWeatherOptions() {
@@ -253,6 +260,7 @@ function buildScene(layout = 'regular', extra = {}) {
         entity: ENTITIES.weather,
         sun_entity: ENTITIES.sun,
         flights_entity: ENTITIES.flights,
+        aurora_entity: ENTITIES.aurora,
         flight_label: 'route',
         compact: layout === 'compact',
         color_palette: palette,
@@ -1299,7 +1307,7 @@ const dash = (() => {
             return card;
         };
         const base = { entity: ENTITIES.weather, sun_entity: ENTITIES.sun, color_palette: palette };
-        const weather = make('animated-weather-card', { type: 'custom:animated-weather-card', ...base, flights_entity: ENTITIES.flights, show_note: true });
+        const weather = make('animated-weather-card', { type: 'custom:animated-weather-card', ...base, flights_entity: ENTITIES.flights, aurora_entity: ENTITIES.aurora, show_note: true });
         const compact = make('animated-weather-card', { type: 'custom:animated-weather-card', ...base, compact: true, show_sun: false });
         const tracker = make('animated-sun-tracker-card', {
             type: 'custom:animated-sun-tracker-card', sun_entity: ENTITIES.sun, moon_entity: ENTITIES.moon,
@@ -2205,12 +2213,21 @@ form.addEventListener('change', (event) => {
     if (segmented) segmented.style.setProperty('--index', [...segmented.querySelectorAll('input')].indexOf(input));
 
     if (name === 'condition') {
-        if (!leaveLive(value)) {
+        // The aurora is a weather of its own on the page: a clear night, with the Aurora sensor saying there's a
+        // chance of it. In Home Assistant it's that sensor, over whatever the weather entity reports
+        const aurora = value === 'aurora';
+        const condition = aurora ? 'clear' : value;
+        state.aurora = aurora;
+        if (!leaveLive(condition)) {
             endLive();
-            lastCondition = value;
-            state.conditionId = value;
+            lastCondition = condition;
+            state.conditionId = condition;
             update();
             announce();
+        }
+        if (aurora) {
+            setPhase('night');
+            input.checked = true;
         }
     } else if (name === 'phase') {
         setPhase(value);
@@ -2277,11 +2294,12 @@ function createLab({ section, condition, phase = null, config = () => ({}), data
     const light = stage.querySelector('.stage-light');
     const lab = { condition, current: null, pending: null, near: false, visible: false, revealed: false, stale: true };
     // A lab with a time of its own keeps the sample's sun; the rest follow the page's
+    const own = () => (typeof phase === 'function' ? phase() : phase);
     const hassNow = () => buildHass({
         conditionId: lab.condition,
-        phase: phase ?? state.phase,
-        sun: phase ? sunAt(minutesFor(phase)) : sunNow(state.minutes),
-        sunTimes: phase ? SUN_TIMES : sunTimes,
+        phase: own() ?? state.phase,
+        sun: own() ? sunAt(minutesFor(own())) : sunNow(state.minutes),
+        sunTimes: own() ? SUN_TIMES : sunTimes,
         ...data(lab.condition),
     });
     const place = (instant = false) => { if (lab.current) lightCard(light, lab.current.weather, scenesEl, instant); };
@@ -2666,6 +2684,88 @@ voicesEl.addEventListener('change', (event) => {
 $('#note-weathers').addEventListener('change', (event) => noteLab.showWeather(event.target.value));
 copyButton($('#note-copy'), () => noteText, $('#note-yaml'));
 
+// ── The seasons: off unless asked ─────────────────────────────────────
+// A night of its own, so the sleigh, the witch and the fireworks have a sky
+// to show them at any hour of the page's clock. The season is set by name,
+// which is how a card shows one whatever the date; a new season or a new
+// string of lights is a new setup, and a new weather a live update.
+const seasonSetup = { season: 'christmas', lights: 'warm', leaves: 'autumn', weather: 'clear' };
+const seasonsLab = createLab({
+    section: $('#seasons'),
+    condition: 'clear',
+    // The seasons' night, and a windy day for the leaves
+    phase: () => (seasonSetup.season === 'leaves' ? 'day' : 'night'),
+    config: () => seasonOptions(seasonSetup.season, seasonSetup.lights),
+});
+const seasonsEl = $('#seasons-pick');
+const seasonLightsEl = $('#season-lights');
+const seasonLeavesEl = $('#season-leaves');
+const renderSeasonsYaml = snippetRenderer($('#seasons-yaml'));
+let seasonsText = '';
+
+seasonsEl.innerHTML = '<span class="segmented-thumb" aria-hidden="true"></span>' + SEASONS.map(season => `
+    <label><input type="radio" name="season" value="${season.id}"${season.id === seasonSetup.season ? ' checked' : ''}><span>${season.label}</span></label>`).join('');
+seasonLightsEl.innerHTML = '<span class="segmented-thumb" aria-hidden="true"></span>' + SEASON_LIGHTS.map(style => `
+    <label><input type="radio" name="season-lights" value="${style.id}"${style.id === seasonSetup.lights ? ' checked' : ''}><span>${style.label}</span></label>`).join('');
+seasonLeavesEl.innerHTML = '<span class="segmented-thumb" aria-hidden="true"></span>' + SEASON_LEAVES.map(time => `
+    <label><input type="radio" name="season-leaves" value="${time.id}"${time.id === seasonSetup.leaves ? ' checked' : ''}><span>${time.label}</span></label>`).join('');
+$('#season-weathers').innerHTML = ['clear', 'partlycloudy', 'snowy'].map(id => `
+    <label class="weather-option">
+        <input type="radio" name="season-weather" value="${id}"${id === 'clear' ? ' checked' : ''}>
+        <span class="glyph" data-condition="${id}"></span>
+    </label>`).join('');
+
+function drawSeasons() {
+    const index = SEASONS.findIndex(season => season.id === seasonSetup.season);
+    seasonsEl.style.setProperty('--col', index % SEASON_COLUMNS);
+    seasonsEl.style.setProperty('--row', Math.floor(index / SEASON_COLUMNS));
+    seasonLightsEl.style.setProperty('--index', SEASON_LIGHTS.findIndex(style => style.id === seasonSetup.lights));
+    $('#season-note').textContent = SEASONS[index].note;
+    seasonLeavesEl.style.setProperty('--index', SEASON_LEAVES.findIndex(time => time.id === seasonSetup.leaves));
+    // Only Christmas and Halloween string lights; the leaves have their time of year, and their own weather, the wind
+    const leaves = seasonSetup.season === 'leaves';
+    $('#season-lights-field').hidden = !seasonHasLights(seasonSetup.season);
+    $('#season-leaves-field').hidden = !leaves;
+    $('#season-weather-field').hidden = leaves;
+    seasonsText = seasonsYaml(seasonSetup.season, seasonSetup.lights);
+    renderSeasonsYaml(seasonsText);
+}
+seasonsEl.addEventListener('change', (event) => {
+    seasonSetup.season = event.target.value;
+    drawSeasons();
+    seasonsLab.showWeather(seasonSetup.season === 'leaves' ? 'windy' : seasonSetup.weather);
+    seasonsLab.mount();
+});
+seasonLeavesEl.addEventListener('change', (event) => {
+    seasonSetup.leaves = event.target.value;
+    drawSeasons();
+    holdLeaves();
+});
+/**
+ * The card takes its leaves from the date, which the page can't move for one card. So while Leaves is picked, the
+ * lab says which they are where the card says it (data-leaves, which the wind reads at each leaf), and says it
+ * again whenever the card writes its own
+ */
+function holdLeaves() {
+    if (seasonSetup.season !== 'leaves') return;
+    for (const card of seasonsLab.stage.querySelectorAll('.animated-weather-card')) {
+        if ((card.dataset.leaves ?? '') === seasonSetup.leaves) continue;
+        if (seasonSetup.leaves) card.dataset.leaves = seasonSetup.leaves;
+        else delete card.dataset.leaves;
+    }
+}
+new MutationObserver(holdLeaves).observe(seasonsLab.stage, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-leaves', 'class'] });
+seasonLightsEl.addEventListener('change', (event) => {
+    seasonSetup.lights = event.target.value;
+    drawSeasons();
+    seasonsLab.mount();
+});
+$('#season-weathers').addEventListener('change', (event) => {
+    seasonSetup.weather = event.target.value;
+    seasonsLab.showWeather(seasonSetup.weather);
+});
+copyButton($('#seasons-copy'), () => seasonsText, $('#seasons-yaml'));
+
 // ── Your weather: the first key ────────────────────────────────────────
 // With your leave, the browser's location goes to Open-Meteo for the
 // forecast and to BigDataCloud for the place's name (both free, no key,
@@ -2777,6 +2877,7 @@ function remountFollowers() {
 }
 async function goLive() {
     const request = ++liveRequest;
+    state.aurora = false;
     // One key reads as chosen while the page finds you: the pin, and no sample weather
     liveKey.setAttribute('aria-pressed', 'true');
     liveKey.classList.add('is-finding');
@@ -2892,6 +2993,7 @@ renderYaml();
 drawTune();
 drawPaint();
 drawNote();
+drawSeasons();
 
 // The page opens on your weather, with your leave; the sample's partly
 // cloudy sky shows meanwhile, and stays if your location doesn't arrive

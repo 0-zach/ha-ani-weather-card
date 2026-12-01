@@ -8,10 +8,12 @@
 // default, never a key that's merely there, since the old editor wrote defaults out (`animate: true`) and every new
 // card carries `sun_entity: sun.sun`.
 
+import { isCustomSize, isOwnSize } from './text-size';
 import type { AnimatedWeatherCardConfig } from './types';
 import { DEFAULT_ENGINE_SETTINGS } from './constants';
 import { engineMode } from './utils';
 import { REPLACED_OPTIONS, isDefaultList, readingsOf } from './readings';
+import { seasonalOf } from './seasons';
 
 type Config = AnimatedWeatherCardConfig;
 
@@ -34,6 +36,7 @@ export const DEFAULTS: Readonly<Record<string, unknown>> = {
     forecast_metric: 'temp', show_chips: true, forecast_graph: 'line',
     show_attributes: true, show_attribute_labels: true, show_attribute_icons: true, show_indoor: true, indoor_style: 'label',
     show_flight_labels: true, flight_label: 'flight', plane_speed: 1, planes_on_load: false,
+    seasonal: 'off', seasonal_lights: true, seasonal_lights_style: 'warm', seasonal_flyovers: true, seasonal_sky: true, seasonal_snow: true,
     animate: true, spill_particles: true, use_webgl: false, disable_lightning_shake: false, auto_pause: false, dev_mode: false,
     enable_day_night_cycle: false, sunrise_hour: 6, sunset_hour: 20,
     night: 'auto', night_red: true, night_lux: 5, wake_time: '07:00',
@@ -96,11 +99,23 @@ export interface RowSpec<C = Config> {
     promote?: (c: C, x: RowContext) => boolean;
     /** Text that explains why something else doesn't apply: it never counts as changed, nor alone shows its section */
     reason?: true;
+    /** Never kept once it no longer applies: a custom size's field, which leaves with the custom size */
+    passing?: true;
 }
 
 const nightstand = (c: Config) => c.layout === 'nightstand';
 const forecastRow = (c: Config, x: RowContext) => !!c.show_forecast && (x.all || !nightstand(c));
 const animated = (c: Config) => c.animate !== false;
+const seasonalOn = (c: Config) => seasonalOf(c.seasonal) !== 'off';
+
+/** A text size's two rows: its list, and the percentage's field while it's a custom one */
+function sizeRow<C extends object = Config>(key: string, when: (c: C) => boolean = () => true): Record<string, RowSpec<C>> {
+    const of = (c: C) => (c as Record<string, unknown>)[key];
+    return {
+        [key]: { tier: 'all', keys: [key], when, changed: c => !isOwnSize(of(c)) },
+        [`${key}_custom`]: { tier: 'all', keys: [key], when: c => when(c) && isCustomSize(of(c)), changed: c => isCustomSize(of(c)), passing: true },
+    };
+}
 
 /** Every row, in the editor's order */
 export const ROWS: Readonly<Record<string, RowSpec>> = {
@@ -120,6 +135,16 @@ export const ROWS: Readonly<Record<string, RowSpec>> = {
     layout: { tier: 'all', keys: ['compact', 'layout'] },
     color_palette: { tier: 'basic', keys: ['color_palette'] },
     temperature_decimals: { tier: 'all', keys: ['temperature_decimals'] },
+    // The card's own units (units.ts)
+    temperature_unit: { tier: 'all', keys: ['temperature_unit'] },
+    wind_speed_unit: { tier: 'all', keys: ['wind_speed_unit'] },
+
+    // Text size (text-size.ts): each a named step, or a percentage with its own field
+    ...sizeRow('temperature_size', c => !nightstand(c)),
+    ...sizeRow('clock_size', c => !nightstand(c) && (!!c.show_clock || !!c.show_date || c.hero === 'clock')),
+    ...sizeRow('condition_size', c => !nightstand(c)),
+    ...sizeRow('readings_size', c => !nightstand(c) && c.show_attributes !== false),
+    ...sizeRow('forecast_size', c => !nightstand(c) && !!c.show_forecast),
 
     // Nightstand
     why_nightstand_only: { tier: 'basic', keys: [], reason: true, when: c => !nightstand(c) },
@@ -192,6 +217,16 @@ export const ROWS: Readonly<Record<string, RowSpec>> = {
     plane_speed: { tier: 'all', keys: ['plane_speed'], when: c => !!c.flights_entity },
     planes_on_load: { tier: 'all', keys: ['planes_on_load'], when: c => !!c.flights_entity },
 
+    // Seasons: off unless the card asks, and what each season shows only once it does
+    seasonal: { tier: 'all', keys: ['seasonal'], changed: c => seasonalOf(c.seasonal) !== 'off' },
+    seasonal_lights: { tier: 'all', keys: ['seasonal_lights', 'seasonal_lights_style'], when: seasonalOn },
+    seasonal_flyovers: { tier: 'all', keys: ['seasonal_flyovers'], when: seasonalOn },
+    seasonal_sky: { tier: 'all', keys: ['seasonal_sky'], when: seasonalOn },
+    seasonal_snow: { tier: 'all', keys: ['seasonal_snow'], when: seasonalOn },
+    // A card set to another place has no country of its own, so it asks for one
+    country: { tier: 'all', keys: ['country'], when: (c, x) => seasonalOn(c) && x.place },
+    aurora_entity: { tier: 'all', keys: ['aurora_entity'] },
+
     // Interactions
     actions: { tier: 'all', keys: ['tap_action', 'hold_action', 'double_tap_action'], changed: c => actionsChanged(c, tapDefault(c)) },
 
@@ -207,19 +242,22 @@ export const SECTIONS: Readonly<Record<string, readonly string[]>> = {
     start: ['preset'],
     weather: ['entity', 'name', 'show_location', 'outdoor_sensor_entity', 'feels_like_entity', 'another_place', 'place_fields'],
     look: ['layout', 'color_palette', 'temperature_decimals'],
+    units: ['temperature_unit', 'wind_speed_unit'],
     nightstand: ['why_nightstand_only', 'alarm_entity', 'wake_time', 'night', 'night_sensor', 'night_lux', 'bed_time', 'night_red'],
     forecast: ['why_forecast_nightstand', 'show_forecast', 'forecast_days', 'forecast_metric', 'show_chips', 'forecast_graph', 'time_date', 'hero'],
     note: ['note', 'why_note_compact', 'why_note_nightstand', 'note_tone', 'note_ai_task_entity', 'note_calendar', 'note_entity', 'note_attribute', 'note_max_age'],
     readings: ['show_attributes', 'readings', 'reading_style', 'indoor_temperature_entity', 'indoor_humidity_entity', 'indoor_line'],
+    text: ['temperature_size', 'temperature_size_custom', 'clock_size', 'clock_size_custom', 'condition_size', 'condition_size_custom', 'readings_size', 'readings_size_custom', 'forecast_size', 'forecast_size_custom'],
     sky: ['animate', 'spill_particles', 'use_webgl', 'lightning', 'auto_pause', 'sky_follows', 'day_hours', 'sun_entity', 'moon_entity', 'engine_mode', 'amounts'],
     colors: ['sky_colors', 'why_sky_colors_theme', 'ink_colors'],
     planes: ['flights_entity', 'plane_tags', 'plane_speed', 'planes_on_load'],
+    seasons: ['seasonal', 'seasonal_lights', 'seasonal_snow', 'seasonal_flyovers', 'seasonal_sky', 'country', 'aurora_entity'],
     interactions: ['actions'],
     dev: ['dev_mode'],
 };
 
 /** The sections that open and close */
-export const DRAWERS: readonly string[] = ['readings', 'sky', 'colors', 'planes', 'interactions'];
+export const DRAWERS: readonly string[] = ['readings', 'text', 'sky', 'colors', 'planes', 'seasons', 'interactions'];
 
 /** A card's editor as a table: its rows, its sections in order, the ones that open and close, its options' defaults */
 export interface RowTable<C = Config> {
@@ -246,7 +284,7 @@ export function rowChanged<C = Config>(id: string, config: C, table: RowTable<C>
 export function rowShown<C = Config>(id: string, config: C, x: RowContext, pinned: ReadonlySet<string>, table: RowTable<C> = WEATHER_TABLE as unknown as RowTable<C>): boolean {
     const spec = table.rows[id];
     if (!spec) return false;
-    if (pinned.has(id)) return true;
+    if (pinned.has(id) && (!spec.passing || !spec.when || spec.when(config, x))) return true;
     if (spec.when && !spec.when(config, x)) return false;
     return spec.tier === 'basic' || x.all || !!spec.promote?.(config, x);
 }
@@ -284,6 +322,9 @@ export const FORECAST_TABLE: RowTable = {
         forecast_metric: { tier: 'basic', keys: ['forecast_metric'], when: c => hoursShown(c) || (c.forecast_days ?? 7) > 0 },
         show_chips: { tier: 'all', keys: ['show_chips'], when: c => !strip(c) && hoursShown(c) },
         forecast_graph: { tier: 'all', keys: ['forecast_graph'], when: hoursShown },
+        ...sizeRow<Config>('forecast_size'),
+        temperature_unit: { tier: 'all', keys: ['temperature_unit'] },
+        wind_speed_unit: { tier: 'all', keys: ['wind_speed_unit'] },
         weather_effects: { tier: 'all', keys: ['weather_effects'] },
         use_webgl: { tier: 'all', keys: ['use_webgl'], when: c => c.weather_effects === true },
         sun_entity: { tier: 'all', keys: ['sun_entity'] },
@@ -295,7 +336,8 @@ export const FORECAST_TABLE: RowTable = {
     },
     sections: {
         forecast: ['entity', 'layout', 'color_palette', 'forecast_metric'],
-        shows: ['show_summary', 'show_hours', 'forecast_days', 'show_chips', 'forecast_graph', 'weather_effects', 'use_webgl'],
+        shows: ['show_summary', 'show_hours', 'forecast_days', 'show_chips', 'forecast_graph', 'forecast_size', 'forecast_size_custom', 'weather_effects', 'use_webgl'],
+        units: ['temperature_unit', 'wind_speed_unit'],
         sky: ['sun_entity', 'another_place', 'place_fields'],
         interactions: ['actions'],
         dev: ['dev_mode'],
@@ -309,13 +351,13 @@ export const FORECAST_TABLE: RowTable = {
 /** The tracker's options, as its editor reads them */
 export interface TrackerOptions {
     sun_entity?: string; compact?: boolean; color_palette?: string; title?: string; show_header?: boolean; show_details?: boolean; daylight_delta?: string;
-    moon_entity?: string; weather_entity?: string; direction?: string; latitude?: number | string; longitude?: number | string;
+    moon_entity?: string; weather_entity?: string; direction?: string; animate?: boolean; latitude?: number | string; longitude?: number | string;
     time_zone?: string; tap_action?: unknown; hold_action?: unknown; double_tap_action?: unknown; dev_mode?: boolean;
 }
 
 /** What the tracker does when an option is left out */
 export const TRACKER_DEFAULTS: Readonly<Record<string, unknown>> = {
-    compact: false, color_palette: 'default', show_header: true, show_details: true, daylight_delta: 'day', direction: 'auto', dev_mode: false,
+    compact: false, color_palette: 'default', show_header: true, show_details: true, daylight_delta: 'day', direction: 'auto', animate: true, dev_mode: false,
 };
 
 /** The compact tracker has no title and no details */
@@ -333,6 +375,7 @@ export const TRACKER_TABLE: RowTable<TrackerOptions> = {
         // After the headline's countdown, in the details, and under the compact tracker's note, which comes with its headline
         daylight_delta: { tier: 'all', keys: ['daylight_delta'], when: c => c.show_header !== false || (full(c) && c.show_details !== false) },
         direction: { tier: 'all', keys: ['direction'] },
+        animate: { tier: 'all', keys: ['animate'] },
         weather_entity: { tier: 'all', keys: ['weather_entity'] },
         another_place: { tier: 'all', keys: ['latitude', 'longitude', 'time_zone'] },
         place_fields: { tier: 'all', keys: ['latitude', 'longitude', 'time_zone'], when: (_, x) => x.place },
@@ -342,7 +385,7 @@ export const TRACKER_TABLE: RowTable<TrackerOptions> = {
     },
     sections: {
         sun: ['sun_entity', 'layout', 'color_palette'],
-        shows: ['title', 'show_header', 'show_details', 'daylight_delta', 'moon_entity', 'direction'],
+        shows: ['title', 'show_header', 'show_details', 'daylight_delta', 'moon_entity', 'direction', 'animate'],
         sky: ['weather_entity', 'another_place', 'place_fields'],
         interactions: ['actions'],
         dev: ['dev_mode'],

@@ -25,6 +25,8 @@ export interface HourLink {
     at: number | null;
     /** The temperature under the needle (now's reading at home, between two hours' values between them); null when unknown */
     temperature: number | null;
+    /** The unit that temperature is in, where the card knows: a card in another unit converts it */
+    unit?: string;
     /** The sky the card shows, as its five --awc-sky-* colours (top, mid, bottom, glow, scrim); null on the theme palette and at home */
     sky: Record<string, string> | null;
     /**

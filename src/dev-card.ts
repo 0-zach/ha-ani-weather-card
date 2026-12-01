@@ -9,7 +9,7 @@
 import type { HomeAssistant } from './types';
 import type { DevCardShell, DevCardView } from './dev-link';
 import { DEV_SKIES, type DevSky } from './dev-forecast';
-import { World, unitsOf, CONVERT, fromUnit, type DevNotes, type DevShape, type DevSource, type DevState } from './dev-world';
+import { World, unitsOf, CONVERT, fromUnit, type DevNotes, type DevSeason, type DevShape, type DevSource, type DevState } from './dev-world';
 import { getDevCardStyles } from './styles/dev-card';
 import { glyph, litTints } from './fc-glyphs';
 import { skyColors, skyPhaseFromSun, oklchToSrgb, relativeLuminance, SKY_TEXT, type SkyCondition } from './sky';
@@ -65,10 +65,25 @@ const seg = <T extends string>(name: string, label: string, options: readonly (r
     `<div class="seg" role="radiogroup" aria-label="${label}" data-seg="${name}">${options.map(([v, t]) =>
         `<button type="button" role="radio" data-v="${v}" aria-checked="false">${t}</button>`).join('')}</div>`;
 
+/** What each season's choice does, and what its button flies or fires */
+const SEASON_NOTES: Record<DevSeason, string> = {
+    calendar: 'Each card follows its own seasonal option and the date above.',
+    christmas: 'Fairy lights, snow that settles while it snows, the star on a clear night and the sleigh, on every card driven.',
+    new_year: 'Fireworks over a night sky, on every card driven.',
+    halloween: 'Lanterns, bats at dusk and at night, and the witch, on every card driven.',
+    meteors: 'Shooting stars over a clear or partly cloudy night, on every card driven: the shower nearest the date above.',
+    national_day: 'A fireworks display over a night sky, as on your country\'s day, on every card driven.',
+    lanterns: 'Sky lanterns rising in a night sky, as on Lunar New Year and Diwali, on every card driven.',
+    fireflies: 'Fireflies from dusk on under a dry sky, on every card driven.',
+    aurora: 'The aurora over a clear or partly cloudy night, on every card driven, whatever a card\'s sensor says.',
+};
+const SEASON_FLIES: Record<DevSeason, string> = { calendar: '', christmas: 'Fly the sleigh', new_year: 'Fire a volley', halloween: 'Fly the witch', meteors: 'Send a shooting star', national_day: 'Fire a volley', lanterns: 'Send up a lantern', fireflies: '', aurora: '' };
+
 const path = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
 const ICONS = {
     prev: path('M14.6 6.4 9 12l5.6 5.6'),
     next: path('M9.4 6.4 15 12l-5.6 5.6'),
+    spark: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.5 13.6 9l6.4 1.5-6.4 1.6L12 18.5l-1.6-6.4L4 10.5 10.4 9zM18.5 15l.8 2.7 2.7.8-2.7.8-.8 2.7-.8-2.7-2.7-.8 2.7-.8z" fill="currentColor"/></svg>',
     plane: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15.5v-1.8l-7.6-4.4V4.2a1.4 1.4 0 0 0-2.8 0v5.1L3 13.7v1.8l7.6-2.2v4.4l-2 1.4v1.4l3.4-.9 3.4.9v-1.4l-2-1.4v-4.4z" fill="currentColor"/></svg>',
     pause: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="7" y="5.5" width="3.2" height="13" rx="1" fill="currentColor"/><rect x="13.8" y="5.5" width="3.2" height="13" rx="1" fill="currentColor"/></svg>',
     play: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.8v12.4a.8.8 0 0 0 1.2.7l9.8-6.2a.8.8 0 0 0 0-1.4L9.2 5.1a.8.8 0 0 0-1.2.7z" fill="currentColor"/></svg>',
@@ -177,6 +192,11 @@ class DevPanel implements DevCardView {
               <summary><h3>Readings</h3><span class="r-hint">Fill the weather entity and the sensors each card names</span></summary>
               <div class="r-grid">${readings}</div>
             </details>
+            <section class="sec" data-sim>
+              <h3 id="dc-season">Season</h3>
+              ${seg<DevSeason>('season', 'Season', [['calendar', 'Calendar'], ['christmas', 'Christmas'], ['new_year', 'New Year'], ['halloween', 'Halloween'], ['meteors', 'Meteor showers'], ['national_day', 'National day'], ['lanterns', 'Lanterns'], ['fireflies', 'Fireflies'], ['aurora', 'Aurora']])}
+              <p class="r-hint season-note"></p>
+            </section>
             <section class="sec pair" data-sim>
               <div><h3 id="dc-fc">Forecast</h3>${seg<DevShape>('shape', 'Forecast', [['full', 'Hours and days'], ['daily', 'Days'], ['none', 'None']])}</div>
               <div><h3 id="dc-notes">Notes</h3>${seg<DevNotes>('notes', 'Notes', [['samples', 'Samples'], ['ai', 'Your AI']])}</div>
@@ -184,6 +204,7 @@ class DevPanel implements DevCardView {
           </div>
           <footer class="foot">
             <button type="button" class="btn fly">${ICONS.plane}<span>Fly a plane</span></button>
+            <button type="button" class="btn fly-season" hidden>${ICONS.spark}<span class="fly-season-label"></span></button>
             <button type="button" class="btn pause" aria-pressed="false"><span class="pause-icon"></span><span class="pause-label"></span></button>
             <span class="perf" aria-live="off"></span>
           </footer>
@@ -240,6 +261,7 @@ class DevPanel implements DevCardView {
             if (step) this.stepReading(id, Number(step.dataset.d));
         });
         this.$('.fly').addEventListener('click', () => w.fly());
+        this.$('.fly-season').addEventListener('click', () => w.flySeason());
         this.$('.pause').addEventListener('click', () => { w.pause(!w.paused()); this.sync(); });
     }
 
@@ -350,6 +372,12 @@ class DevPanel implements DevCardView {
         this.setSeg('source', s.source);
         this.setSeg('shape', s.shape);
         this.setSeg('notes', s.notes);
+        this.setSeg('season', s.season);
+        // A season by name shows on every card driven, whatever the date; its button flies or fires it now
+        text(this.$('.season-note'), SEASON_NOTES[s.season]);
+        const flies = this.$<HTMLButtonElement>('.fly-season');
+        flies.hidden = !sim || !SEASON_FLIES[s.season];
+        text(this.$('.fly-season-label'), SEASON_FLIES[s.season]);
         const driven = w.driving().length;
         const mode = this.shell.devCardConfig?.cards === 'dev_mode' ? ' in dev mode' : '';
         text(this.$('.driving'), sim ? `Driving ${driven} card${driven === 1 ? '' : 's'}${mode}` : `${driven ? `${driven} on the dev card's weather, the rest` : 'Every card'} on yours`);

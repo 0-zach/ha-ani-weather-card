@@ -2,7 +2,7 @@
 
 import { BaseAnimation, BaseAnimationConfig, AnimationLifecycleState } from './base-animation';
 import { AnimatedWeatherCardConfig } from './types';
-import { createGSAPLeaf, createGSAPSwoosh } from './gsap-effects';
+import { createGSAPLeaf, createGSAPPetal, createGSAPSwoosh } from './gsap-effects';
 import { getWeatherSettings, devLog, pauseCardGSAPAnimations, resumeCardGSAPAnimations } from './utils';
 import { between } from './particle-pool';
 
@@ -13,6 +13,18 @@ export interface WindAnimationConfig extends BaseAnimationConfig {
 
 /** Leaves alive at once at the default leaf amount. */
 export const MAX_LEAVES = 3;
+/**
+ * Spring's blossom comes in flurries, as wind does: a few petals close together every few seconds, a straggler
+ * between. Petals up at once at the most, a flurry's size, the ms it arrives over and between flurries and stragglers,
+ * the band of the card's height a flurry starts in, and the seconds of the gust the petals share
+ */
+export const MAX_PETALS = 9;
+export const FLURRY: [number, number] = [3, 5];
+export const FLURRY_OVER_SEC = 0.6;
+export const FLURRY_GAP_MS: [number, number] = [2500, 5000];
+export const STRAGGLER_GAP_MS: [number, number] = [1000, 2000];
+export const FLURRY_BAND_PX = 70;
+export const GUST_SEC: [number, number] = [2.4, 3.6];
 /** Swooshes alive at once. */
 export const MAX_SWOOSHES = 2;
 /** Gap between leaves in ms at the default leaf amount. */
@@ -76,6 +88,10 @@ export class WindAnimation extends BaseAnimation {
             if (this.state !== AnimationLifecycleState.ACTIVE) return;
             const settings = getWeatherSettings(this.cardConfig, this.realWindSpeed);
             const amount = settings.leafCount * (this.amounts?.leaves ?? 1);
+            if (this.card().dataset.leaves === 'spring') {
+                this.scheduleLeaf(this.blossom(amount));
+                return;
+            }
             const cap = Math.max(1, Math.round(MAX_LEAVES * amount));
             if (this.leaves.size < cap) {
                 const leaf = createGSAPLeaf(this.layer(), settings, 1, this.card(),
@@ -85,6 +101,34 @@ export class WindAnimation extends BaseAnimation {
             }
             this.scheduleLeaf(between(LEAF_GAP_MS[0], LEAF_GAP_MS[1]) / Math.max(0.5, amount));
         }, delayMs);
+    }
+
+    /** The gust spring's petals share, in seconds, and when the next flurry is due */
+    private gust = between(GUST_SEC[0], GUST_SEC[1]);
+    private flurryAt = 0;
+
+    /**
+     * Spring's petals, in place of leaves: a flurry when one is due (larger in more wind, its petals a moment
+     * apart, starting in one band of the card), else a straggler. Returns the ms to the next look
+     */
+    private blossom(amount: number): number {
+        const kmh = this.realWindSpeed ?? 32;
+        const room = Math.round(MAX_PETALS * Math.min(1.5, Math.max(0.5, amount))) - this.leaves.size;
+        const due = performance.now() >= this.flurryAt;
+        const count = Math.min(room, due ? Math.round(between(FLURRY[0], FLURRY[1]) * Math.min(1.5, Math.max(0.6, kmh / 32)) * Math.max(0.5, amount)) : 1);
+        // A flurry sets out as the gust picks up, not into a lull: it waits for the gust's pace to pass its middle on the way up
+        const beat = (performance.now() / 1000 / this.gust) % 1;
+        const rise = due ? ((0.75 - beat + 1) % 1) * this.gust : 0;
+        const height = this.card().offsetHeight;
+        const band = 20 + Math.random() * Math.max(40, height - 60 - FLURRY_BAND_PX);
+        for (let i = 0; i < count; i++) {
+            const petal = createGSAPPetal(this.layer(), kmh, this.card(), this.gust, el => this.forget(el, this.leaves),
+                this.cardConfig.spill_particles !== false, due ? band + Math.random() * FLURRY_BAND_PX : undefined, due ? rise + Math.random() * FLURRY_OVER_SEC : 0, due && i === 0);
+            this.leaves.add(petal);
+            this.addParticle(petal);
+        }
+        if (due) this.flurryAt = performance.now() + rise * 1000 + between(FLURRY_GAP_MS[0], FLURRY_GAP_MS[1]);
+        return between(STRAGGLER_GAP_MS[0], STRAGGLER_GAP_MS[1]) / Math.max(0.5, amount);
     }
 
     /**

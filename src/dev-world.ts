@@ -25,6 +25,9 @@ import { lookup } from './utils';
 export type DevSource = 'sim' | 'live';
 /** The forecast the world's weather entities offer: hours and days, days alone, or none */
 export type DevShape = 'full' | 'daily' | 'none';
+/** The season the world shows: the calendar's (each card's own `seasonal`), or one by name on every card it drives */
+export type DevSeason = 'calendar' | 'christmas' | 'new_year' | 'halloween' | 'meteors' | 'national_day' | 'lanterns' | 'fireflies' | 'aurora';
+export const DEV_SEASONS: readonly DevSeason[] = ['calendar', 'christmas', 'new_year', 'halloween', 'meteors', 'national_day', 'lanterns', 'fireflies', 'aurora'];
 /** Who writes the notes while the world is on: sample notes, or your own AI Task */
 export type DevNotes = 'samples' | 'ai';
 
@@ -53,6 +56,8 @@ export interface DevState {
     gust: number | null;
     shape: DevShape;
     notes: DevNotes;
+    /** The season on every card the world drives, whatever the date: the calendar leaves each card its own */
+    season: DevSeason;
 }
 
 /** What the world is now, for a card and for the dev card's window */
@@ -180,7 +185,7 @@ const AQI: Record<string, number> = {
 
 /** The world's starting point: partly cloudy, now */
 export function defaultState(): DevState {
-    return withSky({ source: 'sim', offset: 0, shape: 'full', notes: 'samples' } as DevState, 'partlycloudy');
+    return withSky({ source: 'sim', offset: 0, shape: 'full', notes: 'samples', season: 'calendar' } as DevState, 'partlycloudy');
 }
 
 /** A new weather brings its own readings */
@@ -305,6 +310,16 @@ export class World implements DevWorld {
         this.grace = setTimeout(() => this.recount(), 1000);
     }
 
+    /** A season picked on the dev card shows on every card the simulated world drives; the calendar leaves each its own */
+    season(config: DevConfig): string | undefined {
+        return this.state.source === 'sim' && this.state.season !== 'calendar' && this.wants(config) ? this.state.season : undefined;
+    }
+
+    /** What the season flies or fires, now, over every card that shows one */
+    flySeason(): void {
+        for (const card of devCards()) card.flySeason?.();
+    }
+
     /** A dev card's options changed, or one came or went */
     recount(): void {
         const all = [...this.drivers].some(d => d.drivesAll());
@@ -345,7 +360,7 @@ export class World implements DevWorld {
         }
     }
 
-    /** Pause or resume every weather and forecast card on the page, as a manual pause */
+    /** Pause or resume every card on the page, as a manual pause */
     pause(paused: boolean): void {
         for (const card of devCards()) {
             if (!card.setAnimationsPaused) continue;
@@ -644,6 +659,7 @@ export class World implements DevWorld {
             if (saved.source === 'sim' || saved.source === 'live') out.source = saved.source;
             if (saved.shape === 'full' || saved.shape === 'daily' || saved.shape === 'none') out.shape = saved.shape;
             if (saved.notes === 'samples' || saved.notes === 'ai') out.notes = saved.notes;
+            if (DEV_SEASONS.includes(saved.season as DevSeason)) out.season = saved.season as DevSeason;
             if (num(saved.offset, -60 * 24 * 400, 60 * 24 * 400)) out.offset = Math.round(saved.offset as number);
             for (const [k, lo, hi] of [['temp', -60, 60], ['feels', -70, 70], ['uv', 0, 20], ['cloud', 0, 100], ['visibility', 0, 100], ['gust', 0, 300]] as const) if (saved[k] === null || num(saved[k], lo, hi)) out[k] = saved[k] as number | null;
             for (const [k, lo, hi] of [['humidity', 0, 100], ['wind', 0, 250], ['bearing', 0, 360], ['pressure', 850, 1090], ['rainToday', 0, 500], ['rainRate', 0, 200]] as const) if (num(saved[k], lo, hi)) out[k] = saved[k] as number;

@@ -331,8 +331,51 @@ describe('the dev card\'s world', () => {
         expect(world.state.visibility).toBeNull();
     });
 
+    it('shows a season on every card it drives, whatever the date and the card\'s own option, and flies it on the button', async () => {
+        const seasons: { updates: string[][]; shown: number; named: unknown[] }[] = [];
+        (window as unknown as { AnimatedWeatherCardSeasons?: unknown }).AnimatedWeatherCardSeasons = {
+            attach: (host: { config(): { seasonal?: unknown } | undefined }) => {
+                const made = { updates: [] as string[][], shown: 0, named: [] as unknown[] };
+                seasons.push(made);
+                return {
+                    update: (on: string[]) => { made.updates.push([...on]); made.named.push(host.config()?.seasonal); },
+                    pause() {}, resume() {}, destroy() {}, show: () => { made.shown++; },
+                };
+            },
+        };
+        try {
+            const hass = baseHass();
+            const card = mount({ entity: 'weather.home' }, hass) as Card & { flySeason(): void };
+            mount({ entity: 'weather.home' }, hass, 'animated-forecast-card');
+            world.drive(all);
+            await until(() => !!card.querySelector('.animated-weather-card'));
+            // The calendar leaves each card its own option: this one has none
+            expect(world.season({ entity: 'weather.home' })).toBeUndefined();
+            expect(seasons).toHaveLength(0);
+            world.set({ season: 'halloween' });
+            await until(() => seasons.length > 0);
+            // The weather card alone, as the season set by name on it
+            expect(seasons).toHaveLength(1);
+            expect(seasons[0].updates.at(-1)).toEqual(['halloween']);
+            expect(seasons[0].named.at(-1)).toBe('halloween');
+            world.flySeason();
+            expect(seasons[0].shown).toBe(1);
+            // Another season, on the same card
+            world.set({ season: 'christmas' });
+            await until(() => seasons.at(-1)!.updates.at(-1)?.[0] === 'christmas');
+            expect(seasons.at(-1)!.updates.at(-1)).toEqual(['christmas']);
+            // Live is your Home Assistant, and the calendar is each card's own again
+            world.set({ source: 'live' });
+            expect(world.season({ entity: 'weather.home' })).toBeUndefined();
+            world.set({ source: 'sim', season: 'calendar' });
+            expect(world.season({ entity: 'weather.home' })).toBeUndefined();
+        } finally {
+            delete (window as unknown as { AnimatedWeatherCardSeasons?: unknown }).AnimatedWeatherCardSeasons;
+        }
+    });
+
     it('survives a stale copy of itself in this browser', () => {
-        localStorage.setItem('animated-weather-card-dev', JSON.stringify({ sky: 'volcano', offset: 'soon', humidity: 400, source: 'live', cloud: 140, gust: 30, visibility: 'far' }));
+        localStorage.setItem('animated-weather-card-dev', JSON.stringify({ sky: 'volcano', offset: 'soon', humidity: 400, source: 'live', cloud: 140, gust: 30, visibility: 'far', season: 'easter' }));
         const W = world.constructor as new () => typeof world;
         const fresh = new W();
         expect(fresh.state.sky).toBe('partlycloudy');
@@ -342,6 +385,7 @@ describe('the dev card\'s world', () => {
         expect(fresh.state.offset).toBe(0);
         expect(fresh.state.humidity).toBe(defaultState().humidity);
         expect(fresh.state.source).toBe('live');
+        expect(fresh.state.season).toBe('calendar');
     });
 });
 
@@ -389,6 +433,25 @@ describe('the dev card', () => {
         expect((root.querySelector('.now') as HTMLElement).hidden).toBe(false);
         (root.querySelector('.now') as HTMLElement).click();
         expect(world.state.offset).toBe(0);
+        // The season: the calendar's by default, with no button; one by name brings its button
+        const flies = root.querySelector('.fly-season') as HTMLButtonElement;
+        expect(root.querySelector('.seg[data-seg="season"] [data-v="calendar"]')?.getAttribute('aria-checked')).toBe('true');
+        expect(flies.hidden).toBe(true);
+        (root.querySelector('.seg[data-seg="season"] [data-v="christmas"]') as HTMLElement).click();
+        await frames();
+        expect(world.state.season).toBe('christmas');
+        expect(flies.hidden).toBe(false);
+        expect(root.querySelector('.fly-season-label')?.textContent).toBe('Fly the sleigh');
+        const flown = vi.spyOn(world, 'flySeason');
+        flies.click();
+        expect(flown).toHaveBeenCalledTimes(1);
+        flown.mockRestore();
+        (root.querySelector('.seg[data-seg="season"] [data-v="new_year"]') as HTMLElement).click();
+        await frames();
+        expect(root.querySelector('.fly-season-label')?.textContent).toBe('Fire a volley');
+        world.set({ season: 'calendar' });
+        await frames();
+        expect(flies.hidden).toBe(true);
         (root.querySelector('.seg[data-seg="source"] [data-v="live"]') as HTMLElement).click();
         await frames();
         expect(world.state.source).toBe('live');

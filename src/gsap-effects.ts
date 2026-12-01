@@ -26,6 +26,8 @@ export function createGSAPLeaf(windLayer: Element, settings: any, scale: number,
     const isWeak = gust < 0.25;
     const isUpdraft = gust > 0.8 && startY > 100;
 
+    // The season's leaves, where the card says which (data-leaves): amber in autumn. Spring's are petals (createGSAPPetal)
+    const season = cardElement.dataset.leaves;
     leaf.style.position = 'absolute';
     leaf.style.borderRadius = '0 100% 0 100%';
     leaf.style.transformOrigin = 'center';
@@ -34,7 +36,8 @@ export function createGSAPLeaf(windLayer: Element, settings: any, scale: number,
     const leafSize = (Math.random() * 8 + 6) * scale;
     leaf.style.width = leaf.style.height = leafSize + 'px';
 
-    const colors = ['#27ae60', '#2ecc71', '#16a085', '#f39c12', '#e67e22', '#e74c3c'];
+    const colors = season === 'autumn' ? ['#e0a43a', '#d98a1f', '#e67e22', '#c0562b', '#b8432a', '#8f5a2a']
+        : ['#27ae60', '#2ecc71', '#16a085', '#f39c12', '#e67e22', '#e74c3c'];
     leaf.style.background = colors[Math.floor(Math.random() * colors.length)];
 
     const startX = -leafSize - 10;
@@ -56,7 +59,7 @@ export function createGSAPLeaf(windLayer: Element, settings: any, scale: number,
             if (onRemove) onRemove(leaf);
         }
     });
-    tl.to(leaf, { opacity: 0.85, duration: 0.25, ease: 'power1.out' }, 0)
+    tl.to(leaf, { opacity: season === 'autumn' ? 0.72 : 0.85, duration: 0.25, ease: 'power1.out' }, 0)
       .to(leaf, { x: exitX, duration, ease: 'none' }, 0)
       .to(leaf, { y: startY + rise, duration, ease: isWeak ? 'sine.in' : 'sine.inOut' }, 0)
       .to(leaf, { rotation: `+=${120 + Math.random() * 180}`, duration, ease: 'none' }, 0);
@@ -64,6 +67,103 @@ export function createGSAPLeaf(windLayer: Element, settings: any, scale: number,
         tl.to(leaf, { opacity: 0, duration: duration - edgeSec, ease: 'power1.in' }, edgeSec);
     }
     return leaf;
+}
+
+/** A petal's outline: a pointed base where it left the flower, a notch at its tip. Its box is a fifth taller than wide */
+const PETAL_SHAPE = 'polygon(50% 100%, 22% 88%, 6% 62%, 5% 38%, 14% 17%, 30% 5%, 41% 3%, 50% 16%, 59% 3%, 70% 5%, 86% 17%, 95% 38%, 94% 62%, 78% 88%)';
+/** Its colours from base to tip, deeper at the base as on a real petal: pale ones, mid ones, and one in six deep */
+const PETAL_COLORS: readonly (readonly [string, string, string])[] = [
+    ['#f9b9cf', '#ffe1ea', '#fff6f9'], ['#f9b9cf', '#ffe1ea', '#fff6f9'], ['#f9b9cf', '#ffe1ea', '#fff6f9'],
+    ['#f59bbb', '#ffd0df', '#fff0f5'], ['#f59bbb', '#ffd0df', '#fff0f5'],
+    ['#ee86ab', '#ffc2d6', '#ffe3ec'],
+];
+/** How seen it is by the sky's phase, so it stays under the temperature on every sky */
+const PETAL_OPACITY: Record<string, number> = { day: 0.92, dusk: 0.8, dawn: 0.8, night: 0.7 };
+/** A petal's pace in px/s: it outruns a leaf, and follows the wind from 20 km/h */
+export const petalSpeed = (kmh: number): number => Math.min(250, Math.max(150, 150 + 2.2 * (kmh - 20)));
+
+const pick = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
+
+/**
+ * Spring's blossom: one petal on the wind. It crosses faster than a leaf, quickening and easing with the gust
+ * every petal on the card shares (`gust`: its period in seconds; the clock gives its phase), never stalling; it
+ * drops, lifts and drops again; it tumbles in bursts with rests between, and now and then turns edge-on. A small
+ * one is far off: slower and fainter. No shadow and no glow, or it reads as a cell
+ */
+export function createGSAPPetal(windLayer: Element, kmh: number, cardElement: HTMLElement, gust: number,
+                                onRemove?: (el: HTMLElement) => void, spill = true, startY?: number, wait = 0, large = false): HTMLElement {
+    const gsap = window.AnimatedWeatherCardGsap;
+    const petal = document.createElement('div');
+    petal.className = 'leaf-gsap petal-gsap';
+    const cardWidth = cardElement.offsetWidth;
+    const cardHeight = cardElement.offsetHeight;
+
+    // Most are small (a flurry asks for one that isn't, so its notch can be seen); three in ten are further off,
+    // and those are the palest, so they stay pink when they're faint
+    const far = !large && Math.random() < 0.3;
+    const roll = large ? 0.6 + Math.random() * 0.4 : Math.random();
+    const width = (roll < 0.6 ? pick(5.5, 7) : roll < 0.9 ? pick(7, 8.5) : pick(8.5, 10)) * (far ? 0.7 : 1);
+    const [base, mid, tip] = PETAL_COLORS[far ? 0 : Math.floor(Math.random() * PETAL_COLORS.length)];
+    petal.style.cssText = `position:absolute;width:${width.toFixed(1)}px;height:${(width * 1.2).toFixed(1)}px;border-radius:0;transform-origin:center;`
+        + `background:linear-gradient(to top, ${base} 0%, ${mid} 35%, ${tip} 100%);-webkit-clip-path:${PETAL_SHAPE};clip-path:${PETAL_SHAPE}`;
+    const seen = (PETAL_OPACITY[cardElement.dataset.phase ?? 'day'] ?? 0.92) * (far ? 0.8 : 1);
+
+    const startX = -width - 10;
+    const exitX = cardWidth + (spill ? 60 + Math.random() * 80 : width + 10);
+    const duration = (exitX - startX) / (petalSpeed(kmh) * pick(0.85, 1.2) * (far ? 0.7 : 1));
+    const edgeSec = duration * (cardWidth - startX) / (exitX - startX);
+    const y0 = startY ?? 20 + Math.random() * Math.max(40, cardHeight - 60);
+
+    // The gust: its pace runs from 0.7 to 1.3 of its own, in step with every other petal, and never back
+    const beats = duration / gust;
+    const phase = (performance.now() / 1000 / gust + wait / gust) % 1;
+    const swing = (t: number) => t + 0.3 * (Math.sin(2 * Math.PI * (beats * t + phase)) - Math.sin(2 * Math.PI * phase)) / (2 * Math.PI * beats);
+    const whole = swing(1);
+
+    gsap.set(petal, { x: startX, y: y0, rotation: Math.random() * 360, scaleX: 1, opacity: 0 });
+    windLayer.appendChild(petal);
+    const tl = gsap.timeline({
+        delay: wait,
+        onComplete: () => {
+            petal.remove();
+            if (onRemove) onRemove(petal);
+        },
+    });
+    tl.to(petal, { opacity: seen, duration: 0.15, ease: 'power1.out' }, 0)
+      .to(petal, { x: exitX, duration, ease: (t: number) => swing(t) / whole }, 0);
+
+    // It drops, lifts and drops again; one in five is carried up instead
+    const lifted = Math.random() < 0.2;
+    const legs = lifted ? [-pick(10, 20), pick(5, 10), -pick(15, 30)] : [pick(15, 35), -pick(8, 20), pick(10, 30)];
+    let y = y0;
+    let at = 0;
+    [0.35, 0.25, 0.4].forEach((share, i) => {
+        y += legs[i];
+        tl.to(petal, { y, duration: duration * share, ease: 'sine.inOut' }, at);
+        at += duration * share;
+    });
+
+    // It tumbles in bursts: a snap round, then it drifts a little, most of them all one way
+    const steps = 3 + Math.floor(Math.random() * 3);
+    const way = Math.random() < 0.5 ? 1 : -1;
+    for (let i = 0; i < steps; i++) {
+        const from = duration / steps * i + pick(0, duration / steps * 0.2);
+        const snap = pick(0.18, 0.35);
+        const turn = (Math.random() < 0.8 ? way : -way);
+        tl.to(petal, { rotation: `+=${(turn * pick(90, 220)).toFixed(0)}`, duration: snap, ease: 'power2.out' }, from)
+          .to(petal, { rotation: `+=${(turn * pick(15, 40)).toFixed(0)}`, duration: pick(0.3, 0.7), ease: 'none' }, from + snap);
+    }
+    // And now and then turns its edge to us, at moments of its own
+    const flips = 2 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < flips; i++) {
+        const half = pick(0.11, 0.2);
+        const from = duration / flips * i + pick(0.1, Math.max(0.1, duration / flips - half * 2 - 0.1));
+        // Never thinner than 2 px, or it's a hairline
+        tl.to(petal, { scaleX: Math.max(0.3, 2 / width), duration: half, ease: 'sine.inOut' }, from)
+          .to(petal, { scaleX: 1, duration: half, ease: 'sine.inOut' }, from + half);
+    }
+    if (spill && duration > edgeSec) tl.to(petal, { opacity: 0, duration: duration - edgeSec, ease: 'power1.in' }, edgeSec);
+    return petal;
 }
 
 /**

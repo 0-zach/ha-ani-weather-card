@@ -578,6 +578,8 @@ export const ENTITIES = {
     // A weather station's rain: how hard it's raining, which the tune lab's card follows, and today's
     rainRate: 'sensor.garden_rain_rate',
     rainToday: 'sensor.garden_rain_today',
+    // The Aurora integration's chance of seeing it, for the page's Aurora weather
+    aurora: 'sensor.aurora_visibility',
 };
 
 /** The dashboard's other place: its coordinates and time zone give its cards Sydney's own sun and clock */
@@ -934,6 +936,41 @@ export function noteYaml(tone = 'snarky') {
     return `show_note: true\n# snarky, calm, friendly or dry\nnote_tone: ${tone}\n`;
 }
 
+/** The seasons the card can dress for, in the order of the year's end, with what each brings. */
+export const SEASONS = [
+    { id: 'halloween', label: 'Halloween', note: '25 to 31 October. Lanterns along the top, bats about the sky, and a witch across the moon.' },
+    { id: 'christmas', label: 'Christmas', note: '1 December to 6 January. Fairy lights, snow that settles while it snows, a sleigh across the moon, and one bright star on Christmas Eve.' },
+    { id: 'meteors', label: 'Meteors', note: 'Meteor showers: the Perseids on the nights of 12 and 13 August, the Geminids on those of 13 and 14 December. A shooting star now and then across a clear or partly cloudy night.' },
+    { id: 'new_year', label: 'New Year', note: 'New Year\'s Eve. A few volleys of fireworks as each hour of the evening starts, then a quarter of an hour of them from midnight.' },
+    { id: 'national_day', label: 'National', note: 'The evening of your country\'s day. A few volleys of fireworks as each hour of the dark starts, the last a shell of confetti.' },
+    { id: 'lanterns', label: 'Lanterns', note: 'The evenings of Lunar New Year and Diwali. Sky lanterns rise one after another, carried aside by the wind.' },
+    { id: 'fireflies', label: 'Fireflies', note: 'June, or December south of the equator. From dusk on a warm, dry evening, each flashing on its own beat.' },
+    { id: 'leaves', label: 'Leaves', note: 'Nothing to turn on: the wind\'s leaves follow the year on every card. Amber from September to November, blossom from March to May, the other way round south of the equator.' },
+];
+/** The wind's leaves by the season, for the Leaves choice: the card's own names for them, and none for summer and winter's mix. */
+export const SEASON_LEAVES = [{ id: 'autumn', label: 'Autumn' }, { id: 'spring', label: 'Spring' }, { id: '', label: 'Summer' }];
+/** The picker is a grid this many wide. */
+export const SEASON_COLUMNS = 4;
+/** The lights' two styles, as the editor names them. */
+export const SEASON_LIGHTS = [{ id: 'warm', label: 'Warm white' }, { id: 'multi', label: 'Colors' }];
+
+/** Only Christmas and Halloween string lights. */
+export const seasonHasLights = season => season === 'christmas' || season === 'halloween';
+
+/** A season's options for a card: the one the page shows by name, and the lights' colours when they're picked. */
+export function seasonOptions(season, lights = 'warm') {
+    // The leaves are the card's own, with no option
+    if (season === 'leaves') return {};
+    return { seasonal: season, ...(lights === 'multi' && seasonHasLights(season) ? { seasonal_lights_style: 'multi' } : {}) };
+}
+
+/** The YAML for it: on a dashboard the calendar picks the season, and a name shows one whatever the date. */
+export function seasonsYaml(season, lights = 'warm') {
+    if (season === 'leaves') return '# Nothing to set: the wind\'s leaves follow the year by themselves\n';
+    return `# Follows the calendar; "${season}" shows that season whatever the date\nseasonal: auto\n`
+        + (lights === 'multi' && seasonHasLights(season) ? '# A string of colours in place of the warm white\nseasonal_lights_style: multi\n' : '');
+}
+
 /** `custom_colors:` for the colours that are set, or nothing. */
 export function colorsYaml(colors) {
     return block('custom_colors', Object.entries(customColors(colors)), true).join('\n') + '\n';
@@ -1185,7 +1222,7 @@ function liveWorld(live, state, now) {
  */
 export function buildHass({
     conditionId, phase, sun: sunNow, flights = [], sensors = {}, now = new Date(), live = null, sunTimes = SUN_TIMES,
-    weatherEntity = ENTITIES.weather, tone = 'snarky', noteDelays = null, weatherAttributes = {},
+    weatherEntity = ENTITIES.weather, tone = 'snarky', noteDelays = null, weatherAttributes = {}, aurora = false,
 }) {
     const condition = CONDITIONS.find(c => c.id === conditionId) ?? CONDITIONS[0];
     const cooling = PHASE_COOLING[phase] ?? 0;
@@ -1201,6 +1238,8 @@ export function buildHass({
     // What a full integration reports besides, for the forecast's view: the hour under way's
     const hour = world.forecast.hourly?.[0] ?? {};
     const states = {
+        // The chance of seeing the aurora: none, until the page's Aurora weather is picked
+        [ENTITIES.aurora]: entity(ENTITIES.aurora, aurora ? '60' : '0', { unit_of_measurement: '%', friendly_name: 'Aurora visibility' }),
         [weatherEntity]: entity(weatherEntity, state, entryOf({
             temperature: reading.temp,
             apparent_temperature: reading.feels,

@@ -1,11 +1,11 @@
 name: Release
 
-# Triggered by pushing a `vX.Y.Z` tag. Builds the seven bundles and publishes
+# Triggered by pushing a `vX.Y.Z` tag. Builds the eight bundles and publishes
 # a GitHub Release with them attached. The Marketplace (Home Assistant
 # 2026.11 and later), and HACS before it, reads hacs.json at the tag, finds
 # its `filename` (animated-weather-card.js) among the release's files,
 # registers it as the dashboard resource and downloads every attached file,
-# so the release carries exactly the seven bundles and nothing else. (With
+# so the release carries exactly the eight bundles and nothing else. (With
 # `zip_release`, HACS would download the file `filename` names and unzip it,
 # which is what broke 1.0.0.)
 #
@@ -70,6 +70,7 @@ jobs:
           test -f animated-weather-card-note.js
           test -f animated-weather-card-planes.js
           test -f animated-weather-card-forecast.js
+          test -f animated-weather-card-seasons.js
           test -f animated-weather-card-webgl.js
           echo "Main bundle:   $(stat -c %s animated-weather-card.js) bytes"
           echo "Editor bundle: $(stat -c %s animated-weather-card-editor.js) bytes"
@@ -77,6 +78,7 @@ jobs:
           echo "Note bundle:   $(stat -c %s animated-weather-card-note.js) bytes"
           echo "Planes bundle: $(stat -c %s animated-weather-card-planes.js) bytes"
           echo "Forecast bundle: $(stat -c %s animated-weather-card-forecast.js) bytes"
+          echo "Seasons bundle: $(stat -c %s animated-weather-card-seasons.js) bytes"
           echo "WebGL bundle: $(stat -c %s animated-weather-card-webgl.js) bytes"
 
       - name: Publish GitHub Release
@@ -92,4 +94,5 @@ jobs:
             animated-weather-card-note.js
             animated-weather-card-planes.js
             animated-weather-card-forecast.js
+            animated-weather-card-seasons.js
             animated-weather-card-webgl.js

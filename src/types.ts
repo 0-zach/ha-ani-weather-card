@@ -1,3 +1,4 @@
+import type { TextSize } from './text-size';
 // Type definitions for Animated Weather Card
 
 /**
@@ -249,6 +250,22 @@ export interface AnimatedWeatherCardConfig {
     rain_year_entity?: string;
     // Plane fly-overs: a Flightradar24 area sensor with a `flights` attribute
     flights_entity?: string;
+    /** Seasonal effects: off (default), auto (the calendar decides), or one season whatever the date */
+    seasonal?: 'off' | 'auto' | 'christmas' | 'new_year' | 'halloween' | 'meteors' | 'national_day' | 'lanterns' | 'fireflies' | boolean;
+    /** The season's lights along the card's top edge (default true, with `seasonal`) */
+    seasonal_lights?: boolean;
+    /** The lights: warm (default), one warm white, or multi, a string of colours */
+    seasonal_lights_style?: 'warm' | 'multi';
+    /** What crosses the season's night sky: the sleigh (default true, with `seasonal`) */
+    seasonal_flyovers?: boolean;
+    /** What lights the season's night sky: Christmas Eve's star and the fireworks (default true, with `seasonal`) */
+    seasonal_sky?: boolean;
+    /** While it snows, snow settles on the lights and along the card's foot (default true, with `seasonal`) */
+    seasonal_snow?: boolean;
+    /** The card's country, as a two-letter code (FR), for its national day's fireworks: for a card set to another place, which has none of its own */
+    country?: string;
+    /** The Aurora integration's sensor: a night sky shows the aurora while it's on, or as strong as its percentage */
+    aurora_entity?: string;
     /** Write a note under the conditions with Home Assistant's AI Task, from the forecast */
     show_note?: boolean;
     /** The note's voice: snarky (default), calm, friendly or dry */
@@ -294,6 +311,20 @@ export interface AnimatedWeatherCardConfig {
     show_date?: boolean;
     /** The big value: the temperature (default), or the time, with the temperature leading the condition's line */
     hero?: 'temperature' | 'clock';
+    /** The card's temperatures: C or F, or both for Home Assistant's own with the other beside it (units.ts). Home Assistant's own when left out */
+    temperature_unit?: 'C' | 'F' | 'both';
+    /** The card's wind speeds: km/h, mph, m/s, kn or ft/s. Home Assistant's own when left out */
+    wind_speed_unit?: 'km/h' | 'mph' | 'm/s' | 'kn' | 'ft/s';
+    /** The temperature's size: a named step or a percentage of the card's own (text-size.ts). The big value, or beside the condition with hero: clock */
+    temperature_size?: TextSize;
+    /** The time's and the date's size: on the location line, or as the big value with hero: clock */
+    clock_size?: TextSize;
+    /** The condition's size */
+    condition_size?: TextSize;
+    /** The readings' values' size */
+    readings_size?: TextSize;
+    /** The size of the forecast's hours, their figures and the days (the forecast card takes it too) */
+    forecast_size?: TextSize;
     /** The forecast on the card: today's high and low, the turning line, the hourly row and its chips, and the slide through the hours */
     show_forecast?: boolean;
     /** The chip the row opens on: one the hourly forecast reports, else the temperature */
@@ -606,6 +637,8 @@ declare global {
         AnimatedWeatherCardNote?: new (host: import('./note-generator').NoteHost) => import('./note-generator').NoteWriter;
         /** Set by the planes bundle (animated-weather-card-planes.js) when it loads */
         AnimatedWeatherCardPlanes?: typeof import('./planes-animation').PlanesAnimation;
+        /** Set by the seasons bundle (animated-weather-card-seasons.js) when it loads: the seasons' drawings */
+        AnimatedWeatherCardSeasons?: import('./seasons').SeasonsViews;
         /** Set by the forecast bundle (animated-weather-card-forecast.js) when it loads: the forecast's drawings */
         AnimatedWeatherCardForecast?: import('./forecast-host').ForecastViews;
         /** The page's forecast subscriptions, made by the first bundle that asks (forecast-data.ts) */

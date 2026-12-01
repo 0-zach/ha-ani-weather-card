@@ -8,6 +8,7 @@
 // Every edit after that writes the config and shows or hides rows by attribute (`sync`), so focus, open drawers and
 // the scroll survive. The switch is the editor's own, kept per browser, never in the card's YAML.
 
+import { TEXT_BASE_PX, TEXT_SIZE_OPTIONS, isOwnSize } from './text-size';
 import { HomeAssistant, LovelaceCardEditor, AnimatedWeatherCardConfig } from './types';
 import { DEFAULT_ENGINE_SETTINGS } from './constants';
 import { getConfigEditorStyles } from './styles/editor';
@@ -20,8 +21,9 @@ import { mountActionsEditor, updateActionsEditor } from './action-editor';
 import { DRAWERS, ROWS, WEATHER_TABLE, isChanged, tapDefault, type RowContext } from './editor-rows';
 import { PRESETS, PRESET_KEYS, WALL_MIN, presetById, presetOf, type PresetId } from './presets';
 import { PRESET_ART } from './preset-art';
-import { CHEVRON, INFO, allSaid, allSwitch, picker, raf, reveal, row, section, sectionIcon, seg as kitSeg, select, storeAll, storedAll, sw, syncRows, why, type SectionIcon } from './editor-kit';
+import { CHEVRON, INFO, allSaid, allSwitch, bindSize, bindUnits, sizeRows, unitRows, picker, raf, reveal, row, section, sectionIcon, seg as kitSeg, select, storeAll, storedAll, sw, syncRows, why, type SectionIcon } from './editor-kit';
 import { readingsOf } from './readings';
+import { seasonalOf, type Season } from './seasons';
 
 type Config = AnimatedWeatherCardConfig;
 type Option = { value: string; label: string };
@@ -197,7 +199,7 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
         const swatch = ([key, label]: [string, string], ink: boolean) =>
             `<div class="swc"><span class="chip${ink ? ` ink ink-${key.replace('_color', '')}` : ''}"><input type="color" id="${key}" value="${escapeHtml(colors[key] || AnimatedWeatherCardEditor.DEFAULT_COLORS[key])}"></span>`
             + `<label for="${key}">${label}</label><button type="button" class="tb color-reset" data-target="${key}" aria-label="Reset ${label}"${colors[key] ? '' : ' data-off'}>Reset</button></div>`;
-        const DRAWER_ICONS: Record<string, SectionIcon> = { readings: 'readings', sky: 'motion', colors: 'colors', planes: 'planes', interactions: 'interactions' };
+        const DRAWER_ICONS: Record<string, SectionIcon> = { readings: 'readings', text: 'text', sky: 'motion', colors: 'colors', planes: 'planes', seasons: 'seasons', interactions: 'interactions' };
         const drawer = (key: string, title: string, body: string, i: number) =>
             `<section class="rv drw" data-sec="${key}" style="--i:${i}"><div class="rv-in"><div class="drw-b">`
             + `<h3 class="drw-h"><button type="button" class="drw-btn" data-drawer="${key}" aria-expanded="false" aria-controls="awc-${key}-${id}">`
@@ -231,6 +233,8 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             row('color_palette', seg('color_palette', 'Colors', [['default', 'Sky'], ['theme', 'Theme']], c.color_palette === 'theme' ? 'theme' : 'default')),
             row('temperature_decimals', sw('temperature_decimals', 'One decimal', Number(c.temperature_decimals) === 1, '21.5° rather than 22°')),
         ].join(''))}
+
+        ${section('units', ['units', 'Units'], unitRows(true))}
 
         ${section('nightstand', ['nightstand', 'Nightstand'], [
             row('why_nightstand_only', why('These apply with the Nightstand layout.')),
@@ -277,6 +281,14 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             row('indoor_humidity_entity', picker('indoor_humidity_entity', 'Indoor humidity', c.indoor_humidity_entity)),
             row('indoor_line', select('indoor_line', 'Indoor line starts with')),
           ].join(''), 0)}
+          ${drawer('text', 'Text size', [
+            `<p class="help">Small, Large and the rest are relative to the size the card gives each text, which changes with the card's width and with what fits. Custom is an exact size in px.</p>`,
+            sizeRows('temperature_size', 'Temperature', c.temperature_size),
+            sizeRows('clock_size', 'Time and date', c.clock_size),
+            sizeRows('condition_size', 'Condition', c.condition_size),
+            sizeRows('readings_size', 'Readings', c.readings_size),
+            sizeRows('forecast_size', 'Forecast', c.forecast_size, 'The hours, their figures and the days'),
+          ].join(''), 0)}
           ${drawer('sky', 'Sky and motion', [
             row('animate', sw('animate', 'Animate the weather', c.animate !== false, 'Off, a still sky in the weather\'s colors')),
             row('spill_particles', sw('spill_particles', 'Let weather spill out', c.spill_particles !== false, 'Rain, snow and leaves fall past the card\'s edges')),
@@ -304,7 +316,16 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             row('plane_speed', select('plane_speed', 'Speed')),
             row('planes_on_load', sw('planes_on_load', 'Fly the planes already up', !!c.planes_on_load, 'When the dashboard opens, not only new arrivals')),
           ].join(''), 3)}
-          ${drawer('interactions', 'Interactions', row('actions', '<div id="actions-editor"></div>'), 4)}
+          ${drawer('seasons', 'Seasons', [
+            row('seasonal', select('seasonal', 'Seasonal effects', 'Off unless you turn them on. Follow the calendar shows each season on its own days, where the card is: Christmas, Halloween, the new year, the meteor showers, your country\'s day, Lunar New Year and Diwali, and midsummer\'s fireflies')),
+            row('seasonal_lights', select('seasonal_lights', 'Fairy lights', 'A string along the card\'s top edge, lit from dusk to dawn: warm white at Christmas, orange at Halloween')),
+            row('seasonal_snow', sw('seasonal_snow', 'Settled snow', c.seasonal_snow !== false, 'At Christmas, while it really snows, snow gathers along the card\'s foot, and melts after')),
+            row('seasonal_flyovers', sw('seasonal_flyovers', 'Fly-overs', c.seasonal_flyovers !== false, 'The sleigh at Christmas, a witch and bats at Halloween, and fireflies on a warm evening in midsummer\'s month')),
+            row('seasonal_sky', sw('seasonal_sky', 'Stars, fireworks and lanterns', c.seasonal_sky !== false, 'Christmas Eve\'s star, the meteor showers\' shooting stars, fireworks on New Year\'s Eve and on your country\'s day, and sky lanterns on Lunar New Year and Diwali')),
+            row('country', textField({ id: 'country', label: 'Country', value: c.country, hint: 'This card is set to another place: its two-letter country code, such as FR, for the fireworks on its national day' })),
+            row('aurora_entity', picker('aurora_entity', 'Aurora', c.aurora_entity, 'The Aurora integration\'s sensor. A clear night shows the aurora while it\'s on, or as strong as its percentage, with or without the seasons')),
+          ].join(''), 4)}
+          ${drawer('interactions', 'Interactions', row('actions', '<div id="actions-editor"></div>'), 5)}
         </div></div></div>
 
         ${section('dev', '', row('dev_mode', sw('dev_mode', 'Simulated weather', !!c.dev_mode, 'The dev card\'s weather, with no weather entity needed')))}
@@ -346,8 +367,9 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
         // Weather
         on('#entity', 'value-changed', el => this._set({ entity: el.value }));
         on('#name', 'input', el => this._set({ name: el.value }));
+        on('#country', 'change', el => this._set({ country: el.value.trim().toUpperCase() || undefined }));
         on('#show_location', 'change', el => this._set({ show_location: el.checked ? undefined : false }));
-        for (const key of ['outdoor_sensor_entity', 'feels_like_entity', 'alarm_entity', 'night_sensor', 'note_ai_task_entity', 'indoor_temperature_entity', 'indoor_humidity_entity', 'sun_entity', 'moon_entity', 'flights_entity']) {
+        for (const key of ['outdoor_sensor_entity', 'feels_like_entity', 'alarm_entity', 'night_sensor', 'note_ai_task_entity', 'indoor_temperature_entity', 'indoor_humidity_entity', 'sun_entity', 'moon_entity', 'flights_entity', 'aurora_entity']) {
             on(`#${key}`, 'value-changed', el => {
                 this._set({ [key]: el.value || undefined });
                 if (key === 'note_ai_task_entity') this.syncNoteStatus();
@@ -573,6 +595,14 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             // None keeps what the tags say, for when they come back
             this._set(value === 'none' ? { show_flight_labels: false } : { show_flight_labels: undefined, flight_label: value === 'flight' ? undefined : value });
         });
+        bindUnits(this, c1, true, patch => this._set(patch as Record<string, unknown>));
+        // The big value's steps reach further: the temperature's, or the time's with it as the big value
+        const bigClock = c1.hero === 'clock';
+        for (const key of TEXT_SIZE_OPTIONS) {
+            const big = key === (bigClock ? 'clock_size' : 'temperature_size');
+            const base = key === 'clock_size' && bigClock ? TEXT_BASE_PX.temperature_size : key === 'temperature_size' && bigClock ? TEXT_BASE_PX.condition_size : TEXT_BASE_PX[key];
+            bindSize(this, key, c1[key], base, big, size => this._set({ [key]: size }));
+        }
         // The usual pace, or slower so a plane and its tag can be followed; YAML takes any value from 0.25 to 2
         const speed = String(c1.plane_speed ?? 1);
         this._bindSelect('plane_speed', [
@@ -582,6 +612,30 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             ...(['1', '0.5', '0.25'].includes(speed) ? [] : [{ value: speed, label: `${speed}× (set in YAML)` }]),
         ], speed, value => this._set({ plane_speed: value === '1' ? undefined : Number(value) }));
         on('#planes_on_load', 'change', el => this._set({ planes_on_load: el.checked || undefined }));
+
+        // Seasons: off writes nothing, and each effect only when it's turned off
+        this._bindSelect('seasonal', [
+            { value: 'off', label: 'Off' },
+            { value: 'auto', label: 'Follow the calendar' },
+            { value: 'christmas', label: 'Christmas, whatever the date' },
+            { value: 'new_year', label: 'New Year, whatever the date' },
+            { value: 'halloween', label: 'Halloween, whatever the date' },
+            { value: 'meteors', label: 'Meteor showers, whatever the date' },
+            { value: 'national_day', label: 'National-day fireworks, whatever the date' },
+            { value: 'lanterns', label: 'Sky lanterns, whatever the date' },
+            { value: 'fireflies', label: 'Fireflies, whatever the date' },
+        ], seasonalOf(c1.seasonal), value => this._set({ seasonal: value === 'off' ? undefined : value as 'auto' | Season }));
+        // One choice for the lights: off keeps the colour they had, for when they come back
+        this._bindSelect('seasonal_lights', [
+            { value: 'warm', label: 'Warm white' },
+            { value: 'multi', label: 'Colors' },
+            { value: 'none', label: 'None' },
+        ], c1.seasonal_lights === false ? 'none' : c1.seasonal_lights_style === 'multi' ? 'multi' : 'warm', value => {
+            this._set(value === 'none' ? { seasonal_lights: false } : { seasonal_lights: undefined, seasonal_lights_style: value === 'multi' ? 'multi' : undefined });
+        });
+        for (const key of ['seasonal_snow', 'seasonal_flyovers', 'seasonal_sky'] as const) {
+            on(`#${key}`, 'change', el => this._set({ [key]: el.checked ? undefined : false }));
+        }
 
         // Interactions, and the developer's switch
         this.mountActions();
@@ -671,7 +725,13 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             const n = Object.values(c.custom_colors || {}).filter(Boolean).length;
             return n ? `${n} ${n === 1 ? 'color' : 'colors'} set` : 'None set';
         }
+        if (key === 'text') {
+            const names: Record<string, string> = { temperature_size: 'temperature', clock_size: 'time', condition_size: 'condition', readings_size: 'readings', forecast_size: 'forecast' };
+            const set = TEXT_SIZE_OPTIONS.filter(k => !isOwnSize(c[k])).map(k => names[k]);
+            return set.length ? `Changed: ${set.join(', ')}` : 'The card\'s own';
+        }
         if (key === 'planes') return c.flights_entity || 'Needs a Flightradar24 sensor';
+        if (key === 'seasons') return { off: 'Off', auto: 'Following the calendar', christmas: 'Christmas', new_year: 'New Year', halloween: 'Halloween', meteors: 'Meteor showers', national_day: 'National-day fireworks', lanterns: 'Sky lanterns', fireflies: 'Fireflies' }[seasonalOf(c.seasonal)];
         // Interactions: what a tap does, and whether a hold or a double tap does anything
         const tap = (c.tap_action as ActionConfig | undefined)?.action ?? tapDefault(c);
         const words: Record<string, string> = {
@@ -987,6 +1047,7 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             { id: '#sun_entity', domains: ['sun'] },
             { id: '#moon_entity', domains: ['sensor'] },
             { id: '#flights_entity', domains: ['sensor'] },
+            { id: '#aurora_entity', domains: ['binary_sensor', 'sensor'] },
             { id: '#alarm_entity', domains: ['sensor', 'input_datetime'] },
             { id: '#night_sensor', domains: ['sensor'] },
             { id: '#note_entity', domains: ['sensor', 'input_text'] },

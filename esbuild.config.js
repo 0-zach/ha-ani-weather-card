@@ -1,12 +1,13 @@
 const esbuild = require('esbuild');
 
-// Seven bundles:
+// Eight bundles:
 //   - animated-weather-card.js         → main runtime, loaded on every dashboard
 //   - animated-weather-card-editor.js  → visual editor, lazy-loaded on first open
 //   - animated-weather-card-dev.js     → developer panel, lazy-loaded in dev_mode
 //   - animated-weather-card-note.js    → note writer, lazy-loaded with show_note
 //   - animated-weather-card-planes.js  → plane fly-overs, lazy-loaded with flights_entity
 //   - animated-weather-card-forecast.js → the forecast's drawings and its pop-up, lazy-loaded with a forecast
+//   - animated-weather-card-seasons.js → the seasons' lights, sleigh and fireworks, lazy-loaded while a season runs
 //   - animated-weather-card-webgl.js   → lazy-loaded for opted-in precipitation
 //
 // All are emitted as IIFE so they remain drop-in script tags. The main
@@ -41,6 +42,7 @@ const targets = [
   { entryPoints: ['src/animated-weather-card-note.ts'], outfile: 'animated-weather-card-note.js' },
   { entryPoints: ['src/animated-weather-card-planes.ts'], outfile: 'animated-weather-card-planes.js' },
   { entryPoints: ['src/animated-weather-card-forecast.ts'], outfile: 'animated-weather-card-forecast.js' },
+  { entryPoints: ['src/animated-weather-card-seasons.ts'], outfile: 'animated-weather-card-seasons.js' },
   { entryPoints: ['src/animated-weather-card-webgl.ts'], outfile: 'animated-weather-card-webgl.js' },
 ];
 

@@ -58,6 +58,8 @@ export interface SunTrackerConfig {
     daylight_delta?: 'day' | 'week' | 'month' | 'none';
     title?: string;
     color_palette?: 'default' | 'theme';
+    /** Off, nothing moves: the sun's halo rests and the path isn't drawn in */
+    animate?: boolean;
     /** Which way the sun crosses the chart: auto runs right to left south of the equator (Home Assistant's latitude) */
     direction?: 'auto' | 'left_to_right' | 'right_to_left';
     /** Another place: its coordinates give the tracker its sun, computed, without sun_entity */
@@ -213,6 +215,18 @@ function isoToHours(iso: string | null, hass?: HomeAssistant): number {
 /** "7:12 PM" → "7:12" + a smaller "PM", so the numerals carry the weight. */
 const timeHtml = (formatted: string): string => splitTimeHtml(formatted, 'st-ampm');
 
+/** The sun's light changes from this far up its path down to the horizon (1 is solar noon) */
+const LOW_FROM = 0.35;
+/** A twilight glows more while the sun is within this of its crossing, above or below */
+const NEAR_WITHIN = 0.25;
+/** Drawing the path in: this long, and longer the further the sun has come, to a most; its light comes up from this share on */
+const DRAW_IN_MS = 420;
+const DRAW_IN_MS_PER_HOUR = 55;
+const DRAW_IN_MAX_MS = 1100;
+const HALO_ARRIVES = 0.55;
+/** The sun and the moon on one point of the path: the sun's light behind its disc, plain and warm */
+const DOT_HTML = '<div class="st-dot"><span class="st-sun"><i class="st-halo"><i class="st-halo-out"></i><i class="st-halo-in"></i><i class="st-halo-warm"></i></i><i class="st-core"></i><i class="st-core st-core-warm"></i></span><span class="st-moon"></span></div>';
+
 // Sky colors cross-fade between phases (registered <color> properties)
 registerSkyProperties();
 
@@ -284,6 +298,9 @@ const STYLES = `
         --st-day-fill-opacity: 0.08;
         --st-twilight: var(--state-sun-above_horizon-color, #ffb300);
         --st-twilight-opacity: 0;
+        --st-twilight-near: 0;
+        --st-ahead-opacity: 0.4;
+        --st-ahead-fill: 0.45;
     }
 
     /* Colorized: the card's sky follows the sun */
@@ -298,6 +315,7 @@ const STYLES = `
         --st-day-fill-opacity: 0.22;
         --st-twilight: #ffb98a;
         --st-twilight-opacity: 0.38;
+        --st-twilight-near: 0.2;
         background:
             ${skyGlowGradient(SKY_GLOW, 'var(--awc-sky-glow)')},
             linear-gradient(180deg, transparent 40%, var(--awc-sky-scrim) 100%),
@@ -310,6 +328,7 @@ const STYLES = `
 
     /* ── Headline: the next sunrise or sunset ── */
     .st-hero {
+        position: relative;
         display: flex;
         flex-direction: column;
         align-items: flex-start;
@@ -429,9 +448,13 @@ const STYLES = `
         vector-effect: non-scaling-stroke;
     }
     .st-path-day { stroke: var(--st-path); }
+    /* The day's path is lit as far as the sun has come (.st-lit, clipped at the sun); the way ahead is quieter */
+    .st-ahead { opacity: var(--st-ahead-opacity); }
     .st-path-night { stroke: var(--st-path-night); stroke-dasharray: 2 5; }
     .st-day-fill { fill: var(--st-day-fill); opacity: var(--st-day-fill-opacity); }
-    .st-twilight { opacity: var(--st-twilight-opacity); }
+    .st-day-fill.st-ahead { opacity: calc(var(--st-day-fill-opacity) * var(--st-ahead-fill)); }
+    /* Each twilight glows a little more while the sun is near its crossing */
+    .st-twilight { opacity: calc(var(--st-twilight-opacity) + var(--st-twilight-near) * var(--st-near, 0)); }
     .st-horizon {
         stroke: var(--st-horizon);
         stroke-width: 1;
@@ -444,32 +467,122 @@ const STYLES = `
         vector-effect: non-scaling-stroke;
     }
 
-    /* The sun (or the moon, when it's below the horizon) at this moment */
+    /* The sun (or the moon, when it's below the horizon) at this moment: a point on the path, kept across renders,
+       holding both, which cross at the horizon. --st-low is how near the horizon the sun is, 0 high to 1 on it */
     .st-dot {
         position: absolute;
+        width: 0;
+        height: 0;
+    }
+    .st-sun,
+    .st-moon {
+        position: absolute;
+        left: 0;
+        top: 0;
+        border-radius: 50%;
+        transition: opacity 0.45s ease;
+    }
+    .st-card.following .st-sun,
+    .st-card.following .st-moon { transition: none; }
+    .st-sun {
         width: 14px;
         height: 14px;
         margin: -7px 0 0 -7px;
-        border-radius: 50%;
-        background: radial-gradient(circle at 50% 50%, #fffaf0 0%, #ffe3a3 55%, #ffb547 100%);
-        box-shadow: 0 0 10px 3px rgba(255, 200, 110, 0.55), 0 0 30px 10px rgba(255, 200, 110, 0.22);
     }
-    .st-dot.below {
+    .st-sun i {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+    }
+    /* Its light: two halos breathing on the weather card's sun's two periods, as bright at their height as the
+       still sun's. Shadows on boxes the sun's size, so nothing past the card's edge counts as overflow in the fit.
+       Low in the sky the light is quieter, wider than it's tall, and warmer */
+    .st-halo {
+        opacity: calc(1 - 0.3 * var(--st-low, 0));
+        transform: scale(calc(1 + 0.4 * var(--st-low, 0)), calc(1 - 0.2 * var(--st-low, 0)));
+        transition: opacity 0.35s ease-out;
+    }
+    .st-dot.arriving .st-halo { opacity: 0; transition: none; }
+    .st-halo-in {
+        box-shadow: 0 0 10px 3px rgba(255, 200, 110, 0.55);
+        animation: stHaloIn 7s ease-in-out infinite alternate;
+    }
+    .st-halo-out {
+        box-shadow: 0 0 30px 10px rgba(255, 200, 110, 0.22);
+        animation: stHaloOut 9s ease-in-out infinite alternate;
+    }
+    .st-halo-warm {
+        box-shadow: 0 0 14px 4px rgba(255, 138, 76, 0.5);
+        opacity: var(--st-low, 0);
+    }
+    @keyframes stHaloIn {
+        from { opacity: 0.72; transform: scale(0.94); }
+        to { opacity: 1; transform: scale(1.06); }
+    }
+    @keyframes stHaloOut {
+        from { opacity: 0.5; transform: scale(0.86); }
+        to { opacity: 1; transform: scale(1.14); }
+    }
+    .st-core { background: radial-gradient(circle at 50% 50%, #fffaf0 0%, #ffe3a3 55%, #ffb547 100%); }
+    .st-core-warm {
+        background: radial-gradient(circle at 50% 50%, #fff3e0 0%, #ffc98a 55%, #ff9d5c 100%);
+        opacity: var(--st-low, 0);
+    }
+    .st-moon {
         width: 10px;
         height: 10px;
         margin: -5px 0 0 -5px;
         background: radial-gradient(circle at 40% 40%, #ffffff 0%, #dfe6f5 70%, #b9c3d8 100%);
-        box-shadow: 0 0 10px 2px rgba(200, 214, 255, 0.35);
+        opacity: 0;
     }
+    .st-moon::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        box-shadow: 0 0 10px 2px rgba(200, 214, 255, 0.35);
+        animation: stMoonHalo 13s ease-in-out infinite alternate;
+    }
+    @keyframes stMoonHalo {
+        from { opacity: 0.55; }
+        to { opacity: 1; }
+    }
+    .st-dot.below .st-sun { opacity: 0; }
+    .st-dot.below .st-moon { opacity: 1; }
     /* Theme palette: a flat sun in Home Assistant's sun color, like the
-       weather card's. Below the horizon it takes the night path's color:
-       HA's indigo for a set sun is too faint on dark themes. */
-    .st-card:not(.sky) .st-dot {
+       weather card's, in a disc of the same colour that breathes. Below the
+       horizon it takes the night path's color: HA's indigo for a set sun is
+       too faint on dark themes. */
+    .st-card:not(.sky) .st-halo { opacity: 1; transform: none; }
+    .st-card:not(.sky) .st-halo-in,
+    .st-card:not(.sky) .st-halo-warm,
+    .st-card:not(.sky) .st-core-warm { display: none; }
+    .st-card:not(.sky) .st-halo-out {
+        inset: -6px;
         box-shadow: none;
         background: var(--state-sun-above_horizon-color, #ffc107);
+        animation-name: stHaloFlat;
     }
-    .st-card:not(.sky) .st-dot.below {
+    .st-card:not(.sky) .st-dot.below .st-halo-out { display: none; }
+    @keyframes stHaloFlat {
+        from { opacity: 0.12; }
+        to { opacity: 0.26; }
+    }
+    .st-card:not(.sky) .st-core {
+        background: var(--state-sun-above_horizon-color, #ffc107);
+    }
+    .st-card:not(.sky) .st-moon {
         background: var(--st-path-night);
+    }
+    .st-card:not(.sky) .st-moon::before { display: none; }
+    /* Still (animate: false, reduced motion): the halos rest at their height. Out of sight: the loops rest */
+    .st-card.still *,
+    .st-card.still *::before { animation: none !important; transition: none !important; }
+    :host([data-paused]) .st-card *,
+    :host([data-paused]) .st-card *::before { animation-play-state: paused !important; }
+    @media (prefers-reduced-motion: reduce) {
+        .st-card *,
+        .st-card *::before { animation: none !important; transition: none !important; }
     }
     .st-card:not(.sky) .st-eyebrow .awc-icon,
     .st-card:not(.sky) .st-metric-label .awc-icon {
@@ -643,6 +756,7 @@ const STYLES = `
     .st-card.compact[data-fit="tight"] .st-time { margin-top: 0; }
 
     .st-no-data {
+        position: relative;
         margin: auto;
         text-align: center;
         font-size: 14px;
@@ -669,6 +783,14 @@ class AnimatedSunTrackerCard extends HTMLElement implements DevCard {
     /** The weather the sky was last drawn for, and the way to stop hearing the page's weather cards */
     private _drawnWeather: string | undefined;
     private _unshare?: () => void;
+    /** The path is drawn in once, the first time the card is seen by day; the frame of a sweep under way */
+    private _drawnIn = false;
+    private _sweep = 0;
+    /** Its loops rest while the card is off screen, the tab is hidden, or the dev card pauses every card */
+    private _seen = true;
+    private _intersection?: IntersectionObserver;
+    private _onVisibility = () => this._syncPause();
+    wasManuallyPaused = false;
 
     readonly devKind = 'tracker' as const;
     /** The dev card's world changed: read Home Assistant again through it, and draw the now line again when the time moved */
@@ -687,6 +809,81 @@ class AnimatedSunTrackerCard extends HTMLElement implements DevCard {
 
     devConfig(): DevConfig {
         return this.config as DevConfig;
+    }
+
+    /** The dev card's Pause all */
+    setAnimationsPaused(paused: boolean): void {
+        this.wasManuallyPaused = paused;
+        this._syncPause();
+    }
+
+    private _syncPause(): void {
+        this.toggleAttribute('data-paused', this.wasManuallyPaused || !this._seen || document.hidden);
+    }
+
+    /** Nothing moves: reduced motion, or animate: false */
+    private _still(): boolean {
+        return this.config.animate === false || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    }
+
+    /**
+     * The sun at an hour, on the chart as drawn: the day's path lit as far as that hour (the clip's edge), how near
+     * the horizon the sun is (--st-low, which shapes its light) and how near each crossing (the twilights' glow).
+     * The render places now; a followed needle, its hour, each frame.
+     */
+    private _sunAt(hour: number, litTo = hour): void {
+        const card = this._shadow.querySelector('.st-card') as HTMLElement | null;
+        if (!card || !this._path) return;
+        const { riseH, setH, rtl } = this._path;
+        const x = xFor(litTo, rtl);
+        const lit = card.querySelector('.st-lit-clip rect');
+        if (lit) {
+            lit.setAttribute('x', (rtl ? x : 0).toFixed(1));
+            lit.setAttribute('width', (rtl ? VW - x : x).toFixed(1));
+        }
+        const elevation = pathElevation(hour, riseH, setH);
+        const dot = card.querySelector('.st-dot') as HTMLElement | null;
+        dot?.style.setProperty('--st-low', Math.min(1, Math.max(0, 1 - elevation / LOW_FROM)).toFixed(3));
+        const near = Math.min(1, Math.max(0, 1 - Math.abs(elevation) / NEAR_WITHIN));
+        const rising = Math.abs(hour - riseH) <= Math.abs(hour - setH);
+        (card.querySelector('.st-twilight-rise') as SVGElement | null)?.style.setProperty('--st-near', (rising ? near : 0).toFixed(3));
+        (card.querySelector('.st-twilight-set') as SVGElement | null)?.style.setProperty('--st-near', (rising ? 0 : near).toFixed(3));
+    }
+
+    /**
+     * The first time the card is seen by day, the lit path draws itself from sunrise to the sun, whose light comes
+     * up as it arrives. Once: never on the minute's render, and not while a needle is followed or nothing moves.
+     */
+    private _drawIn(): void {
+        if (this._drawnIn || !this._seen || !this._path || this._link) return;
+        const card = this._shadow.querySelector('.st-card') as HTMLElement | null;
+        const dot = card?.querySelector('.st-dot') as HTMLElement | null;
+        if (!card || !dot || !card.clientWidth) return;
+        this._drawnIn = true;
+        const now = hourOfDay(cardDate(), this._hass);
+        const { riseH, setH } = this._path;
+        if (this._still() || now <= riseH || now >= setH || typeof requestAnimationFrame !== 'function') return;
+        const start = performance.now();
+        const duration = Math.min(DRAW_IN_MAX_MS, DRAW_IN_MS + DRAW_IN_MS_PER_HOUR * (now - riseH));
+        dot.classList.add('arriving');
+        const frame = (t: number) => {
+            const p = Math.min(1, Math.max(0, (t - start) / duration));
+            // Out fast, settling on the sun
+            const eased = 1 - Math.pow(1 - p, 4);
+            this._sunAt(now, riseH + (now - riseH) * eased);
+            if (p >= HALO_ARRIVES) dot.classList.remove('arriving');
+            this._sweep = p < 1 ? requestAnimationFrame(frame) : 0;
+        };
+        this._sunAt(now, riseH);
+        this._sweep = requestAnimationFrame(frame);
+    }
+
+    /** A sweep under way stops where the path is drawn for now */
+    private _endDrawIn(): void {
+        if (!this._sweep) return;
+        cancelAnimationFrame(this._sweep);
+        this._sweep = 0;
+        this._shadow.querySelector('.st-dot')?.classList.remove('arriving');
     }
 
     /** Home Assistant as the tracker reads it: through the dev card's world when it's on for it, then from its place */
@@ -751,9 +948,20 @@ class AnimatedSunTrackerCard extends HTMLElement implements DevCard {
         // A weather card on its sun arrives, leaves or changes its weather: the sky follows when it's this one's
         if (!this._unshare) this._unshare = onSharedWeather(() => { if (this._weatherId() !== this._drawnWeather) this._render(); });
         if (!this._resizeObserver && typeof ResizeObserver !== 'undefined') {
-            this._resizeObserver = new ResizeObserver(() => this._fit());
+            this._resizeObserver = new ResizeObserver(() => { this._fit(); this._drawIn(); });
             this._resizeObserver.observe(this);
         }
+        if (!this._intersection && typeof IntersectionObserver !== 'undefined') {
+            this._seen = false;
+            this._intersection = new IntersectionObserver(entries => {
+                this._seen = entries[entries.length - 1].isIntersecting;
+                this._syncPause();
+                this._drawIn();
+            });
+            this._intersection.observe(this);
+        }
+        document.addEventListener('visibilitychange', this._onVisibility);
+        this._syncPause();
     }
 
     disconnectedCallback(): void {
@@ -767,6 +975,11 @@ class AnimatedSunTrackerCard extends HTMLElement implements DevCard {
         this._link = null;
         this._resizeObserver?.disconnect();
         this._resizeObserver = undefined;
+        this._intersection?.disconnect();
+        this._intersection = undefined;
+        this._seen = true;
+        document.removeEventListener('visibilitychange', this._onVisibility);
+        this._endDrawIn();
     }
 
     /**
@@ -989,9 +1202,9 @@ class AnimatedSunTrackerCard extends HTMLElement implements DevCard {
         const dotTop = (yFor(nowElevation, geo) / VH) * 100;
         // Twilight as a warm glow on the horizon where the sun crosses it,
         // as wide as the twilight itself (dawn → sunrise, sunset → dusk).
-        const twilight = (sunHour: number, twilightHours: number) => {
+        const twilight = (sunHour: number, twilightHours: number, which: 'rise' | 'set') => {
             const rx = Math.max(70, (Math.abs(twilightHours) / 24) * VW * 2.4);
-            return `<ellipse cx="${xFor(sunHour, rtl).toFixed(1)}" cy="${geo.horizon}" rx="${rx.toFixed(1)}" ry="${geo.twilightRy}" fill="url(#twilight)" class="st-twilight"/>`;
+            return `<ellipse cx="${xFor(sunHour, rtl).toFixed(1)}" cy="${geo.horizon}" rx="${rx.toFixed(1)}" ry="${geo.twilightRy}" fill="url(#twilight)" class="st-twilight st-twilight-${which}"/>`;
         };
 
         const compact = !!this.config.compact;
@@ -1042,9 +1255,10 @@ class AnimatedSunTrackerCard extends HTMLElement implements DevCard {
             sunState,
         ].filter(Boolean).join(' · ');
 
-        this._mount(`
-                    ${heroHtml}
-                    <div class="st-chart" role="img" aria-label="${escapeHtml(summary)}">
+        this._mount({
+            hero: heroHtml,
+            label: summary,
+            svg: `
                         <svg viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="none" aria-hidden="true">
                             <defs>
                                 <radialGradient id="twilight">
@@ -1053,26 +1267,36 @@ class AnimatedSunTrackerCard extends HTMLElement implements DevCard {
                                 </radialGradient>
                                 <clipPath id="above"><rect x="0" y="0" width="${VW}" height="${geo.horizon}"/></clipPath>
                                 <clipPath id="below"><rect x="0" y="${geo.horizon}" width="${VW}" height="${VH - geo.horizon}"/></clipPath>
+                                <clipPath id="lit" class="st-lit-clip"><rect x="0" y="0" width="0" height="${geo.horizon}"/></clipPath>
                             </defs>
-                            ${twilight(riseH, riseH - dawnH)}
-                            ${twilight(setH, duskH - setH)}
-                            <path d="${dayFill}" class="st-day-fill" clip-path="url(#above)"/>
+                            ${twilight(riseH, riseH - dawnH, 'rise')}
+                            ${twilight(setH, duskH - setH, 'set')}
+                            <path d="${dayFill}" class="st-day-fill st-ahead" clip-path="url(#above)"/>
+                            <path d="${dayFill}" class="st-day-fill st-lit" clip-path="url(#lit)"/>
                             <line x1="0" y1="${geo.horizon}" x2="${VW}" y2="${geo.horizon}" class="st-horizon"/>
                             <line x1="${xFor(nowHour, rtl).toFixed(1)}" y1="0" x2="${xFor(nowHour, rtl).toFixed(1)}" y2="${VH}" class="st-now-line"/>
                             <path d="${path}" class="st-path-night" clip-path="url(#below)"/>
-                            <path d="${path}" class="st-path-day" clip-path="url(#above)"/>
-                        </svg>
-                        <div class="st-dot ${nowElevation < 0 ? 'below' : ''}" style="left: ${dotLeft.toFixed(2)}%; top: ${dotTop.toFixed(2)}%;"></div>${noteHtml}
-                    </div>
-                    ${detailsHtml}`, skyVars);
+                            <path d="${path}" class="st-path-day st-ahead" clip-path="url(#above)"/>
+                            <path d="${path}" class="st-path-day st-lit" clip-path="url(#lit)"/>
+                        </svg>`,
+            dot: { left: dotLeft, top: dotTop, below: nowElevation < 0 },
+            note: noteHtml,
+            details: detailsHtml,
+        }, skyVars);
+        this._sunAt(nowHour);
+        // Following a needle, the minute's render keeps its hour
+        if (this._link) this._follow();
+        else this._drawIn();
     }
 
     /**
      * Show new content in the card. The card element itself is kept across
-     * renders (only its contents are replaced), so a change of sky colors
-     * cross-fades instead of snapping on the minute's re-render.
+     * renders, so a change of sky colors cross-fades instead of snapping on
+     * the minute's re-render, and so is its chart with the sun on it, so the
+     * sun's light never starts again: the headline and the details are
+     * replaced, the path is drawn again and the sun is moved.
      */
-    private _mount(content: string, skyVars: Record<string, string> | null): void {
+    private _mount(content: string | { hero: string; label: string; svg: string; dot: { left: number; top: number; below: boolean }; note: string; details: string }, skyVars: Record<string, string> | null): void {
         let card = this._shadow.querySelector('.st-card') as HTMLElement | null;
         if (!card) {
             this._shadow.innerHTML = `<style>${STYLES}</style><ha-card><div class="st-card"></div></ha-card>`;
@@ -1084,14 +1308,35 @@ class AnimatedSunTrackerCard extends HTMLElement implements DevCard {
         const sky = !!skyVars;
         card.classList.toggle('sky', sky);
         card.classList.toggle('compact', !!this.config.compact);
+        card.classList.toggle('still', this._still());
         card.parentElement?.classList.toggle('sky', sky);
         for (const name of SKY_COLOR_PROPERTIES) {
             if (skyVars) card.style.setProperty(name, skyVars[name]);
             else card.style.removeProperty(name);
         }
-        card.innerHTML = content;
-        // Following a needle, the minute's render keeps its hour
-        if (this._link) this._follow();
+        // A new path: a sweep on the old one ends
+        this._endDrawIn();
+        let chart = typeof content === 'string' ? null : card.querySelector('.st-chart') as HTMLElement | null;
+        for (const child of Array.from(card.children)) if (child !== chart) child.remove();
+        if (typeof content === 'string') {
+            card.insertAdjacentHTML('beforeend', content);
+        } else {
+            if (!chart) {
+                card.insertAdjacentHTML('beforeend', `<div class="st-chart" role="img">${DOT_HTML}</div>`);
+                chart = card.querySelector('.st-chart') as HTMLElement;
+            }
+            chart.setAttribute('aria-label', content.label);
+            chart.querySelector('svg')?.remove();
+            chart.querySelector('.st-chart-note')?.remove();
+            chart.insertAdjacentHTML('afterbegin', content.svg);
+            chart.insertAdjacentHTML('beforeend', content.note);
+            const dot = chart.querySelector('.st-dot') as HTMLElement;
+            dot.style.left = `${content.dot.left.toFixed(2)}%`;
+            dot.style.top = `${content.dot.top.toFixed(2)}%`;
+            dot.classList.toggle('below', content.dot.below);
+            chart.insertAdjacentHTML('beforebegin', content.hero);
+            chart.insertAdjacentHTML('afterend', content.details);
+        }
         this._fit();
     }
 
@@ -1109,8 +1354,12 @@ class AnimatedSunTrackerCard extends HTMLElement implements DevCard {
             if (!this._link) { this._shadow.querySelector('.st-card')?.classList.remove('following'); this._render(); return; }
         }
         const card = this._shadow.querySelector('.st-card') as HTMLElement | null;
-        if (card && this._path && this._link) {
+        if (card && this._path && this._link && this._link.at !== null) {
+            // The needle's hour: no drawing in, and the path lit as far as the sun there
+            this._drawnIn = true;
+            this._endDrawIn();
             window.AnimatedWeatherCardForecast?.followTracker?.({ card, hass: this._hass, weather: this._weatherId(), ...this._path, compact: !!this.config.compact }, this._link);
+            this._sunAt(hourOfDay(new Date(this._link.at), this._hass));
         }
     }
 }

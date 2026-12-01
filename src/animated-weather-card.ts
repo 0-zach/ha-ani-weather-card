@@ -1,4 +1,5 @@
 // GSAP, bundled: the card never fetches code at runtime, and moves without internet access
+import { STRIP_SIZE_MAX, TEXT_BASE_PX, forecastScale, textSizeVars } from './text-size';
 import { gsap } from 'gsap';
 // Import types
 import { HomeAssistant, HassEntity, LovelaceCard, AnimatedWeatherCardConfig, TimeOfDayState, AnimatedWeatherCardElement, GSAP, EngineAmounts } from './types';
@@ -47,7 +48,7 @@ import type { NoteWriter, NoteStage } from './note-generator';
 import { processWeatherData, readNote, noteExpiresAt, WeatherNote, temperatureDecimals, readUv, uvLevel, uvLevels, uvWord, rainLabel, rainSensor, formatRain } from './weather-data';
 import { compileReadings, readingEntities, readingsOf, rowReadings, REPLACED_OPTIONS, type Reading } from './readings';
 import { readingView, type ReadingView } from './reading-values';
-import { localizeString, formatTime, timeHtml, localeKey, clockParts } from './localize';
+import { localizeString, formatTime, timeHtml, localeKey, clockParts, cardTimeZone } from './localize';
 import { ActionsConfig, bindActions, readActions, syncActionTarget } from './actions';
 import { loadEditorBundle, loadSiblingBundle } from './bundles';
 import { IconName, icon, setIcon } from './icons';
@@ -60,7 +61,8 @@ import { generateCustomColorStyles } from './color-utils';
 // Register the sun tracker card (bundled into same JS file)
 import './sun-tracker-card';
 // The forecast and the clock: the page's shared subscriptions here, the drawing in the forecast bundle
-import { ForecastFeed } from './forecast-feed';
+import { ForecastFeed, type ForecastUnits } from './forecast-feed';
+import { UnitsView, convertTemperature, entityUnits, temperatureChoice, unitsBase, unitsForecast } from './units';
 import { forecastTypes, type ForecastEntry } from './forecast-data';
 import { autoPicture, hourAt, hourInputs, readEngineInputs } from './engine';
 import { applyPreset, presetById, type PresetId } from './presets';
@@ -68,7 +70,8 @@ import type { ForecastExtras, ForecastHost, Surface } from './forecast-host';
 import { HOUR_EVENT, type HourLink } from './hour-link';
 import { clearStarsFromWords, drawNight, showStars, starCount, wordBoxes } from './stars-animation';
 import { cardNow, cardDate } from './clock';
-import { AnimatedWeatherDevCard, DEV_ENTITY, DEV_EVENT, devBase, devCards, devMarked, devOffset, devSee, loadDevWorld, type DevCard, type DevConfig } from './dev-link';
+import { dateParts, leafSeason, seasonalOf, seasonsOn, type SeasonEffect, type SeasonPlace, type SeasonsOverlay } from './seasons';
+import { AnimatedWeatherDevCard, DEV_ENTITY, DEV_EVENT, devBase, devCards, devMarked, devOffset, devSeason, devSee, loadDevWorld, type DevCard, type DevConfig } from './dev-link';
 
 registerSkyProperties();
 
@@ -207,6 +210,12 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
     private engineHours = new ForecastFeed(() => this.syncEngine());
     /** The next hour's turn, when the engine reads the new hour */
     private engineTimer?: ReturnType<typeof setTimeout>;
+    /** The season's lights, sleigh and fireworks (the seasons bundle), while `seasonal` is on and a season runs */
+    private seasons?: SeasonsOverlay;
+    /** Looks at the calendar each minute while `seasonal` is on */
+    private seasonTimer?: ReturnType<typeof setInterval>;
+    /** The seasons bundle didn't load (a manual install without it): not asked for again */
+    private seasonsMissing = false;
     /** The amounts the card last gave its weather, whose rain kind the next holds on a break */
     private lastPicture: EngineAmounts | null = null;
     /** What the forecast bundle adds: the clock, the forecast, the slide (see mountExtras) */
@@ -240,13 +249,33 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
 
     /** Home Assistant as this card reads it: through the dev card's world when it's on for the card, then from its place */
     private see(hass: HomeAssistant): HomeAssistant {
-        return this.placeView.see(devSee(hass, this.config as DevConfig | undefined));
+        // Then in the card's own units (units.ts), last: over the dev card's world and the place's sun
+        this.given = this.placeView.see(devSee(hass, this.config as DevConfig | undefined));
+        return this.unitsView.see(this.given);
+    }
+    /** Home Assistant as the card reads it, before its own units: what the forecast's subscription answers in */
+    private given?: HomeAssistant;
+    private unitsView = new UnitsView();
+
+    /** The forecast in the card's units, where it has its own: the page's subscription is in the entity's */
+    private forecastUnits(): ForecastUnits | undefined {
+        const to = this.unitsView.units;
+        if (!to) return undefined;
+        const from = entityUnits(this.config?.entity ? this.given?.states[this.config.entity] : undefined, this.given?.config?.unit_system);
+        return { key: `${from.temperature}|${from.wind}>${to.key}`, convert: entries => unitsForecast(entries as never, from, to) as ForecastEntry[] | null };
+    }
+
+    /** For the note writer, which listens to the forecast itself: its entries in the card's units */
+    forecastIn(entries: ForecastEntry[] | null): ForecastEntry[] | null {
+        return this.forecastUnits()?.convert(entries) ?? entries;
     }
 
     /** The dev card's world changed (dev-link.ts): read Home Assistant again through it, and the time when it moved */
     private devChanged = (): void => {
         this.markDev();
         if (this.homeHass && this.isConnected) this.hass = this.homeHass;
+        // The dev card's season, picked or let go
+        if (this.isConnected && this.surface === 'card' && (this.seasonTimer || devSeason(this.config))) this.syncSeasons();
         const offset = devOffset();
         if (offset === this.devClock) return;
         this.devClock = offset;
@@ -254,6 +283,8 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         if (this.noteVisible) this.extras?.seen(true);
         // Another hour under way
         this.syncEngine();
+        // Another day, perhaps another season
+        if (this.seasonTimer) this.syncSeasons();
     };
     private devClock = 0;
 
@@ -309,6 +340,22 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
      */
     private weatherShown(): boolean {
         return this.surface !== 'forecast' || this.config?.weather_effects === true;
+    }
+
+    /**
+     * The text's sizes (text-size.ts), as scales on the card's own: on the weather card and the forecast card, not the
+     * view that opens on tap, the wall or the nightstand, which size their text by their frame
+     */
+    private applyTextSizes(): void {
+        const config = this.config ?? {};
+        const own = this.surface === 'view' || config.layout === 'nightstand';
+        // The forecast card takes the forecast's size alone, and its strip no more than it has room for
+        const forecast = config.compact ? Math.min(STRIP_SIZE_MAX, forecastScale(config.forecast_size)) * TEXT_BASE_PX.forecast_size : config.forecast_size;
+        const vars = textSizeVars(own ? {} : this.surface === 'forecast' ? { forecast_size: forecast } : config, this.heroClock());
+        for (const [name, value] of Object.entries(vars)) {
+            if (value === null) this.style.removeProperty(name);
+            else this.style.setProperty(name, value);
+        }
     }
 
     /** hero: clock, the time is the big value and the temperature leads the condition's line (not the forecast card's or the nightstand's text, which they draw themselves) */
@@ -387,7 +434,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
     /** In auto mode, listen to the hours (the page's shared subscription), so the hour under way is in hand when the weather starts */
     private syncEngineHours(): boolean {
         const auto = this.isConnected && this.engineAuto();
-        if (auto) this.engineHours.sync(this._hass, this.config?.entity, { hourly: true, daily: false });
+        if (auto) this.engineHours.sync(this._hass, this.config?.entity, { hourly: true, daily: false }, this.forecastUnits());
         else this.engineHours.stop();
         return auto;
     }
@@ -396,7 +443,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
     private syncForecastFeed(): void {
         if (!this.isConnected || !(this.forecastOn() || this.following)) { this.forecastFeed.stop(); return; }
         const hours = this.surface !== 'forecast' || this.config?.show_hours !== false || this.config?.compact;
-        this.forecastFeed.sync(this._hass, this.config?.entity, { hourly: hours !== false, daily: true });
+        this.forecastFeed.sync(this._hass, this.config?.entity, { hourly: hours !== false, daily: true }, this.forecastUnits());
     }
 
     /**
@@ -550,10 +597,12 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         // Another weather waits for its own needle
         if (this.config?.entity !== config.entity) this.following = false;
         this.config = config;
+        const unitsChanged = this.unitsView.set(config);
         this.markDev();
+        this.applyTextSizes();
         // A new list of readings, or how they're shown: the row is drawn again, the weather left as it is
         if (rowChanged) this.redrawRow();
-        if ((placeChanged || devChanged) && this.homeHass) this._hass = this.see(this.homeHass);
+        if ((placeChanged || devChanged || unitsChanged) && this.homeHass) this._hass = this.see(this.homeHass);
         if (this.isConnected) this.tickPlace();
         this.shareSky();
 
@@ -787,9 +836,9 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
                 ${hero
                     // The time, set now so the hero never stands empty while the forecast bundle that keeps it loads; its label says it, not the live region
                     ? `<div class="temperature awc-hero-clock"><span class="awc-clock">${this.heroTime()}</span></div>
-                <div class="awc-desc-row awc-lead-row"><span class="awc-temp-lead" aria-live="polite"><span class="temperature-value">${escapeHtml(temperature)}</span><span class="degree">°</span></span><div class="weather-desc" aria-live="polite">${escapeHtml(weatherCondition)}</div></div>`
-                    : `<div class="temperature" aria-live="polite"><span class="temperature-value">${escapeHtml(temperature)}</span><span class="degree">°</span></div>
-                <div class="weather-desc" aria-live="polite">${escapeHtml(weatherCondition)}</div>`}
+                <div class="awc-desc-row awc-lead-row"><span class="awc-temp-lead" aria-live="polite"><span class="temperature-value">${escapeHtml(temperature)}</span>${this.degreeHtml()}</span>${this.otherHtml()}<div class="weather-desc" aria-live="polite">${escapeHtml(weatherCondition)}</div></div>`
+                    : `<div class="temperature" aria-live="polite"><span class="temperature-value">${escapeHtml(temperature)}</span>${this.degreeHtml()}</div>
+                ${this.otherHtml() ? `<div class="awc-desc-row awc-lead-row">${this.otherHtml()}<div class="weather-desc" aria-live="polite">${escapeHtml(weatherCondition)}</div></div>` : `<div class="weather-desc" aria-live="polite">${escapeHtml(weatherCondition)}</div>`}`}
                 ${compact
                     ? `<div class="compact-meta">${this.config.show_clock && !hero ? '<span class="awc-clock"></span>' : ''}${this.config.show_date ? '<span class="awc-date"></span>' : ''}<span class="awc-meta-text">${escapeHtml(this.compactMeta(location, feelsLike))}</span></div>`
                     : `<div class="hero-meta">${this.heroMetaHtml(feelsLike, indoorTemperature, indoorHumidity)}</div>`}
@@ -1045,9 +1094,52 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         this.fadeThrough(short, note.line, refit);
     }
 
+    /**
+     * The degree sign, and with temperature_unit set, the unit's letter beside it: a card in a unit of its own says
+     * which, since another card on the page may be in the other
+     */
+    /**
+     * temperature_unit: both. The other unit's figure, "70°F", leading the condition's line (after the temperature
+     * there, with the time as the big value): beside the big temperature it would run into the sun's light on a
+     * narrow card. The strip has it on its quiet line
+     */
+    private otherHtml(): string {
+        if (temperatureChoice(this.config?.temperature_unit) !== 'both' || this.config?.compact) return '';
+        return `<span class="awc-temp-lead awc-other">${escapeHtml(this.otherTemperature())}</span>`;
+    }
+
+    private degreeHtml(): string {
+        const named = temperatureChoice(this.config?.temperature_unit);
+        return `<span class="degree">°${named ? `<span class="awc-unit">${this.fahrenheit() ? 'F' : 'C'}</span>` : ''}</span>`;
+    }
+
+    /** The card's temperatures are in °F, as it reads them */
+    private fahrenheit(): boolean {
+        const entity = this.config?.entity ? this._hass?.states[this.config.entity] : undefined;
+        return /F/.test(String(entity?.attributes?.temperature_unit ?? this._hass?.config?.unit_system?.temperature ?? ''));
+    }
+
+    /** temperature_unit: both. The temperature in the other unit, "70°F" beside a card in °C; nothing otherwise */
+    private otherTemperature(): string {
+        const hass = this._hass;
+        const entity = this.config?.entity ? hass?.states[this.config.entity] : undefined;
+        if (!hass || !entity || temperatureChoice(this.config?.temperature_unit) !== 'both') return '';
+        const sensor = this.config?.outdoor_sensor_entity ? hass.states[this.config.outdoor_sensor_entity] : undefined;
+        const own = sensor ? parseFloat(sensor.state) : NaN;
+        const value = isFinite(own) ? own : Number(entity.attributes.temperature);
+        if (!isFinite(value) || entity.attributes.temperature == null) return '';
+        // From the unit the big value is in: the sensor's own, else the card's
+        const from = String((isFinite(own) ? sensor?.attributes?.unit_of_measurement : undefined) ?? (this.fahrenheit() ? '°F' : '°C'));
+        const to = /F/.test(from) ? '°C' : '°F';
+        const decimals = temperatureDecimals(this.config ?? {});
+        const converted = convertTemperature(value, from, to);
+        return `${formatLocalizedNumber(decimals ? converted : Math.round(converted), hass, decimals)}${to}`;
+    }
+
     private compactMeta(location: string | undefined, feelsLike: string | null | undefined): string {
         return [
             this.config?.show_location !== false ? location : '',
+            this.config?.compact ? this.otherTemperature() : '',
             feelsLike ? `${localizeString(this._hass, 'feels_like')} ${feelsLike}` : '',
         ].filter(Boolean).join(' · ');
     }
@@ -1079,7 +1171,37 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
     }
 
 
+    /**
+     * The big temperature's decimals (temperature_decimals) in a span of their own, `.awc-dec`, which the card's CSS
+     * draws smaller. Its text is written from several places as plain text (a new reading, the slide's hour, the
+     * view), in both bundles, so the card watches the element and splits the text again after each; the element's
+     * text stays the same, so whatever compares it still does
+     */
+    private watchDecimals(): void {
+        this.decimals?.disconnect();
+        this.decimals = undefined;
+        const value = this.querySelector<HTMLElement>('.temperature > .temperature-value');
+        if (!value) return;
+        const split = () => {
+            const node = value.firstChild;
+            if (value.childNodes.length !== 1 || node?.nodeType !== Node.TEXT_NODE) return;
+            // A decimal mark as the language writes it, then its digits
+            const parts = /^(.*\d)([.,٫]\d+)$/.exec(node.textContent ?? '');
+            if (!parts) return;
+            const small = document.createElement('span');
+            small.className = 'awc-dec';
+            small.textContent = parts[2];
+            value.replaceChildren(parts[1], small);
+        };
+        split();
+        if (typeof MutationObserver === 'undefined') return;
+        this.decimals = new MutationObserver(split);
+        this.decimals.observe(value, { childList: true, characterData: true, subtree: true });
+    }
+    private decimals?: MutationObserver;
+
     attachEventListeners() {
+        this.watchDecimals();
         this.mountNoteWriter();
 
         // A tap on the weather opens the entity's more-info dialog, as Home
@@ -1107,6 +1229,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         if (this.animationsPaused) {
             this.animationController?.pauseAllAnimations();
             void this.planes?.pause();
+            this.seasons?.pause();
             // Pause GSAP tweens scoped to this card instance — covers any
             // tween started outside the controller's per-type maps.
             pauseCardGSAPAnimations(this);
@@ -1121,6 +1244,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
                 this.animationController?.resumeAllAnimations();
                 void this.planes?.resume();
                 resumeCardGSAPAnimations(this);
+                this.seasons?.resume();
                 this.flyHeldPlanes();
             }
         }
@@ -1186,6 +1310,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
                 const layer = card.querySelector('.animation-layer');
                 if (night && layer) drawNight(layer, starCount(getWeatherSettings(config).cloudCount, card.clientWidth), { moon: true, still: true, words: wordBoxes(card), share: this.enginePicture()?.stars ?? 1 });
                 this.currentWeatherClass = weatherClass;
+                this.syncSeasons();
                 return;
             }
 
@@ -1219,6 +1344,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
                     this.animationController.applyWeatherCondition(weatherClass);
                 }
                 this.startPlanes();
+                this.syncSeasons();
             }, config.dev_mode ? 50 : this.surface === 'view' ? 0 : 200);
         } finally {
             this.isInitializing = false;
@@ -1228,6 +1354,8 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
     clearAnimations() {
         this.animationController?.stopAllAnimations();
         this.stopPlanes();
+        // The lights and the settled snow stay through a new condition; update() follows once the weather has started
+        this.seasons?.land();
 
         // Kill GSAP tweens scoped to this card instance — defensive sweep for
         // tweens started outside the controller's per-type tracking.
@@ -1283,6 +1411,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
 
 
     set hass(hass: HomeAssistant) {
+        hass = unitsBase(hass);
         this.homeHass = devBase(hass);
         hass = this.see(hass);
         const oldHass = this._hass;
@@ -1292,6 +1421,9 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
             // Flights are independent of the weather entity, so check them
             // before any of the weather-specific early returns below.
             this.handleFlightUpdates();
+            // The aurora follows its sensor
+            const aurora = this.config.aurora_entity;
+            if (aurora && oldHass && oldHass.states[aurora]?.state !== hass.states[aurora]?.state) this.syncSeasons();
             this.noteWriter?.hassChanged();
             this.syncForecastFeed();
             this.syncEngineHours();
@@ -1406,6 +1538,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         const setText = (el: Element | null, value: string) => {
             if (el && el.textContent !== value) el.textContent = value;
         };
+        setText(this.querySelector('.awc-other'), this.otherTemperature());
 
         if (!away) {
             this.fadeThrough(this.querySelector('.temperature-value'), temperature);
@@ -1692,6 +1825,131 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
             });
     }
 
+    /**
+     * The season's effects, on the weather card alone: with `seasonal` on, the calendar where the card is says which
+     * season runs, and the seasons bundle (animated-weather-card-seasons.js) is fetched the first time one does.
+     * Called when the weather starts, each minute after, and when the dev card moves the clock.
+     */
+    private syncSeasons(): void {
+        this.syncLeaves();
+        const mode = this.surface === 'card' ? seasonalOf(this.seasonConfig()?.seasonal) : 'off';
+        // The aurora is its sensor's to turn on, with or without the seasons
+        const watched = this.surface === 'card' && (!!this.config?.aurora_entity || devSeason(this.config) === 'aurora');
+        if ((mode === 'off' && !watched) || !this.isConnected) { this.stopSeasons(); return; }
+        this.seasonTimer ??= setInterval(() => this.syncSeasons(), 60_000);
+        const date = this.seasonDate();
+        const place = this.seasonPlace();
+        const on: SeasonEffect[] = seasonsOn(mode, date, place);
+        if (watched && this.auroraStrength() > 0) on.push('aurora');
+        if (!on.length) { this.seasons?.update([]); return; }
+        const views = window.AnimatedWeatherCardSeasons;
+        if (!views) {
+            if (this.seasonsMissing) return;
+            loadSiblingBundle('animated-weather-card-seasons', () => !!window.AnimatedWeatherCardSeasons)
+                .then(() => { if (this.seasonTimer) this.syncSeasons(); })
+                .catch((err: Error) => {
+                    this.seasonsMissing = true;
+                    console.warn(`Animated Weather Card: ${err.message}`);
+                });
+            return;
+        }
+        this.seasons ??= views.attach({
+            element: this,
+            config: () => this.seasonConfig(),
+            date: () => this.seasonDate(),
+            night: () => this.isNightForPlanes(),
+            still: () => this.config?.animate === false || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+            paused: () => this.animationsPaused,
+            wind: () => this.currentWindSpeedValue,
+            celsius: () => this.seasonCelsius(),
+            aurora: () => this.auroraStrength(),
+            darkHours: () => this.seasonDarkHours(),
+        });
+        this.seasons.update(on);
+    }
+
+    /**
+     * The wind's leaves follow the year, on every card, as the leaves outside do: amber in autumn, blossom in spring,
+     * by the hemisphere. The wind reads it at each leaf (data-leaves), so nothing restarts
+     */
+    private syncLeaves(): void {
+        const card = this.querySelector<HTMLElement>('.animated-weather-card');
+        if (!card) return;
+        const leaves = leafSeason(this.seasonDate(), this.seasonPlace().south);
+        if (leaves) card.dataset.leaves = leaves;
+        else delete card.dataset.leaves;
+    }
+
+    /**
+     * Where the card is, for the seasons that depend on it. A card for another place has that place's hemisphere,
+     * and no country unless its own `country` says which: coordinates don't name one
+     */
+    private seasonPlace(): SeasonPlace {
+        const latitude = this._hass?.config?.latitude;
+        const away = this.config?.latitude !== undefined && this.config?.longitude !== undefined;
+        const own = typeof this.config?.country === 'string' ? this.config.country.trim() : '';
+        return { south: typeof latitude === 'number' && latitude < 0, country: own || (away ? undefined : this._hass?.config?.country) };
+    }
+
+    /** Hours since the sun set, while it's down: from the day/night cycle's sunset hour, else the sun entity's next setting, a day before it */
+    private seasonDarkHours(): number | undefined {
+        if (this.timeOfDayManager?.isEnabled()) {
+            const date = this.seasonDate();
+            return (date.hour + date.minute / 60 - (this.config?.sunset_hour || 20) + 24) % 24;
+        }
+        const sun = this._hass?.states[this.config?.sun_entity || 'sun.sun'];
+        const next = Date.parse(sun?.attributes?.next_setting);
+        if (sun?.state !== 'below_horizon' || !Number.isFinite(next)) return undefined;
+        return 24 - (next - cardNow()) / 3_600_000;
+    }
+
+    /** The weather entity's temperature in °C, where it reports one */
+    private seasonCelsius(): number | undefined {
+        const entity = this.config?.entity ? this._hass?.states[this.config.entity] : undefined;
+        const value = Number(entity?.attributes?.temperature);
+        if (!entity || entity.attributes?.temperature == null || !Number.isFinite(value)) return undefined;
+        const unit = String(entity.attributes.temperature_unit ?? this._hass?.config?.unit_system?.temperature ?? '');
+        return unit.includes('F') ? (value - 32) * 5 / 9 : value;
+    }
+
+    /**
+     * How strong the aurora is, 0 to 1, from aurora_entity: the Aurora integration's binary sensor while it's on, or
+     * its percentage (nothing under 5%, full from 50%). The dev card's Aurora shows one whatever the sensor says
+     */
+    private auroraStrength(): number {
+        if (devSeason(this.config) === 'aurora') return 0.7;
+        const id = this.config?.aurora_entity;
+        const state = id ? this._hass?.states[id]?.state : undefined;
+        if (state === undefined) return 0;
+        if (state === 'on') return 0.6;
+        const percent = Number(state);
+        if (state === '' || !Number.isFinite(percent) || percent < 5) return 0;
+        return Math.min(1, 0.2 + (percent - 5) / 45 * 0.8);
+    }
+
+    /** The card's options as its season reads them: with the dev card's season in place of the card's own, where it shows one */
+    private seasonConfig(): AnimatedWeatherCardConfig | undefined {
+        const season = seasonalOf(devSeason(this.config));
+        return season === 'off' || !this.config ? this.config : { ...this.config, seasonal: season };
+    }
+
+    /** The dev card's button: what the season flies or fires, now */
+    flySeason(): void {
+        this.seasons?.show?.();
+    }
+
+    /** The calendar where the card is: the place's time zone, else Home Assistant's as the profile has it, else the device's */
+    private seasonDate() {
+        return dateParts(cardNow(), cardTimeZone(this._hass));
+    }
+
+    private stopSeasons(): void {
+        clearInterval(this.seasonTimer);
+        this.seasonTimer = undefined;
+        this.seasons?.destroy();
+        this.seasons = undefined;
+    }
+
     private stopPlanes(): void {
         this.planesWanted = false;
         const planes = this.planes;
@@ -1866,6 +2124,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         this.engineHours.stop();
         clearTimeout(this.engineTimer);
         this.engineTimer = undefined;
+        this.stopSeasons();
         this.clearAnimations();
         this.resizeObserver?.disconnect();
         this.resizeObserver = undefined;

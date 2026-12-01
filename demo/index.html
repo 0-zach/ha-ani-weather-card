@@ -35,6 +35,7 @@
             <a class="nav-wide" href="#layouts">Layouts</a>
             <a class="nav-wide" href="#ahead">Forecast</a>
             <a class="nav-wide" href="#station">Sensors</a>
+            <a class="nav-wide nav-wider" href="#seasons">Seasons</a>
             <a class="nav-wide" href="#tracker">Sun tracker</a>
             <a href="./setup/">Set up</a>
             <a href="https://github.com/alexsto1an/ha-ani-weather-card">GitHub</a>
@@ -412,6 +413,56 @@
                                 <button type="button" class="copy" id="paint-copy"><span class="copy-icon" aria-hidden="true"></span><span class="copy-label">Copy</span></button>
                             </div>
                             <pre><code id="paint-yaml"></code></pre>
+                        </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="lab note-lab seasons-lab" id="seasons" aria-labelledby="seasons-title">
+            <h2 class="section-title lab-title" id="seasons-title">
+                <span>Dressed for the season.</span>
+                <span class="title-quiet">As the year turns.</span>
+            </h2>
+            <div class="lab-copy">
+                <p class="section-lede">Turn seasonal effects on and the card follows the calendar where it is. Everything stays behind the words and keeps to a sky that could show it, and a still card keeps only the lights. Off, the card is the weather and nothing else, though the wind's leaves follow the year either way.</p>
+            </div>
+            <div class="lab-stage room" id="seasons-stage" data-dashboard="dark" role="region" aria-label="Live preview of a season">
+                <div class="window">
+                    <div class="stage-light" aria-hidden="true"></div>
+                    <div class="scenes"></div>
+                </div>
+            </div>
+            <div class="lab-controls">
+                <fieldset class="field">
+                    <legend>Season</legend>
+                    <div class="segmented" id="seasons-pick" style="--count: 4; --rows: 2; --col: 1; --row: 0"></div>
+                    <p class="field-note" id="season-note" aria-live="polite"></p>
+                </fieldset>
+                <fieldset class="field" id="season-lights-field">
+                    <legend>Lights</legend>
+                    <div class="segmented" id="season-lights" style="--count: 2; --index: 0"></div>
+                </fieldset>
+                <fieldset class="field" id="season-leaves-field" hidden>
+                    <legend>Time of year</legend>
+                    <div class="segmented" id="season-leaves" style="--count: 3; --index: 0"></div>
+                </fieldset>
+                <fieldset class="field" id="season-weather-field">
+                    <legend>Weather</legend>
+                    <div class="weather-picker note-weathers" id="season-weathers"></div>
+                    <p class="field-note">Snow settles along the card's foot at Christmas. The sleigh, the witch, the fireworks and the lanterns wait for a sky that could show them; the shooting stars for a clear or partly cloudy one.</p>
+                </fieldset>
+                <div class="snippet-slot" id="seasons-code">
+                    <button type="button" class="code-toggle" aria-expanded="false" aria-controls="seasons-code"><span class="code-toggle-label">View code</span><span class="code-toggle-icon" aria-hidden="true"></span></button>
+                    <div class="code-fold">
+                        <div class="code-fold-inner">
+                        <div class="snippet" id="seasons-snippet">
+                            <div class="snippet-bar">
+                                <span class="code-name">seasons.yaml</span>
+                                <button type="button" class="copy" id="seasons-copy"><span class="copy-icon" aria-hidden="true"></span><span class="copy-label">Copy</span></button>
+                            </div>
+                            <pre><code id="seasons-yaml"></code></pre>
                         </div>
                         </div>
                     </div>
