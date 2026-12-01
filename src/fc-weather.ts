@@ -22,6 +22,7 @@
 // first line sits low enough in the card for the light (0.43 of a narrow
 // card's height).
 
+import { forecastScale } from './text-size';
 import type { ForecastExtras, ForecastHost } from './forecast-host';
 import { SKY_GLOW, SKY_GLOW_WIDE, sampleSkyAt, relativeLuminance, type SkyCondition, type SkyPhase } from './sky';
 import { HOUR, Slot, Timeline, classOf, clamp, esc, num, ownControl, sunModel, wetNoun, phaseWeights } from './fc-core';
@@ -348,11 +349,12 @@ export function attachWeather(host: ForecastHost): ForecastExtras {
         }
         if (sec && m.hours.length) {
             const w = rowWidth();
-            const cols = hourCols(w, wide() ? 8 : 6);
+            const size = forecastScale(host.config().forecast_size);
+            const cols = hourCols(w, wide() ? 8 : 6, size);
             tintsFor = iconTints(host, m, { y0: 0.5, y1: 0.66, glow: wide() ? SKY_GLOW_WIDE : SKY_GLOW, reach: cols });
             hourly = createHourly({
                 hass: host.hass(), W, lang: m.lang, hours: m.hours, current: current(), metric, has: m.has, noun: m.noun,
-                pitch: w / cols, plot: 44, glyphSize: 22, tints: i => tintsFor?.(i) ?? null, unit: m.unit, units: m.units, fahrenheit: m.fahrenheit,
+                pitch: w / cols, plot: 44 * Math.max(1, size), valueHeight: 20 * size, glyphSize: 22, tints: i => tintsFor?.(i) ?? null, unit: m.unit, units: m.units, fahrenheit: m.fahrenheit,
                 graph: graphOf(host.config().forecast_graph),
                 conditionName: c => conditionNoun(c, host.hass(), s => host.conditionName(s)),
             });

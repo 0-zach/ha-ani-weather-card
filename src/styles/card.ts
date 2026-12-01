@@ -70,7 +70,7 @@ ${iconBoxCss('animated-weather-card')}
             transition-duration: 0.001ms !important;
           }
           /* Weather motion goes; the sun stays, still */
-          .animated-weather-card .animation-container {
+          .animated-weather-card :is(.animation-container, .precipitation-surface) {
             display: none !important;
           }
         }
@@ -406,7 +406,7 @@ ${iconBoxCss('animated-weather-card')}
           /* custom_colors.temperature_color, else the text's (the theme palette sets its accent below) */
           color: var(--awc-hero-color, inherit);
           font-family: var(--awc-font-display);
-          font-size: 80px;
+          font-size: var(--awc-px-hero, calc(80px * var(--awc-ts-hero, 1)));
           font-weight: 200;
           line-height: 0.9;
           letter-spacing: -0.045em;
@@ -423,14 +423,30 @@ ${iconBoxCss('animated-weather-card')}
           letter-spacing: 0;
           margin-left: 0.02em;
         }
+        /* temperature_unit: the unit's letter after the degree sign. In a line of text it's the figures' size */
+        .awc-unit { letter-spacing: 0; margin-left: 0.02em; }
+        /* Beside the big temperature it's 70% of the figures, raised so its top meets theirs (0.31em is the 30% of
+           their cap height it lost, in its own em) and a step heavier, so its stroke matches the degree sign's */
+        .temperature .awc-unit { font-size: 0.7em; font-weight: 300; vertical-align: 0.31em; margin-left: 0; }
+        /* temperature_decimals: the big temperature's decimals at 70% of its size, on its baseline, so the whole
+           degrees still read first (the card splits them off: watchDecimals) */
+        .temperature .awc-dec { font-size: 0.7em; font-weight: 300; letter-spacing: -0.01em; }
+        /* temperature_unit: both. The other unit's figure leads the condition's line, sized as the condition is and a
+           step lighter (it takes the condition's size, not the temperature's, which .awc-temp-lead would give it).
+           Dragged through the hours, the big value is another hour's, so it steps out */
+        .awc-temp-lead.awc-other { --awc-ts-cond: inherit; --awc-px-cond: inherit; --awc-lh-cond: inherit; font-weight: 500; font-variant-numeric: tabular-nums; }
+        .animated-weather-card[data-awc-away] .awc-other { visibility: hidden; }
 
         .weather-desc, .awc-temp-lead {
           margin-top: 8px;
-          font-size: 17px;
+          font-size: var(--awc-px-cond, calc(17px * var(--awc-ts-cond, 1)));
           font-weight: 600;
-          line-height: 22px;
+          line-height: var(--awc-lh-cond, calc(22px * var(--awc-ts-cond, 1)));
           letter-spacing: -0.012em;
         }
+        /* The text's sizes (text-size.ts) are scales on the card's own, 1 unless set. Beside the condition, the
+           temperature takes temperature_size, not the condition's */
+        .awc-temp-lead { --awc-ts-cond: var(--awc-ts-lead, 1); --awc-px-cond: var(--awc-px-lead); --awc-lh-cond: var(--awc-lh-lead); }
         /* hero: clock: the time in the temperature's place, "21° Partly cloudy" */
         .awc-hero-clock { font-variant-numeric: proportional-nums; font-feature-settings: "case" 1; letter-spacing: -0.02em; }
         .awc-hero-clock .awc-ampm { font-family: var(--awc-font); font-size: max(13px, 0.22em); font-weight: 500; letter-spacing: 0.04em; vertical-align: top; margin-left: 0.1em; position: relative; top: 0.16em; }
@@ -630,9 +646,9 @@ ${iconBoxCss('animated-weather-card')}
           display: flex;
           align-items: center;
           gap: 4px;
-          font-size: 16px;
+          font-size: var(--awc-px-read, calc(16px * var(--awc-ts-read, 1)));
           font-weight: 500;
-          line-height: 21px;
+          line-height: var(--awc-lh-read, calc(21px * var(--awc-ts-read, 1)));
           letter-spacing: -0.012em;
           font-variant-numeric: tabular-nums;
           white-space: nowrap;
@@ -659,7 +675,7 @@ ${iconBoxCss('animated-weather-card')}
         }
 
         /* Values only (labels hidden): give the numbers a touch more presence */
-        .weather-attributes.values-only .attribute-value { font-size: 18px; }
+        .weather-attributes.values-only .attribute-value { font-size: var(--awc-px-read, calc(18px * var(--awc-ts-read, 1))); }
         .weather-attributes.values-only .attribute { flex-direction: row; align-items: center; gap: 6px; }
         .weather-attributes.values-only .attribute-icon { --mdc-icon-size: 16px; opacity: var(--awc-secondary); }
         ${Object.entries(UV_TINTS).map(([level, tint]) => `.animated-weather-card:not(.theme-colors) .attribute[data-kind="uv"][data-level="${level}"] .attribute-icon { color: ${tint}; }`).join('\n        ')}
@@ -668,22 +684,22 @@ ${iconBoxCss('animated-weather-card')}
         /* ── Adaptive layout: width ──────────────────────────────────────── */
         @container awc (max-width: 319px) {
           .weather-info, .weather-skeleton { --awc-pad: 16px; }
-          .temperature { font-size: 64px; font-weight: 250; }
-          .weather-desc, .awc-temp-lead { font-size: 16px; line-height: 21px; margin-top: 6px; }
+          .temperature { font-size: var(--awc-px-hero, calc(64px * var(--awc-ts-hero, 1))); font-weight: 250; }
+          .weather-desc, .awc-temp-lead { font-size: var(--awc-px-cond, calc(16px * var(--awc-ts-cond, 1))); line-height: var(--awc-lh-cond, calc(21px * var(--awc-ts-cond, 1))); margin-top: 6px; }
           .hero-meta, .weather-note { font-size: 14px; }
-          .attribute-value { font-size: 16px; }
+          .attribute-value { font-size: var(--awc-px-read, calc(16px * var(--awc-ts-read, 1))); }
         }
         @container awc (max-width: 259px) {
-          .temperature { font-size: 56px; font-weight: 300; }
+          .temperature { font-size: var(--awc-px-hero, calc(56px * var(--awc-ts-hero, 1))); font-weight: 300; }
           .location { font-size: 14px; }
           .hero-meta, .weather-note { display: none; }
         }
         @container awc (min-width: 460px) {
           .weather-info, .weather-skeleton { --awc-pad: 24px; }
           .location { font-size: 16px; }
-          .temperature { font-size: 96px; letter-spacing: -0.05em; }
-          .weather-desc, .awc-temp-lead { font-size: 18px; line-height: 24px; }
-          .attribute-value { font-size: 18px; line-height: 24px; }
+          .temperature { font-size: var(--awc-px-hero, calc(96px * var(--awc-ts-hero, 1))); letter-spacing: -0.05em; }
+          .weather-desc, .awc-temp-lead { font-size: var(--awc-px-cond, calc(18px * var(--awc-ts-cond, 1))); line-height: var(--awc-lh-cond, calc(24px * var(--awc-ts-cond, 1))); }
+          .attribute-value { font-size: var(--awc-px-read, calc(18px * var(--awc-ts-read, 1))); line-height: var(--awc-lh-read, calc(24px * var(--awc-ts-read, 1))); }
         }
         /* Wide frames (wall tablets, full-width rows): hero left, metrics right */
         @container awc (min-width: 640px) {
@@ -694,7 +710,7 @@ ${iconBoxCss('animated-weather-card')}
             gap: 40px;
           }
           .main-weather-info { flex: 1; align-self: stretch; justify-content: flex-end; }
-          .temperature { font-size: 120px; }
+          .temperature { font-size: var(--awc-px-hero, calc(120px * var(--awc-ts-hero, 1))); }
           /* [data-metrics] beats the measured row/grid rules: wide cards
              always use this two-column block */
           .weather-attributes,
@@ -733,7 +749,7 @@ ${iconBoxCss('animated-weather-card')}
         .animated-weather-card[data-height="tight"] .weather-info,
         .animated-weather-card[data-height="minimal"] .weather-info { gap: 12px; }
         .animated-weather-card[data-height="short"] .temperature,
-        .animated-weather-card[data-height="tight"] .temperature { font-size: 60px; font-weight: 250; }
+        .animated-weather-card[data-height="tight"] .temperature { font-size: var(--awc-px-hero, calc(60px * var(--awc-ts-hero, 1))); font-weight: 250; }
         .animated-weather-card[data-height="short"] .weather-desc,
         .animated-weather-card[data-height="tight"] .weather-desc { margin-top: 4px; }
         .animated-weather-card[data-height="short"] .weather-attributes,
@@ -744,7 +760,7 @@ ${iconBoxCss('animated-weather-card')}
         /* Minimal: icon beside value, so the numbers keep their meaning */
         .animated-weather-card[data-height="minimal"] .attribute { flex-direction: row; align-items: center; gap: 6px; }
         .animated-weather-card[data-height="minimal"] .attribute-icon { --mdc-icon-size: 15px; }
-        .animated-weather-card[data-height="minimal"] .temperature { font-size: 52px; font-weight: 300; }
+        .animated-weather-card[data-height="minimal"] .temperature { font-size: var(--awc-px-hero, calc(52px * var(--awc-ts-hero, 1))); font-weight: 300; }
         .animated-weather-card[data-height="minimal"] .weather-desc { margin-top: 2px; }
         .animated-weather-card[data-height="minimal"] .weather-attributes { padding-top: 8px; }
 
@@ -763,7 +779,7 @@ ${iconBoxCss('animated-weather-card')}
            152 with the note 6 px below the line above it. At 10 px it no
            longer fits. */
         .animated-weather-card[data-height="snug"] .weather-info { gap: 12px; }
-        .animated-weather-card[data-height="snug"] .temperature { font-size: 60px; font-weight: 250; }
+        .animated-weather-card[data-height="snug"] .temperature { font-size: var(--awc-px-hero, calc(60px * var(--awc-ts-hero, 1))); font-weight: 250; }
         .animated-weather-card[data-height="snug"] .weather-desc { margin-top: 4px; }
         .animated-weather-card[data-height="snug"] .weather-attributes { padding-top: 10px; }
         .animated-weather-card[data-height="snug"] .weather-note { margin-top: 6px; }
@@ -796,7 +812,7 @@ ${iconBoxCss('animated-weather-card')}
         }
         .animated-weather-card[data-variant="compact"] .temperature {
           grid-area: temp;
-          font-size: 56px;
+          font-size: var(--awc-px-hero, calc(56px * var(--awc-ts-hero, 1)));
           /* 1, not the hero's 0.9: the numerals must fit their box here, or
              the fit check reads them as overflowing the strip */
           line-height: 1;
@@ -817,10 +833,11 @@ ${iconBoxCss('animated-weather-card')}
           grid-area: desc;
           align-self: end;
           margin: 0;
-          font-size: 16px;
-          line-height: 21px;
+          font-size: var(--awc-px-cond, calc(16px * var(--awc-ts-cond, 1)));
+          line-height: var(--awc-lh-cond, calc(21px * var(--awc-ts-cond, 1)));
         }
         .animated-weather-card[data-variant="compact"] .awc-temp-lead { font-size: inherit; line-height: inherit; }
+        .animated-weather-card[data-variant="compact"] .awc-lead-row > .awc-temp-lead { font-size: var(--awc-px-lead, calc(16px * var(--awc-ts-lead, 1))); }
         .animated-weather-card[data-variant="compact"] .awc-lead-row { margin: 0 !important; height: auto; max-width: none; }
         .compact-meta {
           grid-area: meta;
@@ -861,15 +878,15 @@ ${iconBoxCss('animated-weather-card')}
         .animated-weather-card[data-variant="compact"] .skeleton-line.medium { width: 30%; }
         /* Short frames (a one-row section): smaller numerals, then one line.
            The strip has no step past tight: minimal looks the same. */
-        .animated-weather-card[data-variant="compact"][data-height="short"] .temperature { font-size: 44px; font-weight: 250; }
+        .animated-weather-card[data-variant="compact"][data-height="short"] .temperature { font-size: var(--awc-px-hero, calc(44px * var(--awc-ts-hero, 1))); font-weight: 250; }
         .animated-weather-card[data-variant="compact"][data-height="tight"] .weather-info,
         .animated-weather-card[data-variant="compact"][data-height="minimal"] .weather-info { padding-block: 8px; }
         .animated-weather-card[data-variant="compact"][data-height="tight"] .temperature,
-        .animated-weather-card[data-variant="compact"][data-height="minimal"] .temperature { font-size: 36px; font-weight: 300; }
+        .animated-weather-card[data-variant="compact"][data-height="minimal"] .temperature { font-size: var(--awc-px-hero, calc(36px * var(--awc-ts-hero, 1))); font-weight: 300; }
         .animated-weather-card[data-variant="compact"][data-height="tight"] .main-weather-info,
         .animated-weather-card[data-variant="compact"][data-height="minimal"] .main-weather-info { grid-template-areas: "temp desc"; }
         .animated-weather-card[data-variant="compact"][data-height="tight"] :is(.weather-desc, .awc-lead-row),
-        .animated-weather-card[data-variant="compact"][data-height="minimal"] :is(.weather-desc, .awc-lead-row) { align-self: center; font-size: 15px; }
+        .animated-weather-card[data-variant="compact"][data-height="minimal"] :is(.weather-desc, .awc-lead-row) { align-self: center; font-size: var(--awc-px-cond, calc(15px * var(--awc-ts-cond, 1))); }
         .animated-weather-card[data-variant="compact"][data-height="tight"] .compact-meta,
         .animated-weather-card[data-variant="compact"][data-height="minimal"] .compact-meta { display: none; }
 
@@ -918,6 +935,7 @@ ${iconBoxCss('animated-weather-card')}
         .animated-weather-card[data-spill] .rain-container,
         .animated-weather-card[data-spill] .snow-container,
         .animated-weather-card[data-spill] .sleet-container,
+        .animated-weather-card[data-spill] .precipitation-surface,
         .animated-weather-card[data-spill] .lightning-container {
           clip-path: inset(0 -200px -200px -200px);
         }
@@ -1186,6 +1204,9 @@ ${iconBoxCss('animated-weather-card')}
           pointer-events: none;
         }
         .snowflake { position: absolute; border-radius: 50%; pointer-events: none; }
+        .precipitation-surface { position: absolute; inset: 0; z-index: 10; pointer-events: none; }
+        .precipitation-webgl { position: absolute; top: 0; }
+        .snow-layer { color: var(--weather-snow-color, #fff); }
 
         /* ── Planes (Flightradar24) ──────────────────────────────────────── */
         /* Inside .animation-layer at z-index 5: in front of the sun, stars and

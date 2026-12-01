@@ -7,11 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-01
+
+Season's greetings! 🎄 The card gets some holiday cheer in this one: fairy lights, a sleigh across the moon and fireworks for the new year, with more seasons through the year. They're off by default so you have to turn them on if you want them.
+
+The [README](README.md) has every option in full.
+
 ### Added
 
-- Seasonal effects for the weather card, off unless you turn them on. With `seasonal: auto`, the card follows the calendar where it is. From 1 December to 6 January a string of warm white fairy lights hangs along its top edge, unlit by day and lit from dusk to dawn, with a gust of wind running along it, or a string of colours with `seasonal_lights_style: multi`; while it really snows, snow settles on the string and banks up in a thin drift along the card's foot, and melts after; and a sleigh and its galloping team cross the moon now and then, more often on Christmas Eve night, when one bright star stands in a clear sky. From 25 to 31 October the string is orange lanterns, a few bats flit about the dusk sky, and a witch on her broom crosses the moon, more often on Halloween night. On the nights of the meteor showers, the Quadrantids on 3 and 4 January, the Perseids on 12 and 13 August and the Geminids on 13 and 14 December, a shooting star crosses a clear or partly cloudy night sky now and then. On the evening of your country's day there are fireworks (`country` names it for a card set to another place), and on those of Lunar New Year and Diwali sky lanterns rise. In midsummer's month fireflies come out on a warm evening. From five minutes before midnight to twenty past on New Year's Eve, fireworks rise and break in the open sky beside the temperature, their stars trailing, falling and glittering out. `seasonal: christmas`, `new_year`, `halloween`, `meteors`, `national_day`, `lanterns` or `fireflies` shows a season whatever the date, and `seasonal_lights`, `seasonal_snow`, `seasonal_flyovers` and `seasonal_sky` turn off the lights, the settled snow, the fly-overs, and the star with the shooting stars and the fireworks. The sleigh and the fireworks keep to a night sky that could show them, and a still card keeps only the lights, lit and still. In the editor it's the Seasons drawer. The dev card has a Season choice that shows one on every card it drives, whatever the date, with a button that flies its sleigh or its witch, fires a volley or sends a shooting star, at once; and the live demo has a section to try each. They ship in a file of their own, `animated-weather-card-seasons.js`, which a card loads only while a season runs, so the card is now seven files.
-- The aurora on a clear or partly cloudy night, from Home Assistant's Aurora integration: give the card its sensor as `aurora_entity`, and curtains of green light sway behind the card while there's a chance of seeing it, brighter as the chance rises. It needs no `seasonal`.
-- The wind's leaves follow the year, by your hemisphere: amber and rust in autumn, and in spring pink blossom that falls slower and flutters.
+- **Seasons.** Off unless you turn them on: `seasonal: auto` follows the calendar where the card is, and a season's name shows it whatever the date. `seasonal_lights`, `seasonal_snow`, `seasonal_flyovers` and `seasonal_sky` turn its parts off one by one. In the editor, the Seasons drawer.
+  - **Christmas,** 1 December to 6 January: fairy lights along the card's top edge, warm white or in colours (`seasonal_lights_style: multi`), snow banking up along its foot while it really snows, a sleigh crossing the moon now and then, and one bright star on Christmas Eve.
+  - **New Year's Eve:** fireworks as each hour of the evening starts, and a quarter of an hour of them from midnight.
+  - **Halloween,** 25 to 31 October: orange lanterns, bats at dusk and a witch crossing the moon.
+  - **The meteor showers:** shooting stars on the nights of the Quadrantids, the Perseids and the Geminids.
+  - **Your country's day:** fireworks on its evening, the last shell one of confetti. `country` names it for a card set to another place.
+  - **Lunar New Year and Diwali:** sky lanterns rise on their evenings.
+  - **Midsummer:** fireflies on a warm evening.
+- **The aurora** on a clear or partly cloudy night, from Home Assistant's Aurora integration. Give the card its sensor as `aurora_entity`, and curtains of green light sway behind the card, brighter as the chance of seeing it rises.
+- **The sun tracker's sun and path move.** The sun's light breathes, warmer and wider near the horizon, and crosses with the moon's as it sets. The path is lit as far as the sun has come, and draws itself in the first time the tracker shows.
+- **A card's own units:** `temperature_unit` (`C`, `F`, or `both`) and `wind_speed_unit` (`km/h`, `mph`, `m/s`, `kn`, `ft/s`) on the weather card and the forecast card, whatever Home Assistant gives them in ([#42](https://github.com/alexsto1an/ha-ani-weather-card/issues/42)).
+- **Text sizes:** `temperature_size`, `clock_size`, `condition_size`, `readings_size` and `forecast_size` each take a step relative to the card's own size (`xsmall` to `xlarge`) or a number for an exact size in px ([#40](https://github.com/alexsto1an/ha-ani-weather-card/issues/40)).
+- **The wind's leaves follow the year,** by your hemisphere: amber and rust in autumn, pink blossom in spring.
+- **WebGL for rain, snow, sleet and hail** (experimental, `use_webgl: true`), with the standard effects as the fallback. Thanks to salaman ([#43](https://github.com/alexsto1an/ha-ani-weather-card/pull/43)).
+- **The dev card's Season choice** shows a season on every card it drives, whatever the date, and the live demo has a section to try each.
+
+### Changed
+
+- **The card is eight files,** where it was six. The seasons (`animated-weather-card-seasons.js`) and WebGL (`animated-weather-card-webgl.js`) are in files of their own, loaded only by cards that use them. A manual install adds them beside the others.
+- **Smaller decimals.** With `temperature_decimals: 1`, the big temperature's decimals are 70% of its size.
 
 ## [1.4.1] - 2026-11-29
 
@@ -224,7 +247,8 @@ The first public release: two cards for Home Assistant, the Animated Weather Car
 - **Try it first.** A [live demo](https://alexsto1an.github.io/ha-ani-weather-card/) runs the real card in your browser, on sample data or your own weather, and a [setup guide](https://alexsto1an.github.io/ha-ani-weather-card/setup/) walks through every step.
 - **Developer mode.** `dev_mode: true` shows sample weather with a panel for every condition, time of day and layer, and a Fly a plane button. Only a card in dev mode logs to the console.
 
-[Unreleased]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.4.1...HEAD
+[Unreleased]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.3.2...v1.4.0
 [1.3.2]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.3.1...v1.3.2

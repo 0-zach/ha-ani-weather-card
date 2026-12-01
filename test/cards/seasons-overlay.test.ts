@@ -3,15 +3,20 @@ import { attachSeasons, AURORA_MAX, LANTERN, LANTERN_COLORS, LIGHT_COLORS, light
 import type { SeasonEffect, SeasonsHost, SeasonsOverlay } from '../../src/seasons';
 
 let paused = false;
-function host(config: object = {}, { night = true, still = false, sky = 'clear-night', phase = 'night', month = 12, day = 10, celsius = 20 as number | undefined, aurora = 0.6 } = {}) {
+/** The test host's clock, which a test can move, and how long its sun has been down */
+let clock = { hour: 21, minute: 0 };
+let dark: number | undefined;
+function host(config: object = {}, { night = true, still = false, sky = 'clear-night', phase = 'night', month = 12, day = 10, celsius = 20 as number | undefined, aurora = 0.6, hour = 21, minute = 0, darkHours = undefined as number | undefined } = {}) {
+    clock = { hour, minute };
+    dark = darkHours;
     paused = false;
     const element = document.createElement('div');
     element.innerHTML = `<div class="animated-weather-card ${sky}" data-phase="${phase}"><div class="animation-layer"></div><div class="main-weather-info"><div>Home</div></div></div>`;
     Object.defineProperty(element, 'clientWidth', { value: 353 });
     document.body.appendChild(element);
     const h: SeasonsHost = {
-        element, config: () => config as never, date: () => ({ month, day, hour: 21, minute: 0 }),
-        night: () => night, still: () => still, paused: () => paused, wind: () => 12, celsius: () => celsius, aurora: () => aurora,
+        element, config: () => config as never, date: () => ({ month: clock.hour < 12 && month === 12 && day === 31 ? 1 : month, day: clock.hour < 12 && month === 12 && day === 31 ? 1 : day, ...clock }),
+        night: () => night, still: () => still, paused: () => paused, wind: () => 12, celsius: () => celsius, aurora: () => aurora, darkHours: () => dark,
     };
     return h;
 }
@@ -72,7 +77,7 @@ describe('the seasons\' drawings', () => {
     it('strings colours instead with seasonal_lights_style: multi, no two neighbours alike, and warm white otherwise', () => {
         const warm = stringLights(353);
         expect(warm).not.toContain('--awc-c:');
-        const html = stringLights(353, false, LIGHT_COLORS);
+        const html = stringLights(353, LIGHT_COLORS);
         const picked = [...html.matchAll(/--awc-c:(#[0-9a-f]{6});--awc-t:(#[0-9a-f]{6});--awc-h:([\d, ]+);/g)];
         expect(picked).toHaveLength(html.match(/class="awc-bulb/g)!.length);
         const known = LIGHT_COLORS.map(c => c[0]);
@@ -216,12 +221,11 @@ describe('the seasons\' drawings', () => {
         expect(h.element.querySelector('style')!.textContent).toContain('[data-qn-night] .awc-seasons { display: none; }');
     });
 
-    it('settles snow on the wire and along the card\'s foot while it snows, and lets it melt when it stops', async () => {
+    it('settles snow along the card\'s foot, and none on the string, while it snows, and lets it melt when it stops', async () => {
         const element = start({ seasonal: 'christmas' }, ['christmas'], { sky: 'snowy' });
         const root = element.querySelector('.awc-seasons')!;
         expect(root.hasAttribute('data-snowing')).toBe(true);
-        expect(element.querySelectorAll('.awc-cap.awc-snow').length).toBe(element.querySelectorAll('.awc-bulb').length);
-        expect(element.querySelectorAll('svg.awc-crescent.awc-snow').length).toBe(element.querySelectorAll('.awc-swag').length);
+        expect(element.querySelector('.awc-swag .awc-snow')).toBeNull();
         expect(element.querySelectorAll('svg.awc-drift.awc-snow')).toHaveLength(2);
         // It has volume: it grows from the bottom, and never fades in
         const css = element.querySelector('style')!.textContent!;
@@ -268,7 +272,6 @@ describe('the seasons\' drawings', () => {
         // Without the lights, the drift alone
         const element = start({ seasonal_lights: false }, ['christmas'], { sky: 'snowy' });
         expect(element.querySelector('.awc-wire')).toBeNull();
-        expect(element.querySelector('.awc-cap')).toBeNull();
         expect(element.querySelector('svg.awc-drift')).not.toBeNull();
     });
 
@@ -459,6 +462,150 @@ describe('the seasons\' drawings', () => {
         const now = start({ seasonal: 'meteors' }, ['meteors']);
         overlay!.show!();
         expect(now.querySelectorAll('.awc-meteor')).toHaveLength(1);
+    });
+
+    /** Watch the fireworks for a while: the shells sent up, counted as each new one appears */
+    let watched: HTMLElement | undefined;
+    let before = 0;
+    /** A sky tall enough for a show: jsdom's own is a low one */
+    const tall = (element: HTMLElement) => { Object.defineProperty(element.querySelector('.awc-season-sky')!, 'offsetHeight', { value: 320 }); return element; };
+    const watch = (element: HTMLElement, seconds: number) => {
+        // Shells sent before this look at the card aren't new ones
+        if (watched !== element) { watched = element; before = 0; }
+        let most = 0;
+        const canvas = () => element.querySelector<HTMLCanvasElement>('.awc-fireworks');
+        for (let t = 0; t < seconds * 10; t++) {
+            vi.advanceTimersByTime(100);
+            most = Math.max(most, Number(canvas()?.dataset.shells ?? 0));
+        }
+        const total = Number(canvas()?.dataset.sent ?? 0);
+        const sent = total - before;
+        before = total;
+        return { sent, most };
+    };
+
+    it('fires a few volleys as each hour of New Year\'s Eve\'s dark starts, and none between', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2026, 11, 31, 20, 59, 30));
+        const element = start({ seasonal: 'auto' }, ['christmas', 'new_year'], { day: 31, hour: 20, minute: 59 });
+        expect(watch(element, 25).sent).toBe(0);
+        // The hour turns, and the overlay sees it without the card's word
+        clock = { hour: 21, minute: 0 };
+        const hour = watch(element, 40);
+        expect(hour.sent).toBeGreaterThanOrEqual(3);
+        expect(hour.most).toBeLessThanOrEqual(MAX_SHELLS);
+        // Then the dark, until the next hour
+        clock = { hour: 21, minute: 1 };
+        expect(watch(element, 120).sent).toBe(0);
+        clock = { hour: 21, minute: 30 };
+        expect(watch(element, 120).sent).toBe(0);
+        clock = { hour: 22, minute: 0 };
+        expect(watch(element, 70).sent).toBeGreaterThanOrEqual(3);
+        // The new year's volleys have no confetti
+        expect(element.querySelector<HTMLCanvasElement>('.awc-fireworks')!.dataset.confetti).toBeUndefined();
+    });
+
+    it('gives a card seen a few minutes into the hour its volleys, and not one seen later', () => {
+        vi.useFakeTimers();
+        const late = start({ seasonal: 'auto' }, ['new_year'], { day: 31, hour: 21, minute: 7 });
+        expect(watch(late, 30).sent).toBeGreaterThanOrEqual(3);
+        overlay!.destroy();
+        late.remove();
+        const later = start({ seasonal: 'auto' }, ['new_year'], { day: 31, hour: 21, minute: 20 });
+        expect(watch(later, 30).sent).toBe(0);
+        overlay!.destroy();
+        later.remove();
+        // Not before the sky is dark
+        const day = start({ seasonal: 'auto' }, ['new_year'], { day: 31, hour: 18, minute: 0, night: false, phase: 'dusk' });
+        expect(watch(day, 30).sent).toBe(0);
+    });
+
+    it('starts the new year\'s show as midnight strikes, and ends it a quarter of an hour on', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 50));
+        const element = start({ seasonal: 'auto' }, ['christmas', 'new_year'], { day: 31, hour: 23, minute: 59 });
+        expect(watch(element, 9).sent).toBe(0);
+        clock = { hour: 0, minute: 0 };
+        // Within two seconds of the minute's turn
+        expect(watch(element, 2).sent).toBeGreaterThan(0);
+        // A show: far more than an hour's few
+        expect(watch(element, 50).sent).toBeGreaterThan(12);
+        clock = { hour: 0, minute: 7 };
+        expect(watch(element, 60).sent).toBeGreaterThan(8);
+        clock = { hour: 0, minute: 15 };
+        watch(element, 12);
+        expect(watch(element, 120).sent).toBe(0);
+    });
+
+    it('opens the new year on a salvo across the sky, and closes its quarter of an hour on one, with nothing after', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 58));
+        const element = tall(start({ seasonal: 'auto' }, ['christmas', 'new_year'], { day: 31, hour: 23, minute: 59 }));
+        watch(element, 1.5);
+        clock = { hour: 0, minute: 0 };
+        // More at once than any other minute has: a shell for each the sky holds
+        const opening = watch(element, 2.5);
+        expect(opening.sent).toBeGreaterThan(MAX_SHELLS);
+        overlay!.destroy();
+        element.remove();
+        // The last minute: the closing salvo at 52 s, and the dark from 56 s
+        vi.setSystemTime(new Date(2027, 0, 1, 0, 14, 49));
+        const last = tall(start({ seasonal: 'auto' }, ['new_year'], { day: 31, hour: 0, minute: 14 }));
+        watch(last, 3);
+        expect(watch(last, 3.5).sent).toBeGreaterThan(MAX_SHELLS);
+        watch(last, 0.6);
+        expect(watch(last, 3).sent).toBe(0);
+        clock = { hour: 0, minute: 15 };
+        expect(watch(last, 20).sent).toBe(0);
+    });
+
+    it('sends nothing up in the moment before the closing salvo, and opens a phone\'s new year on three shells', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2027, 0, 1, 0, 14, 49, 600));
+        const last = tall(start({ seasonal: 'auto' }, ['new_year'], { day: 31, hour: 0, minute: 14 }));
+        expect(watch(last, 2.2).sent).toBe(0);
+        expect(watch(last, 3.5).sent).toBeGreaterThan(MAX_SHELLS);
+        overlay!.destroy();
+        last.remove();
+        // Under a low sky the closing salvo is a phone's five shells
+        vi.setSystemTime(new Date(2027, 0, 1, 0, 14, 49, 600));
+        const low = start({ seasonal: 'auto' }, ['new_year'], { day: 31, hour: 0, minute: 14 });
+        watch(low, 2.2);
+        expect(watch(low, 3.5).sent).toBe(5);
+        overlay!.destroy();
+        low.remove();
+        vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 58));
+        const phone = tall(start({ seasonal: 'auto' }, ['new_year'], { day: 31, hour: 23, minute: 59 }));
+        Object.defineProperty(phone.querySelector('.awc-season-sky')!, 'offsetWidth', { value: 353 });
+        watch(phone, 1.5);
+        clock = { hour: 0, minute: 0 };
+        // The salvo alone, before the minute's first volley
+        expect(watch(phone, 1.2).sent).toBe(3);
+    });
+
+    it('keeps a national day\'s volleys to the hours of the first of the night, and ends each with one confetti shell', () => {
+        vi.useFakeTimers();
+        // An hour after sunset: the hour's volleys
+        const element = start({ seasonal: 'auto' }, ['national_day'], { month: 7, day: 14, hour: 23, minute: 0, darkHours: 1.2 });
+        const first = watch(element, 40);
+        expect(first.sent).toBeGreaterThanOrEqual(5);
+        // The confetti shell goes up whatever is still in the sky: a willow may be
+        expect(first.most).toBeLessThanOrEqual(MAX_SHELLS + 1);
+        expect(element.querySelector<HTMLCanvasElement>('.awc-fireworks')!.dataset.confetti).toBe('1');
+        overlay!.destroy();
+        element.remove();
+        // Long after sunset there are none
+        const late = start({ seasonal: 'auto' }, ['national_day'], { month: 12, day: 1, hour: 23, minute: 0, darkHours: 6.4 });
+        expect(watch(late, 40).sent).toBe(0);
+        overlay!.destroy();
+        late.remove();
+        // Where the card doesn't know its sun, the clock's hours from eight
+        const early = start({ seasonal: 'auto' }, ['national_day'], { month: 12, day: 1, hour: 19, minute: 0 });
+        expect(watch(early, 40).sent).toBe(0);
+        overlay!.destroy();
+        early.remove();
+        const eight = start({ seasonal: 'auto' }, ['national_day'], { month: 12, day: 1, hour: 20, minute: 0 });
+        expect(watch(eight, 40).sent).toBeGreaterThan(0);
     });
 
     it('fires a display on a national day, well apart, where the new year\'s fireworks are', () => {

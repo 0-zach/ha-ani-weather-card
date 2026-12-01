@@ -104,12 +104,14 @@ describe('the seasons bundle', () => {
     });
 
     it('follows the calendar as the minutes pass: the new year arrives, and leaves', async () => {
-        await mount({ seasonal: 'auto' }, { now: '2026-12-31T23:53:00Z' });
+        await mount({ seasonal: 'auto' }, { now: '2026-12-31T16:58:00Z' });
         const overlay = FakeOverlay.made[0];
         expect(overlay.updates.at(-1)).toEqual(['christmas']);
         await vi.advanceTimersByTimeAsync(3 * 60_000);
         expect(overlay.updates.at(-1)).toEqual(['christmas', 'new_year']);
-        await vi.advanceTimersByTimeAsync(26 * 60_000);
+        await vi.advanceTimersByTimeAsync(7 * 60 * 60_000);
+        expect(overlay.updates.at(-1)).toEqual(['christmas', 'new_year']);
+        await vi.advanceTimersByTimeAsync(16 * 60_000);
         expect(overlay.updates.at(-1)).toEqual(['christmas']);
     });
 
@@ -196,6 +198,21 @@ describe('the seasons bundle', () => {
         expect(await evening({ ...paris, country: 'Narnia' }, 'FR')).toEqual([]);
         // A card at home can say so too
         expect(await evening({ country: 'FR' }, 'US')).toEqual(['national_day']);
+    });
+
+    it('tells the fireworks how long the sun has been down, from the sun entity or the cycle\'s sunset hour', async () => {
+        await mount({ seasonal: 'christmas' }, { now: '2026-12-10T20:00:00Z' });
+        const sun = (attributes: object, state = 'below_horizon') => { const h = hass(); h.states['sun.sun'] = { entity_id: 'sun.sun', state, attributes: attributes as never }; return h; };
+        const host = FakeOverlay.made[0].host;
+        expect(host.darkHours!()).toBeUndefined();
+        // Tomorrow's sunset is 21 hours off: today's was three hours ago
+        card.hass = sun({ elevation: -20, rising: false, next_setting: '2026-12-11T17:00:00Z' });
+        expect(host.darkHours!()).toBeCloseTo(3, 1);
+        card.hass = sun({ elevation: 20, rising: false, next_setting: '2026-12-11T17:00:00Z' }, 'above_horizon');
+        expect(host.darkHours!()).toBeUndefined();
+        card.remove();
+        await mount({ seasonal: 'christmas', enable_day_night_cycle: true, sunset_hour: 18 }, { now: '2026-12-10T20:30:00Z' });
+        expect(FakeOverlay.made[0].host.darkHours!()).toBeCloseTo(2.5, 1);
     });
 
     it('takes everything down when the card leaves', async () => {

@@ -1034,7 +1034,7 @@ describe('the setup guide', () => {
         expect([...table.matchAll(/<td><code>([^<]+)<\/code><\/td>/g)].map(m => m[1]).sort()).toEqual(bundles);
         // The README's install section says the same
         const install = read('README.md').split('## Install')[1].split('## Set up')[0];
-        expect(install).toContain(`${['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'][bundles.length]} files`);
+        expect(install).toContain(`${['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'][bundles.length]} files`);
         expect(table.match(/<\/tr>/g)!.length - 1).toBe(bundles.length);
         for (const bundle of bundles) expect(install).toContain(bundle);
     });

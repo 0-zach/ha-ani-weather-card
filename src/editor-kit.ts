@@ -4,10 +4,12 @@
 // They share the weather card's editor's CSS (styles/editor.ts) too, so the three look and move alike.
 
 import {
-    mdiAirplane, mdiBedOutline, mdiClockOutline, mdiEyeOutline, mdiEyedropperVariant, mdiGauge, mdiGestureTap, mdiMapMarkerOutline,
-    mdiMessageTextOutline, mdiPaletteOutline, mdiShapeOutline, mdiStringLights, mdiWeatherPartlyCloudy, mdiWeatherWindy, mdiWhiteBalanceSunny,
+    mdiAirplane, mdiBedOutline, mdiClockOutline, mdiEyeOutline, mdiEyedropperVariant, mdiFormatSize, mdiGauge, mdiGestureTap, mdiMapMarkerOutline,
+    mdiMessageTextOutline, mdiPaletteOutline, mdiShapeOutline, mdiStringLights, mdiThermometer, mdiWeatherPartlyCloudy, mdiWeatherWindy, mdiWhiteBalanceSunny,
 } from '@mdi/js';
-import { escapeHtml } from './utils';
+import { escapeHtml, textField } from './utils';
+import { WIND_UNITS, temperatureChoice, windChoice, type UnitsConfig } from './units';
+import { TEXT_PX_RANGE, TEXT_SIZES, customPx, isCustomSize, sizeChoice, stepScale, type TextSize, type TextSizeName } from './text-size';
 import { rowChanged, rowShown, sectionShown, type RowContext, type RowTable } from './editor-rows';
 
 /** Where the switch is kept, per browser, for all three editors */
@@ -44,7 +46,7 @@ const SECTION_ICONS = {
     start: mdiShapeOutline, weather: mdiWeatherPartlyCloudy, look: mdiPaletteOutline, nightstand: mdiBedOutline,
     clock: mdiClockOutline, note: mdiMessageTextOutline, readings: mdiGauge, motion: mdiWeatherWindy,
     colors: mdiEyedropperVariant, planes: mdiAirplane, seasons: mdiStringLights, interactions: mdiGestureTap, shows: mdiEyeOutline,
-    place: mdiMapMarkerOutline, sun: mdiWhiteBalanceSunny,
+    place: mdiMapMarkerOutline, sun: mdiWhiteBalanceSunny, text: mdiFormatSize, units: mdiThermometer,
 };
 export type SectionIcon = keyof typeof SECTION_ICONS;
 export const sectionIcon = (name: SectionIcon) => `<svg class="sec-i" viewBox="0 0 24 24" aria-hidden="true"><path d="${SECTION_ICONS[name]}"/></svg>`;
@@ -58,6 +60,67 @@ export const sw = (id: string, label: string, checked: boolean, help = '') =>
 export const picker = (id: string, label: string, value: unknown, helper = '') =>
     `<ha-entity-picker id="${id}" label="${escapeHtml(label)}" value="${escapeHtml(String(value ?? ''))}"${helper ? ` helper="${escapeHtml(helper)}"` : ''} allow-custom-entity></ha-entity-picker>`;
 export const select = (id: string, label: string, help = '') => `<ha-select id="${id}" label="${escapeHtml(label)}"></ha-select>${help ? `<p class="help">${help}</p>` : ''}`;
+/**
+ * The card's own units (units.ts): the same as Home Assistant unless one is picked. Both only where a card has a big
+ * temperature to put the other beside
+ */
+const TEMPERATURE_UNITS = [{ value: 'auto', label: 'Same as Home Assistant' }, { value: 'C', label: 'Celsius (°C)' }, { value: 'F', label: 'Fahrenheit (°F)' }];
+const WIND_NAMES: Record<string, string> = { 'km/h': 'Kilometers per hour (km/h)', 'mph': 'Miles per hour (mph)', 'm/s': 'Meters per second (m/s)', 'kn': 'Knots (kn)', 'ft/s': 'Feet per second (ft/s)' };
+const WIND_UNIT_CHOICES = [{ value: 'auto', label: 'Same as Home Assistant' }, ...WIND_UNITS.map(u => ({ value: u as string, label: WIND_NAMES[u] }))];
+export const unitRows = (both: boolean) => row('temperature_unit', select('temperature_unit', 'Temperature unit',
+    `Every temperature on this card, whatever unit Home Assistant uses${both ? '. Both keeps Home Assistant\'s and shows the other unit\'s temperature before the condition' : ''}`))
+    + row('wind_speed_unit', select('wind_speed_unit', 'Wind speed unit', 'The wind and its gusts on this card'));
+export function bindUnits(root: ParentNode, config: UnitsConfig, both: boolean, onChange: (patch: UnitsConfig) => void): void {
+    const temperature = temperatureChoice(config.temperature_unit);
+    bindSelect(root, 'temperature_unit', both ? [...TEMPERATURE_UNITS, { value: 'both', label: 'Both (°C and °F)' }] : TEMPERATURE_UNITS,
+        temperature && (both || temperature !== 'both') ? temperature : 'auto', v => onChange({ temperature_unit: v === 'auto' ? undefined : v }));
+    bindSelect(root, 'wind_speed_unit', WIND_UNIT_CHOICES, windChoice(config.wind_speed_unit) ?? 'auto', v => onChange({ wind_speed_unit: v === 'auto' ? undefined : v }));
+}
+
+/**
+ * A text size (text-size.ts): a list of the named steps, each saying how it compares with the card's own size, and
+ * Custom, with a field under it for a size in px
+ */
+const SIZE_NAMES: Record<TextSizeName, string> = { xsmall: 'Extra small', small: 'Small', medium: 'Default', large: 'Large', xlarge: 'Extra large' };
+const sizeChoices = (big: boolean) => [
+    ...(Object.keys(TEXT_SIZES) as TextSizeName[]).map(name => ({
+        value: name as string,
+        label: name === 'medium' ? 'Default (the card\'s own size)' : `${SIZE_NAMES[name]} (${Math.round(stepScale(name, big) * 100)}% of the default)`,
+    })),
+    { value: 'custom', label: 'Custom size in px' },
+];
+export const sizeRows = (key: string, label: string, value: unknown, help = '') => row(key, select(key, label, help))
+    + row(`${key}_custom`, textField({
+        id: `${key}_custom`, label: `${label} size (px)`, type: 'number', min: TEXT_PX_RANGE[0], max: TEXT_PX_RANGE[1], step: 1,
+        value: isCustomSize(value) ? String(customPx(value)) : '', hint: `The exact size, ${TEXT_PX_RANGE[0]} to ${TEXT_PX_RANGE[1]} px. The card shows it as it is, and doesn't shrink it to fit`,
+    }));
+
+/**
+ * Bind a text size's list and its px field: a named step writes its name, Default nothing, Custom a number of px.
+ * `base` is the card's own size for that text in px, where Custom starts from; `big` for the big value's steps
+ */
+export function bindSize(root: ParentNode, key: string, value: unknown, base: number, big: boolean, onChange: (size: TextSize | undefined) => void): void {
+    const field = root.querySelector(`#${key}_custom`) as (HTMLElement & { value: string }) | null;
+    let px = customPx(value) ?? Math.round(base * stepScale(value, big));
+    bindSelect(root, key, sizeChoices(big), sizeChoice(value), choice => {
+        if (choice === 'custom') {
+            // Custom starts from the size it had
+            if (field) field.value = String(px);
+            onChange(px);
+            return;
+        }
+        px = Math.round(base * stepScale(choice, big));
+        onChange(choice === 'medium' ? undefined : choice as TextSize);
+    });
+    field?.addEventListener('change', () => {
+        const typed = customPx(field.value);
+        if (typed === null) return;
+        px = Math.round(typed);
+        if (String(px) !== field.value) field.value = String(px);
+        onChange(px);
+    });
+}
+
 export const why = (text: string) => `<p class="why">${INFO}<span>${text}</span></p>`;
 
 /** A choice of two or three, as segments: radios under one name per editor (`uid`), the help under it set by `sync` */

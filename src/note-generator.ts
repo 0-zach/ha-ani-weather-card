@@ -12,7 +12,7 @@ import { HA_CONDITION_NAMES, WeatherNote } from './weather-data';
 import { convertWindSpeedToKmh, lookup } from './utils';
 import { cardLanguage, formatTime } from './localize';
 import { ForecastEntry, ForecastType, forecastTypeFor, subscribeForecast } from './forecast-data';
-import { precipitationUnit } from './units';
+import { cardUnits, precipitationUnit } from './units';
 import { cardNow } from './clock';
 
 export type { ForecastEntry, ForecastType } from './forecast-data';
@@ -577,6 +577,8 @@ export interface NoteHost {
      * forecast, or the note being written), or false when it's done.
      */
     noteWriting(stage: NoteStage | false): void;
+    /** A card with units of its own (units.ts): the forecast's entries in them, as its weather entity already is */
+    forecastIn?(entries: ForecastEntry[] | null): ForecastEntry[] | null;
 }
 
 /** Where a coming note is: waiting for the forecast's first answer, or being written. */
@@ -631,8 +633,10 @@ const CALENDAR_REFRESH_MS = 15 * 60_000;
  * they're facts, not part of the key.
  */
 export function noteStorageKey(config: AnimatedWeatherCardConfig, language = 'en', timeZone = localTimeZone()): string {
+    // A card in units of its own writes a note of its own: one in °F is wrong beside a card in °C
+    const units = cardUnits(config)?.key;
     return ['animated_weather_card_note', config.entity, config.note_tone || 'snarky',
-        config.note_ai_task_entity || 'default', noteCalendars(config).join(','), language, timeZone].join(':');
+        config.note_ai_task_entity || 'default', noteCalendars(config).join(','), language, timeZone, ...(units ? [units] : [])].join(':');
 }
 
 /** The browser's time zone: the card writes clock times in it. */
@@ -760,7 +764,7 @@ export class NoteWriter {
             this.forecastWait = setTimeout(settle, FORECAST_WAIT_MS);
             this.stopForecast = subscribeForecast(hass, config.entity, type, update => {
                 if (!update.failed) {
-                    this.forecast = update.forecast;
+                    this.forecast = this.host.forecastIn ? this.host.forecastIn(update.forecast) : update.forecast;
                     this.forecastType = update.forecast ? update.type : null;
                 }
                 settle();

@@ -360,7 +360,7 @@ export class World implements DevWorld {
         }
     }
 
-    /** Pause or resume every weather and forecast card on the page, as a manual pause */
+    /** Pause or resume every card on the page, as a manual pause */
     pause(paused: boolean): void {
         for (const card of devCards()) {
             if (!card.setAnimationsPaused) continue;

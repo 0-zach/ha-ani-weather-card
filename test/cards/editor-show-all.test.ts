@@ -54,9 +54,9 @@ describe('the forecast card\'s editor', () => {
         expect(localStorage.getItem(STORE)).toBe('1');
         expect(sent).toEqual([]);
         expect($('#weather-picker')).toBe(picker);
-        expect(openSections()).toEqual(['forecast', 'shows', 'sky', 'interactions', 'dev']);
+        expect(openSections()).toEqual(['forecast', 'shows', 'units', 'sky', 'interactions', 'dev']);
         expect(openRows()).toEqual(['entity', 'layout', 'color_palette', 'forecast_metric', 'show_summary', 'show_hours', 'forecast_days', 'show_chips', 'forecast_graph',
-            'weather_effects', 'sun_entity', 'another_place', 'actions', 'dev_mode']);
+            'forecast_size', 'weather_effects', 'temperature_unit', 'wind_speed_unit', 'sun_entity', 'another_place', 'actions', 'dev_mode']);
         radio('layout', 'strip');
         expect(sent.at(-1)).toMatchObject({ compact: true });
         expect(openRows()).not.toContain('forecast_days');
@@ -86,6 +86,18 @@ describe('the forecast card\'s editor', () => {
         await open('animated-forecast-card-editor', { ...FORECAST, tap_action: { action: 'forecast' } });
         expect(openRows()).not.toContain('actions');
     });
+
+    it('lets weather effects opt into WebGL', async () => {
+        await open('animated-forecast-card-editor', FORECAST);
+        flip('#all_settings', true);
+        expect(openRows()).not.toContain('use_webgl');
+        flip('#weather_effects', true);
+        expect(openRows()).toContain('use_webgl');
+        flip('#use_webgl', true);
+        expect(sent.at(-1)).toMatchObject({ weather_effects: true, use_webgl: true });
+        flip('#use_webgl', false);
+        expect(sent.at(-1)).not.toHaveProperty('use_webgl');
+    });
 });
 
 describe('the sun tracker\'s editor', () => {
@@ -98,8 +110,12 @@ describe('the sun tracker\'s editor', () => {
     it('shares the switch with the other editors, and writes only what differs from the default', async () => {
         localStorage.setItem(STORE, '1');
         await open('animated-sun-tracker-editor', TRACKER);
-        expect(openRows()).toEqual(['sun_entity', 'layout', 'color_palette', 'title', 'show_header', 'show_details', 'daylight_delta', 'moon_entity', 'direction',
+        expect(openRows()).toEqual(['sun_entity', 'layout', 'color_palette', 'title', 'show_header', 'show_details', 'daylight_delta', 'moon_entity', 'direction', 'animate',
             'weather_entity', 'another_place', 'actions', 'dev_mode']);
+        flip('#animate', false);
+        expect(sent.at(-1)).toMatchObject({ animate: false });
+        flip('#animate', true);
+        expect(sent.at(-1)).not.toHaveProperty('animate');
         flip('#show_details', false);
         expect(sent.at(-1)).toMatchObject({ show_details: false });
         expect(openRows()).not.toContain('moon_entity');

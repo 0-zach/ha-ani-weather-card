@@ -44,9 +44,9 @@ Turn on `show_forecast` and the card adds today's high and low, a line on what t
 
 ## A sun tracker to match.
 
-The download includes a second card, just for the sun. It shows the sun's path across the day, with the next sunrise or sunset as the headline. Below are first light, last light, solar noon, the length of the day and the moon phase. Its sky follows the sun in the same palette as the weather card. South of the equator, the sun crosses it from right to left, as it crosses your sky.
+The download includes a second card, just for the sun. It shows the sun's path across the day, with the next sunrise or sunset as the headline. Below are first light, last light, solar noon, the length of the day and the moon phase. Its sky follows the sun in the same palette as the weather card. The path is lit as far as the sun has come, with the way ahead quieter, and the sun's light breathes: round and gold when it's high, wider, warmer and quieter near the horizon. South of the equator, the sun crosses it from right to left, as it crosses your sky.
 
-![The sun tracker in the late afternoon and after dark: the sunset 1m 19s earlier than yesterday's, the sunrise 1m 44s later, the day 3m 3s shorter, and the moon at its first quarter](docs/images/tracker.webp)
+![The sun tracker in the late afternoon and after dark: the path lit as far as the sun has come, the sunset 2m 22s earlier than yesterday's, the sunrise 1m 40s later, the day 4m 2s shorter, and the moon at its first quarter](docs/images/tracker.webp)
 
 ## Better together.
 
@@ -73,6 +73,12 @@ Connect the [Flightradar24 integration](https://github.com/AlexandrErohin/home-a
 
 ![A Boeing 787 crossing a clear afternoon sky, and a 747 crossing a clear night under a half moon, shown by its lights](docs/images/planes.webp)
 
+## Dressed for the season.
+
+Turn the seasons on and the card follows the calendar where it is. Through December, fairy lights hang along its top edge, lit from dusk to dawn, snow banks up along its foot while it really snows, and now and then a sleigh crosses the moon. On New Year's Eve there are fireworks as each hour of the evening starts, and a quarter of an hour of them from midnight. Halloween brings lanterns, bats and a witch, the meteor showers their shooting stars, your country's day its fireworks, and midsummer its fireflies. They're off until you turn them on, and all of them stay behind the numbers.
+
+![Three weather cards with the seasons on: fairy lights and settled snow on a snowy December night, a sleigh crossing a full moon on Christmas Eve under the lights and one bright star, and New Year's fireworks beside a half moon](docs/images/seasons.webp)
+
 ## At home in any theme.
 
 Prefer your dashboard's own look? The theme palette drops the sky and draws the weather in your theme's colours, light or dark. Or keep the sky and recolour it: pick per-condition colours in the editor, or define whole gradients in your theme.
@@ -87,7 +93,7 @@ Prefer your dashboard's own look? The theme palette drops the sky and draws the 
 - **Rests when unseen.** Motion pauses while the tab is hidden or the card is scrolled out of view. It can also pause while the window is in the background.
 - **Respects reduced motion.** If reduced motion is on in your system settings, the sky stays still: the same colour and light, with no moving weather. The sun stays, and so do a clear night's moon and stars, which don't twinkle.
 - **Readable in every sky.** Text sits above the weather, and every built-in sky is tested to meet WCAG AA contrast for the card's text. Screen readers hear temperature and condition changes, and decorative layers are hidden from them.
-- **Light to load.** The card is about 104 KB gzipped, with GSAP, its animation library, inside, so it moves without internet access. The visual editor, the forecast, the note writer, the planes and the dev card load only when they're needed.
+- **Light to load.** The card is about 114 KB gzipped, with GSAP, its animation library, inside, so it moves without internet access. The visual editor, the forecast, the note writer, the planes, the seasons, WebGL and the dev card load only when they're needed.
 - **Set up visually.** Every weather card option is in the visual editor. YAML is there when you want it.
 
 ## Built with AI.
@@ -105,7 +111,7 @@ The [setup guide](https://alexsto1an.github.io/ha-ani-weather-card/setup/) walks
 - **A weather entity.** Any weather integration works: Met.no, OpenWeatherMap, AccuWeather, Pirate Weather, the National Weather Service and others. The card's forecast reads the one your integration already provides: its row of hours needs an hourly forecast, and a daily or twice-daily one gives the rest. The forecast needs Home Assistant 2023.9 or later.
 - **Optional:** an AI integration with an AI Task (Home Assistant 2025.8 or later) for the weather note, the [Moon](https://www.home-assistant.io/integrations/moon/) integration for the tracker's moon phase (the weather card's moon works out its phase without it), and the [Flightradar24 integration](https://github.com/AlexandrErohin/home-assistant-flightradar24) for planes.
 
-The card ships as seven files that sit in the same folder:
+The card ships as eight files that sit in the same folder:
 
 | File | What it is |
 | --- | --- |
@@ -115,6 +121,7 @@ The card ships as seven files that sit in the same folder:
 | `animated-weather-card-planes.js` | The planes. It loads only for cards with a flights sensor (`flights_entity`). |
 | `animated-weather-card-forecast.js` | The forecast, the clock, the forecast card, the nightstand and the view that opens on tap. It loads only for cards that use one of them. |
 | `animated-weather-card-seasons.js` | The seasons' lights, sleigh and fireworks. It loads only for cards with `seasonal` on, while a season runs. |
+| `animated-weather-card-webgl.js` | Hardware precipitation. It loads only when a card that enables WebGL draws rain, snow, sleet or hail. |
 | `animated-weather-card-dev.js` | The dev card, for trying the cards on any weather at any time. It loads only for the dev card and cards with `dev_mode: true`, so a manual install can leave it out. |
 
 <!-- ha-marketplace:exclude-start -->
@@ -147,6 +154,7 @@ When you update Home Assistant to 2026.11 or later, the card moves to the Market
 ### Manual
 
 1. Download [`animated-weather-card.js`](https://github.com/alexsto1an/ha-ani-weather-card/releases/latest/download/animated-weather-card.js), [`animated-weather-card-editor.js`](https://github.com/alexsto1an/ha-ani-weather-card/releases/latest/download/animated-weather-card-editor.js) and [`animated-weather-card-note.js`](https://github.com/alexsto1an/ha-ani-weather-card/releases/latest/download/animated-weather-card-note.js) from the [latest release](https://github.com/alexsto1an/ha-ani-weather-card/releases/latest). Add [`animated-weather-card-forecast.js`](https://github.com/alexsto1an/ha-ani-weather-card/releases/latest/download/animated-weather-card-forecast.js) if you use the forecast, the clock, the forecast card or the nightstand, [`animated-weather-card-planes.js`](https://github.com/alexsto1an/ha-ani-weather-card/releases/latest/download/animated-weather-card-planes.js) if you fly planes, and [`animated-weather-card-dev.js`](https://github.com/alexsto1an/ha-ani-weather-card/releases/latest/download/animated-weather-card-dev.js) if you use the dev card. You can also build them from source with `npm install && npm run build`.
+   If you turn on the seasons, add [`animated-weather-card-seasons.js`](https://github.com/alexsto1an/ha-ani-weather-card/releases/latest/download/animated-weather-card-seasons.js) beside them, and if you enable WebGL, [`animated-weather-card-webgl.js`](https://github.com/alexsto1an/ha-ani-weather-card/releases/latest/download/animated-weather-card-webgl.js).
 2. Copy the files to your `config/www/` folder. If you had to create `www/`, restart Home Assistant once so `/local/` is served.
 3. Go to **Settings → Dashboards → ⋮ → Resources → Add resource** and add:
    - URL: `/local/animated-weather-card.js?v=1`
@@ -419,11 +427,11 @@ flights_entity: sensor.flightradar24_current_in_area
 
 The weather card can dress for the season. It's off unless you turn it on, in the editor's Seasons drawer or with `seasonal: auto`, which follows the calendar where the card is:
 
-- **Christmas, 1 December to 6 January.** A string of warm white fairy lights hangs along the card's top edge, unlit by day and lit from dusk to dawn, and a gust of wind runs along it. While it really snows, snow settles on the string and banks up in a thin drift along the card's foot, and melts after it stops. On a night sky, a sleigh and its galloping team cross the moon now and then, its driver in his red hat, and more often on Christmas Eve night, when one bright star stands in a clear sky.
+- **Christmas, 1 December to 6 January.** A string of warm white fairy lights hangs along the card's top edge, unlit by day and lit from dusk to dawn, and a gust of wind runs along it. While it really snows, snow banks up in a thin drift along the card's foot, and melts after it stops. On a night sky, a sleigh and its galloping team cross the moon now and then, its driver in his red hat, and more often on Christmas Eve night, when one bright star stands in a clear sky.
 - **Halloween, 25 to 31 October, and its night to six the next morning.** The string is orange lanterns, some flickering like candles. At dusk a few bats flit about the open sky, and now and then through the night. A witch on her broom crosses the moon, more often on Halloween night.
 - **Meteor showers: the Quadrantids on the nights of 3 and 4 January, the Perseids on those of 12 and 13 August, and the Geminids on those of 13 and 14 December.** A shooting star crosses a clear or partly cloudy night sky now and then, each shower's out of its own part of the sky, as the real ones are. The Perseids are fast, long and shallow, and nearly one in three leaves a faint train; the Geminids are slower and steeper; the Quadrantids come steeply down at a pace between the two.
-- **New Year, five minutes before midnight to twenty past.** Fireworks rise and break in the open sky beside the temperature, their stars trailing, falling and glittering out, dimmer under cloud.
-- **Your country's day, in the evening.** The same fireworks, a volley every quarter to half a minute once it's dark, on the national day of Home Assistant's country (Settings > System > General). Forty-five countries are in the table, the United Kingdom with Bonfire Night; a country that isn't has none. A card set to another place has no country of its own, since coordinates don't name one: give it `country: FR`.
+- **New Year's Eve, from dark to a quarter past midnight.** Fireworks rise and break in the open sky beside the temperature, their stars trailing, falling and glittering out, dimmer under cloud: three volleys as each hour of the evening starts, the last shell the largest, then, as midnight strikes, a salvo across the sky and a quarter of an hour of fireworks, busiest in its first minute and its last two, closing on a salvo of gold and white.
+- **Your country's day, in the evening.** The same fireworks, three volleys as each hour starts through the first hours of the dark (about four hours from sunset, into the small hours where summer's dark comes late; from 20:00 where the card doesn't know its sun's times), after the last of them a shell of paper confetti that flutters down, where the sky has the room for it, on the national day of Home Assistant's country (Settings > System > General). Forty-five countries are in the table, the United Kingdom with Bonfire Night; a country that isn't has none. A card set to another place has no country of its own, since coordinates don't name one: give it `country: FR`.
 - **Lunar New Year and Diwali, in the evening.** Sky lanterns rise one after another into a night sky, the wind carrying them aside, small and faint by the time they're high. The dates are a table to 2035; Diwali is the day New Delhi keeps, which can be a day later than elsewhere.
 - **Midsummer's month: June, or December south of the equator.** Fireflies drift and flash in the open sky from dusk, each on its own beat, on a dry evening of 15 °C or more.
 
@@ -631,13 +639,15 @@ cards:
 | `forecast_metric` | `temp` | What the row shows first: `temp`, `feels`, `chance`, `amount`, `uv`, `wind`, `gust`, `humidity`, `dew`, `cloud` or `pressure`. One your integration doesn't report starts on the temperature |
 | `show_chips` | `true` | The chips under the hours, which change what the hours and the days show. `false` leaves them out, so the card stays on `forecast_metric`; the view on tap keeps them |
 | `forecast_graph` | `line` | The hours' graph, the same for every metric: `line`, `area` (the line over a soft fill), `bars`, or `none` (the values alone) |
+| `forecast_size` | `medium` | The size of the hours, their figures and the days: a step relative to the card's own size (`xsmall`, `small`, `medium`, `large`, `xlarge`), or a number for the figures' exact size in px. Larger hours stand further apart, so the row shows fewer of them; on the strip they take the icons' room, up to `xlarge` |
+| `temperature_unit`, `wind_speed_unit` | your Home Assistant's | The card's temperatures, `C` or `F`, and its winds, `km/h`, `mph`, `m/s`, `kn` or `ft/s`, as on the weather card |
 | `color_palette` | `default` | `default` for the sky, or `theme` for your dashboard's colours |
 | `dev_mode` | `false` | The card always runs on the [dev card](#the-dev-card)'s simulated weather, and needs no `entity`, as the weather card's `dev_mode` |
 | `tap_action` | `forecast` | What a tap does. By default it opens the view that opens on tap. Takes the same actions as the weather card |
 | `hold_action` | `none` | What a press of half a second or more does |
 | `double_tap_action` | `none` | What a double tap does |
 
-The weather card's `animate` and `custom_colors` work on it too, and with `weather_effects`, `spill_particles`, `engine_mode` and `engine_settings`, and with `outdoor_sensor_entity` its reading for now comes from your own sensor.
+The weather card's `animate` and `custom_colors` work on it too. With `weather_effects`, so do `spill_particles`, `use_webgl`, `engine_mode` and `engine_settings`. With `outdoor_sensor_entity` its reading for now comes from your own sensor.
 
 In the sections view it asks for 12 × 7, or 12 × 5 with three days or fewer. Without the hours, it asks for as many rows as its days need: five for a week.
 
@@ -719,6 +729,52 @@ indoor_style: icon
 show_attribute_labels: false
 show_attribute_icons: false
 ```
+
+### Another unit
+
+A card shows its temperatures and winds in the units Home Assistant gives them in. `temperature_unit` and `wind_speed_unit` give one card its own, whatever your Home Assistant uses: a card in °F beside one in °C, or the wind in m/s.
+
+```yaml
+type: custom:animated-weather-card
+entity: weather.forecast_home
+temperature_unit: F        # C, F or both
+wind_speed_unit: mph       # km/h, mph, m/s, kn or ft/s
+```
+
+- **Everything on the card follows:** the temperature, feels like, the dew point, the indoor reading, today's high and low, the forecast's hours and days, the wind and its gusts, and your own sensors, each converted from its own unit.
+- **The card says which unit it's in.** With `temperature_unit` set, the big temperature carries its letter, `70°F`, smaller than its figures and raised beside the degree sign.
+- **`both`** keeps Home Assistant's unit and puts the other's temperature at the start of the condition's line: `21°C`, and under it `70°F Partly cloudy`. The compact strip has it on its quiet line.
+- **Two cards on one weather can differ,** a full card in °F over a strip in °C. Dragging one through the hours still takes the other along.
+- **A note written by your AI** is in the card's units, and a card in units of its own keeps a note of its own.
+- **The forecast card** takes both options; the sun tracker has no temperatures.
+
+In the editor they're under **Units**, with **Show all settings** on.
+
+### Larger or smaller text
+
+Each part of the card has its own size: the temperature, the time and date, the condition, the readings and the forecast. Each takes a step, `xsmall`, `small`, `medium`, `large` or `xlarge`, or a number, which is an exact size in px.
+
+```yaml
+type: custom:animated-weather-card
+entity: weather.forecast_home
+show_forecast: true
+show_clock: true
+temperature_size: small    # a step, relative to the card's own size
+clock_size: xlarge
+condition_size: large
+readings_size: 20          # an exact size, in px
+forecast_size: 18
+```
+
+- **A step is relative to the card's own size,** `medium`, which changes with the card's width and with what fits. `small` is 87.5% of it and `xsmall` 75%, `large` 125% and `xlarge` 150%. The big value's steps reach further down, since it's so large to start with: `small` is 75% and `xsmall` 50%.
+- **A number is an exact size in px,** from 6 to 300, as Home Assistant's own type sizes are. The card shows that text at that size at any width, and doesn't shrink it to fit, so a size too large for the frame pushes other lines out. For the forecast it's the size of the hours' figures, and the hours and days grow with them.
+- **With a step, the card still fits its frame.** Text too large for it steps down as it always has, and lines that no longer fit step out.
+- **With `hero: clock`,** `clock_size` sizes the big time and `temperature_size` the temperature beside the condition.
+- **Larger hours stand further apart,** so the row shows fewer of them.
+- **The forecast card** takes `forecast_size`. Its strip is two rows tall, so larger hours take its icons' room, and grow no further than `xlarge`.
+- **The wall, the nightstand and the view on tap** size their text by their frame, and leave these alone.
+
+In the editor they're under **Text size**, with **Show all settings** on.
 
 ### A calmer card
 
@@ -812,7 +868,10 @@ sunset_hour: 19
 | Option | Default | Description |
 | --- | --- | --- |
 | `compact` | `false` | One line about 88 px tall: the temperature and condition, with the location and "feels like" beside them. Two rows in the sections view |
-| `temperature_decimals` | `0` | `1` shows the temperature, "feels like" and the indoor temperature to one decimal, `21.5°`, in your language's format. `0` rounds them to whole degrees |
+| `temperature_decimals` | `0` | `1` shows the temperature, "feels like" and the indoor temperature to one decimal, `21.5°`, in your language's format, the big temperature's decimals at 70% of its size. `0` rounds them to whole degrees |
+| `temperature_unit` | your Home Assistant's | The card's temperatures: `C` or `F`, whatever Home Assistant gives them in, or `both` for Home Assistant's own with the other unit's temperature before the condition. With it set, the big temperature says its unit, `21°C`. See [Another unit](#another-unit) |
+| `wind_speed_unit` | your Home Assistant's | The card's wind speeds and gusts: `km/h`, `mph`, `m/s`, `kn` or `ft/s` |
+| `temperature_size`, `clock_size`, `condition_size`, `readings_size`, `forecast_size` | `medium` | The size of the temperature, the time and date, the condition, the readings' values, and the forecast's hours, figures and days. A step relative to the card's own size (`xsmall`, `small`, `medium`, `large`, `xlarge`), or a number for an exact size in px, 6 to 300. See [Larger or smaller text](#larger-or-smaller-text). The wall, the nightstand and the view on tap size their text by their frame |
 | `show_location` | `true` | Show the location name |
 | `show_attributes` | `true` | Show the readings' row |
 | `readings` | humidity, wind, pressure, sun | The readings, in order: a type, or a type with its `entity`. See [The readings](#the-readings) and [A reading](#a-reading) |
@@ -830,8 +889,8 @@ sunset_hour: 19
 | `seasonal_lights` | `true` | With `seasonal`: the fairy lights along the card's top edge at Christmas and Halloween |
 | `seasonal_flyovers` | `true` | With `seasonal`: the sleigh that crosses a night sky at Christmas, Halloween's witch and bats, and midsummer's fireflies |
 | `seasonal_lights_style` | `warm` | The fairy lights: `warm` for one warm white, or `multi` for a string of red, amber, green and blue. At Halloween, `warm` is lantern orange and `multi` orange and violet |
-| `seasonal_snow` | `true` | With `seasonal`: while it snows at Christmas, snow settles on the lights and along the card's foot |
-| `seasonal_sky` | `true` | With `seasonal`: Christmas Eve's bright star, the meteor showers' shooting stars, the fireworks as the new year starts and on your country's day, and the sky lanterns of Lunar New Year and Diwali |
+| `seasonal_snow` | `true` | With `seasonal`: while it snows at Christmas, snow settles along the card's foot |
+| `seasonal_sky` | `true` | With `seasonal`: Christmas Eve's bright star, the meteor showers' shooting stars, the fireworks on New Year's Eve and on your country's day, and the sky lanterns of Lunar New Year and Diwali |
 | `country` | Home Assistant's | The card's country as a two-letter code, such as `FR`, for the fireworks on its national day. For a card set to another place with `latitude` and `longitude`, which has no country of its own |
 | `aurora_entity` | — | The Aurora integration's sensor. A clear or partly cloudy night shows the aurora while its binary sensor is on, or from 5% of its percentage, brighter as that rises. Needs no `seasonal` |
 | `color_palette` | `default` | `default` for the sky, or `theme` for your dashboard's colours |
@@ -884,6 +943,7 @@ sunset_hour: 19
 | --- | --- | --- |
 | `animate` | `true` | Set to `false` for a still sky: the condition's colour and light, no motion. The sun, and a clear night's moon and stars, stay, still |
 | `spill_particles` | `true` | Let rain, snow, sleet and leaves fall out of the card onto the dashboard, and clouds drift a little above its top edge. Turn it off to keep all weather inside the card |
+| `use_webgl` | `false` | Try experimental hardware WebGL 2 for rain (including splashes), snow, sleet and hail. These effects share one canvas per card and use standard rendering while the WebGL bundle loads, if it can't load, or if WebGL is unavailable or lost. In the editor: **Show all settings → Sky and motion → WebGL (experimental)** |
 | `engine_mode` | `auto` | `auto` lets the weather set how much of it there is: rain and snow from your rain rate sensor or the forecast's hour under way, clouds from cloud cover, fog from visibility, leaves and swooshes from the wind and its gusts, and a clear night's stars thin under cloud. Each value comes from a reading's own sensor first, then the weather entity, then the forecast, and the condition sets the least: pouring always pours, and a cloudy sky keeps its clouds. Dragged through the hours, each hour shows its own. `manual` uses the [weather engine](#weather-engine) settings below instead. A card that already sets `engine_settings` stays manual unless it says `auto` |
 | `disable_lightning_shake` | `false` | Turn off the card's small jolt on lightning strikes |
 | `auto_pause` | `false` | Also pause while the browser window is in the background. Cards always pause while the tab is hidden or the card is off-screen |
@@ -970,6 +1030,7 @@ Its options, with examples, are under [The forecast card](#the-forecast-card).
 | `show_details` | `true` | Show first and last light, solar noon, daylight and the moon phase. The compact tracker has no details |
 | `daylight_delta` | `day` | What the tracker compares today with: `day` yesterday, `week` the same day last week, `month` the same date last month (the last day of a shorter month standing in), or `none`. After the countdown it says how much earlier or later the next sunrise or sunset is ("in 3h · 1m 6s earlier"), on the clock, so a week across a clock change says about an hour; after the daylight, how much longer or shorter the day is ("+2m 14s since yesterday"). Where a line is narrow, as on a phone, the figure stands alone ("−1m 6s"); hover it for what it's compared with. Worked out from the sun at your Home Assistant location, or another place's coordinates; nothing through a polar day or night |
 | `color_palette` | `default` | `default` for the sky, or `theme` for your dashboard's colours |
+| `animate` | `true` | `false` and nothing moves: the sun's light rests and the path isn't drawn in when the tracker first shows. Your device's reduced-motion setting does the same |
 | `direction` | `auto` | Which way the sun crosses the path. `auto` runs it right to left south of the equator, from your Home Assistant location, and left to right north of it. `left_to_right` or `right_to_left` sets it |
 | `dev_mode` | `false` | The tracker always runs on the [dev card](#the-dev-card)'s simulated sun and sky, and needs no `sun_entity` |
 | `tap_action` | `more-info` | What a tap does. By default it opens the sun entity's details. Takes the same actions as the weather card, except `forecast` |
@@ -1088,10 +1149,10 @@ npm install
 npm run dev          # rebuild on change
 npm test             # Vitest suite
 npm run type-check
-npm run build        # the seven bundles, written to the repository root
+npm run build        # the eight bundles, written to the repository root
 ```
 
-To try a change in Home Assistant, copy the seven `.js` files to `config/www/` and add the dev card to a dashboard.
+To try a change in Home Assistant, copy the eight `.js` files to `config/www/` and add the dev card to a dashboard.
 
 ### The dev card
 
@@ -1117,7 +1178,7 @@ Every card on its simulated weather says **Simulated** in its corner, so none is
 
 ### How it's built
 
-- **Seven bundles,** built with esbuild. The card bundle loads the editor, the forecast, the note writer, the planes, the seasons and the dev card from its own folder when they're needed, so most dashboards only download the first.
+- **Eight bundles,** built with esbuild. The card bundle loads the editor, the forecast, the note writer, the planes, the seasons, the dev card and WebGL from its own folder when they're needed, so most dashboards only download the first.
 - **One forecast for the page.** The main bundle holds the cards, their skies and one forecast subscription per weather entity; the forecast bundle draws the forecast, the clock, the forecast card, the view on tap, the nightstand and the wall.
 - **One animation class per kind of weather,** on a shared lifecycle base and run by an animation controller. Rain, snow and sleet draw from fixed pools of recycled particles.
 - **Skies defined in OKLCH,** with tests for contrast at every point where text sits.
