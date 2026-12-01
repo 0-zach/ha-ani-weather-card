@@ -70,7 +70,7 @@ ${iconBoxCss('animated-weather-card')}
             transition-duration: 0.001ms !important;
           }
           /* Weather motion goes; the sun stays, still */
-          .animated-weather-card .animation-container {
+          .animated-weather-card :is(.animation-container, .precipitation-surface) {
             display: none !important;
           }
         }
@@ -935,6 +935,7 @@ ${iconBoxCss('animated-weather-card')}
         .animated-weather-card[data-spill] .rain-container,
         .animated-weather-card[data-spill] .snow-container,
         .animated-weather-card[data-spill] .sleet-container,
+        .animated-weather-card[data-spill] .precipitation-surface,
         .animated-weather-card[data-spill] .lightning-container {
           clip-path: inset(0 -200px -200px -200px);
         }
@@ -1203,6 +1204,9 @@ ${iconBoxCss('animated-weather-card')}
           pointer-events: none;
         }
         .snowflake { position: absolute; border-radius: 50%; pointer-events: none; }
+        .precipitation-surface { position: absolute; inset: 0; z-index: 10; pointer-events: none; }
+        .precipitation-webgl { position: absolute; top: 0; }
+        .snow-layer { color: var(--weather-snow-color, #fff); }
 
         /* ── Planes (Flightradar24) ──────────────────────────────────────── */
         /* Inside .animation-layer at z-index 5: in front of the sun, stars and

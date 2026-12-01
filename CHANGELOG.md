@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A card's own units: `temperature_unit` (`C`, `F`, or `both` for the other unit's temperature before the condition) and `wind_speed_unit` (`km/h`, `mph`, `m/s`, `kn`, `ft/s`), on the weather card and the forecast card, whatever Home Assistant gives them in. A card with `temperature_unit` set says its unit beside the temperature. ([#42](https://github.com/alexsto1an/ha-ani-weather-card/issues/42))
 - Text sizes: `temperature_size`, `clock_size`, `condition_size`, `readings_size` and `forecast_size` each take a step relative to the card's own size (`xsmall`, `small`, `medium`, `large`, `xlarge`) or a number for an exact size in px. The forecast card takes `forecast_size`. In the editors, under Text size. ([#40](https://github.com/alexsto1an/ha-ani-weather-card/issues/40))
 - The wind's leaves follow the year, by your hemisphere: amber and rust in autumn, and in spring pink blossom that falls slower and flutters.
+- Experimental WebGL rendering for rain, snow, sleet and hail (`use_webgl: true`), with the standard effects as fallbacks.
 
 ### Changed
 

@@ -37,7 +37,7 @@ export const DEFAULTS: Readonly<Record<string, unknown>> = {
     show_attributes: true, show_attribute_labels: true, show_attribute_icons: true, show_indoor: true, indoor_style: 'label',
     show_flight_labels: true, flight_label: 'flight', plane_speed: 1, planes_on_load: false,
     seasonal: 'off', seasonal_lights: true, seasonal_lights_style: 'warm', seasonal_flyovers: true, seasonal_sky: true, seasonal_snow: true,
-    animate: true, spill_particles: true, disable_lightning_shake: false, auto_pause: false, dev_mode: false,
+    animate: true, spill_particles: true, use_webgl: false, disable_lightning_shake: false, auto_pause: false, dev_mode: false,
     enable_day_night_cycle: false, sunrise_hour: 6, sunset_hour: 20,
     night: 'auto', night_red: true, night_lux: 5, wake_time: '07:00',
     show_note: false, note_tone: 'snarky', note_attribute: 'note', note_max_age: 180, sun_entity: 'sun.sun',
@@ -191,6 +191,7 @@ export const ROWS: Readonly<Record<string, RowSpec>> = {
     // Sky and motion
     animate: { tier: 'all', keys: ['animate'] },
     spill_particles: { tier: 'all', keys: ['spill_particles'], when: animated },
+    use_webgl: { tier: 'all', keys: ['use_webgl'], when: animated },
     lightning: { tier: 'all', keys: ['disable_lightning_shake'], when: animated },
     auto_pause: { tier: 'all', keys: ['auto_pause'] },
     sky_follows: { tier: 'all', keys: ['enable_day_night_cycle'] },
@@ -247,7 +248,7 @@ export const SECTIONS: Readonly<Record<string, readonly string[]>> = {
     note: ['note', 'why_note_compact', 'why_note_nightstand', 'note_tone', 'note_ai_task_entity', 'note_calendar', 'note_entity', 'note_attribute', 'note_max_age'],
     readings: ['show_attributes', 'readings', 'reading_style', 'indoor_temperature_entity', 'indoor_humidity_entity', 'indoor_line'],
     text: ['temperature_size', 'temperature_size_custom', 'clock_size', 'clock_size_custom', 'condition_size', 'condition_size_custom', 'readings_size', 'readings_size_custom', 'forecast_size', 'forecast_size_custom'],
-    sky: ['animate', 'spill_particles', 'lightning', 'auto_pause', 'sky_follows', 'day_hours', 'sun_entity', 'moon_entity', 'engine_mode', 'amounts'],
+    sky: ['animate', 'spill_particles', 'use_webgl', 'lightning', 'auto_pause', 'sky_follows', 'day_hours', 'sun_entity', 'moon_entity', 'engine_mode', 'amounts'],
     colors: ['sky_colors', 'why_sky_colors_theme', 'ink_colors'],
     planes: ['flights_entity', 'plane_tags', 'plane_speed', 'planes_on_load'],
     seasons: ['seasonal', 'seasonal_lights', 'seasonal_snow', 'seasonal_flyovers', 'seasonal_sky', 'country', 'aurora_entity'],
@@ -301,7 +302,7 @@ export function sectionShown<C = Config>(ids: readonly string[], config: C, x: R
 /** What the forecast card does when an option is left out */
 export const FORECAST_DEFAULTS: Readonly<Record<string, unknown>> = {
     compact: false, color_palette: 'default', show_hours: true, show_summary: true, forecast_days: 7, forecast_metric: 'temp', show_chips: true, forecast_graph: 'line',
-    weather_effects: false, sun_entity: 'sun.sun', dev_mode: false,
+    weather_effects: false, use_webgl: false, sun_entity: 'sun.sun', dev_mode: false,
 };
 
 const strip = (c: Config) => !!c.compact;
@@ -325,6 +326,7 @@ export const FORECAST_TABLE: RowTable = {
         temperature_unit: { tier: 'all', keys: ['temperature_unit'] },
         wind_speed_unit: { tier: 'all', keys: ['wind_speed_unit'] },
         weather_effects: { tier: 'all', keys: ['weather_effects'] },
+        use_webgl: { tier: 'all', keys: ['use_webgl'], when: c => c.weather_effects === true },
         sun_entity: { tier: 'all', keys: ['sun_entity'] },
         another_place: { tier: 'all', keys: ['latitude', 'longitude', 'time_zone'] },
         place_fields: { tier: 'all', keys: ['latitude', 'longitude', 'time_zone'], when: (_, x) => x.place },
@@ -334,7 +336,7 @@ export const FORECAST_TABLE: RowTable = {
     },
     sections: {
         forecast: ['entity', 'layout', 'color_palette', 'forecast_metric'],
-        shows: ['show_summary', 'show_hours', 'forecast_days', 'show_chips', 'forecast_graph', 'forecast_size', 'forecast_size_custom', 'weather_effects'],
+        shows: ['show_summary', 'show_hours', 'forecast_days', 'show_chips', 'forecast_graph', 'forecast_size', 'forecast_size_custom', 'weather_effects', 'use_webgl'],
         units: ['temperature_unit', 'wind_speed_unit'],
         sky: ['sun_entity', 'another_place', 'place_fields'],
         interactions: ['actions'],

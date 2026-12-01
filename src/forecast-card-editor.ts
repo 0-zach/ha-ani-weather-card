@@ -97,6 +97,7 @@ export class AnimatedForecastCardEditor extends HTMLElement {
                   row('forecast_graph', select('forecast_graph', 'Graph')),
                   sizeRows('forecast_size', 'Text size', c.forecast_size, 'The hours, their figures and the days. Small and Large are relative to the card\'s own size; Custom is the figures\' exact size in px'),
                   row('weather_effects', sw('weather_effects', 'Weather', !!c.weather_effects, 'Rain, snow, fog, wind and lightning behind the forecast, going to the hour you drag to')),
+                  row('use_webgl', sw('use_webgl', 'WebGL (experimental)', c.use_webgl === true, 'Draw supported effects with WebGL when hardware acceleration is available')),
               ].join(''))}
               ${section('units', ['units', 'Units'], unitRows(false))}
               ${section('sky', ['place', 'Sun and place'], [
@@ -140,6 +141,7 @@ export class AnimatedForecastCardEditor extends HTMLElement {
         onSwitch('show_hours', checked => ({ show_hours: checked ? undefined : false }));
         onSwitch('show_chips', checked => ({ show_chips: checked ? undefined : false }));
         onSwitch('weather_effects', checked => ({ weather_effects: checked || undefined }));
+        onSwitch('use_webgl', checked => ({ use_webgl: checked || undefined }));
         onSwitch('dev_mode', checked => ({ dev_mode: checked || undefined }));
         bindSelect(this, 'forecast_metric', METRIC_OPTIONS, c.forecast_metric ?? 'temp', v => this._update({ forecast_metric: v === 'temp' ? undefined : v as ForecastCardConfig['forecast_metric'] }));
         bindSelect(this, 'forecast_graph', GRAPH_OPTIONS, c.forecast_graph ?? 'line', v => this._update({ forecast_graph: v === 'line' ? undefined : v as ForecastCardConfig['forecast_graph'] }));
