@@ -122,8 +122,8 @@ export class PrecipitationSurface {
             this.frame.className = 'precipitation-surface';
             this.frame.setAttribute('aria-hidden', 'true');
             this.frame.appendChild(canvas);
-            const layer = card.querySelector('.animation-layer') ?? card;
-            layer.insertBefore(this.frame, layer.querySelector(':scope > .wind-container'));
+            // Beside the rain, snow and sleet containers it draws for: behind the sun and the words, and free to spill
+            card.insertBefore(this.frame, card.querySelector(':scope > .wind-container'));
             this.observer = observer = new ResizeObserver(() => {
                 if (this.resize() && !this.frameId) this.draw();
             });
@@ -172,6 +172,13 @@ export class PrecipitationSurface {
         canvas.height = Math.max(1, Math.round(height * ratio));
         gl.viewport(0, 0, canvas.width, canvas.height);
         return true;
+    }
+
+    /** A colour as the card computes it: the rain's is a custom property, which a canvas can't read */
+    resolveColor(color: string): string {
+        if (!color.includes('var(')) return color;
+        this.frame.style.color = color;
+        return getComputedStyle(this.frame).color || '#fff';
     }
 
     readColor(color: string): Uint8ClampedArray {
@@ -327,7 +334,7 @@ export abstract class WebGLParticles {
             : Number(style.opacity || 1) * Number(parent.opacity || 1);
         if (!opacity) return;
         if (this.time >= this.nextColorRead) {
-            const css = color ?? (style.color || '#fff');
+            const css = this.surface.resolveColor(color ?? (style.color || '#fff'));
             if (css !== this.lastColor) this.tint = this.surface.readColor(this.lastColor = css);
             this.nextColorRead = this.time + 1;
         }
