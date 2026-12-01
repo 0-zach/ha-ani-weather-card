@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Experimental WebGL rendering for rain, snow, sleet and hail (`use_webgl: true`), with the standard effects as fallbacks.
+
 ## [1.4.1] - 2026-11-29
 
 ### Fixed

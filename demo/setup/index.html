@@ -137,7 +137,7 @@ entity: weather.forecast_home</code></pre>
                     <p class="aside"><b>When you update Home Assistant,</b> the card moves to the Marketplace by itself and keeps getting updates. If your resources are in YAML, a repair asks you to change <code>/hacsfiles/</code> to <code>/local/community/</code>. The old path keeps working until you do.</p>
 
                     <h3 id="manual">By hand</h3>
-                    <p>The card is six files that sit in the same folder. Only the first is a dashboard resource; it loads the others when it needs them.</p>
+                    <p>The card is seven files that sit in the same folder. Only the first is a dashboard resource; it loads the others when it needs them.</p>
                     <p>It's split so each screen downloads only what it uses. Every phone and wall tablet that shows your dashboard loads the card, but few of them ever open the editor, and only some cards show the forecast or the clock, write a note, fly planes or run the dev card. Those parts wait in files of their own until a card needs one. Each is fetched from the folder the first file came from, so keep all six together.</p>
                     <div class="table-scroll">
                         <table class="files">
@@ -147,6 +147,7 @@ entity: weather.forecast_home</code></pre>
                                 <tr><td><code>animated-weather-card-editor.js</code></td><td>The visual editors for the cards, loaded the first time you open a card's settings.</td></tr>
                                 <tr><td><code>animated-weather-card-note.js</code></td><td>The note writer, loaded only by cards that write their own note.</td></tr>
                                 <tr><td><code>animated-weather-card-planes.js</code></td><td>The planes, loaded only by cards with a flights sensor.</td></tr>
+                                <tr><td><code>animated-weather-card-webgl.js</code></td><td>Hardware precipitation, loaded only when a card that enables WebGL draws rain, snow, sleet or hail.</td></tr>
                                 <tr><td><code>animated-weather-card-forecast.js</code></td><td>The forecast, the clock, the forecast card, the nightstand and the view that opens on tap, loaded only by cards that use one of them.</td></tr>
                                 <tr><td><code>animated-weather-card-dev.js</code></td><td>The dev card, for trying the cards on any weather at any time, loaded only by the dev card and <code>dev_mode: true</code>. You can leave it out.</td></tr>
                             </tbody>

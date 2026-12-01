@@ -8,7 +8,11 @@ import { WindAnimation, MAX_LEAVES, MAX_SWOOSHES, LEAF_GAP_MS } from '../../src/
 import { LightningAnimation, LIGHTNING_FIRST_FLASH_MS, LIGHTNING_INTERVAL_MS, LIGHTNING_JOLT_DELAY_SEC } from '../../src/lightning-animation';
 import { pauseCardGSAPAnimations, resumeCardGSAPAnimations } from '../../src/utils';
 import { gsap as realGsap } from 'gsap';
+import '../../src/animated-weather-card-webgl';
 import type { FakeTimeline } from '../setup';
+
+const webgl = window.AnimatedWeatherCardWebGL!;
+delete window.AnimatedWeatherCardWebGL;
 
 type GsapMock = { timeline: ReturnType<typeof vi.fn> };
 const gsap = (): GsapMock => (window as unknown as { AnimatedWeatherCardGsap: GsapMock }).AnimatedWeatherCardGsap;
@@ -353,6 +357,140 @@ describe('rain splashes', () => {
         expect(quadraticLength(5, 0, 10, 0)).toBeCloseTo(10, 5);
         // An arc is longer than its chord
         expect(quadraticLength(10, -40, 20, 10)).toBeGreaterThan(Math.hypot(20, 10));
+    });
+});
+
+describe('GPU precipitation', () => {
+    const config = { entity: 'weather.home', use_webgl: true };
+    const settings = { intensity: 1, scale: 1 };
+    const selector = 'canvas.precipitation-webgl';
+    const script = () => document.querySelector<HTMLScriptElement>('script[src*="animated-weather-card-webgl.js"]')!;
+
+    afterEach(() => {
+        delete window.AnimatedWeatherCardWebGL;
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+    });
+
+    it('keeps the standard pool while the sibling loads or fails, and does not ask when disabled', async () => {
+        const host = makeCard(), optedOut = new RainAnimation(host, settings, { ...config, use_webgl: false });
+        const optedIn = new RainAnimation(host, settings, config);
+        const main = document.createElement('script');
+        main.src = '/local/card/animated-weather-card.js?v=test';
+        document.head.append(main);
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        try {
+            await optedOut.start();
+            expect(script()).toBeNull();
+            await optedOut.stop();
+            await optedIn.start();
+            expect(host.querySelectorAll('.raindrop')).toHaveLength(18);
+            expect(script().src).toBe(new URL('/local/card/animated-weather-card-webgl.js?v=test', location.href).href);
+            script().dispatchEvent(new Event('error'));
+            await Promise.resolve();
+            expect(host.querySelectorAll('.raindrop')).toHaveLength(18);
+            expect(warn).toHaveBeenCalledOnce();
+        } finally {
+            await optedIn.stop();
+            script()?.remove();
+            main.remove();
+            host.remove();
+        }
+    });
+
+    it('falls back for every effect but warns once per page when hardware WebGL is unavailable', async () => {
+        const host = makeCard();
+        const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext');
+        for (let i = 0; i < 3; i++) context.mockReturnValueOnce({} as CanvasRenderingContext2D).mockReturnValueOnce(null);
+        vi.stubGlobal('ResizeObserver', class {});
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        window.AnimatedWeatherCardWebGL = webgl;
+        try {
+            for (const [Animation, particle, count] of [
+                [RainAnimation, '.raindrop', 18],
+                [SnowAnimation, '.snowflake', 36],
+                [SleetAnimation, '.sleet-particle-gsap', 30],
+            ] as const) {
+                const animation = new Animation(host, settings, config);
+                try {
+                    await animation.start();
+                    expect(host.querySelector(selector)).toBeNull();
+                    expect(host.querySelectorAll(particle)).toHaveLength(count);
+                } finally { await animation.stop(); }
+            }
+            expect(context.mock.calls.filter(([kind]) => kind === 'webgl2')).toHaveLength(3);
+            expect(context).toHaveBeenCalledWith('webgl2', expect.objectContaining({ failIfMajorPerformanceCaveat: true }));
+            expect(warn).toHaveBeenCalledOnce();
+        } finally {
+            host.remove();
+        }
+    });
+
+    it('upgrades active effects onto one surface, keeps paused batches independent, and falls back together on loss', async () => {
+        const host = makeCard(), removed = makeCard();
+        const rain = new RainAnimation(host, settings, config), snow = new SnowAnimation(host, settings, config);
+        const sleet = new SleetAnimation(removed, settings, config);
+        const loseContext = vi.fn();
+        const draw = vi.fn();
+        const tint = vi.fn();
+        const gl = {
+            NO_ERROR: 0, MAX_TEXTURE_SIZE: 1, getParameter: () => 4096,
+            createBuffer: () => ({}), createVertexArray: () => ({}), createShader: () => ({}), createProgram: () => ({}),
+            getShaderParameter: () => true, getProgramParameter: () => true, getUniformLocation: (_: unknown, name: string) => name,
+            getError: () => 0, getExtension: () => ({ loseContext }), isContextLost: () => false,
+            shaderSource: vi.fn(), compileShader: vi.fn(), attachShader: vi.fn(), linkProgram: vi.fn(), deleteShader: vi.fn(),
+            deleteProgram: vi.fn(), deleteVertexArray: vi.fn(), deleteBuffer: vi.fn(), viewport: vi.fn(), clear: vi.fn(),
+            bindVertexArray: vi.fn(), useProgram: vi.fn(), bindBuffer: vi.fn(), bufferData: vi.fn(), bufferSubData: vi.fn(),
+            vertexAttribPointer: vi.fn(), enableVertexAttribArray: vi.fn(), vertexAttribDivisor: vi.fn(),
+            enable: vi.fn(), blendFunc: vi.fn(), uniform4f: (name: string, ...args: number[]) => { if (name === 'tint') tint(...args); },
+            uniform1f: vi.fn(), drawArraysInstanced: draw,
+        };
+        const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext')
+            .mockReturnValueOnce({ clearRect() {}, fillRect() {}, getImageData: () => ({ data: [255, 255, 255, 255] }) } as unknown as CanvasRenderingContext2D)
+            .mockReturnValueOnce(gl as unknown as WebGL2RenderingContext);
+        vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+        let tick: FrameRequestCallback | undefined;
+        const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(fn => { tick = fn; return 1; });
+        const cancel = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => { tick = undefined; });
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        try {
+            await Promise.all([rain.start(), snow.start(), sleet.start()]);
+            expect(document.querySelectorAll('script[src*="animated-weather-card-webgl.js"]')).toHaveLength(1);
+            expect(host.querySelector('.raindrop')).not.toBeNull();
+            expect(host.querySelector('.snowflake')).not.toBeNull();
+            await sleet.stop();
+            window.AnimatedWeatherCardWebGL = webgl;
+            script().dispatchEvent(new Event('load'));
+            await Promise.resolve();
+            const canvas = host.querySelector(selector)!;
+            expect(host.querySelectorAll(selector)).toHaveLength(1);
+            expect(removed.querySelector(selector)).toBeNull();
+            expect(host.querySelector('.raindrop, .snowflake')).toBeNull();
+            expect(context.mock.calls.filter(([kind]) => kind === 'webgl2')).toHaveLength(1);
+            expect(raf).toHaveBeenCalledTimes(1);
+
+            host.querySelector<HTMLElement>('.rain-container')!.style.opacity = '0.25';
+            await snow.pause();
+            draw.mockClear();
+            tint.mockClear();
+            tick!(16);
+            expect(draw).toHaveBeenCalledTimes(2);
+            expect(tint.mock.calls.map(args => args[3])).toEqual([0.25, 1]);
+            expect(cancel).not.toHaveBeenCalled();
+            await rain.pause();
+            expect(cancel).toHaveBeenCalledTimes(1);
+
+            canvas.dispatchEvent(new Event('webglcontextlost'));
+            expect(host.querySelector(selector)).toBeNull();
+            expect(host.querySelectorAll('.raindrop')).toHaveLength(18);
+            expect(host.querySelectorAll('.snowflake')).toHaveLength(36);
+            expect(loseContext).toHaveBeenCalledOnce();
+        } finally {
+            await Promise.all([rain.stop(), snow.stop(), sleet.stop()]);
+            script()?.remove();
+            host.remove();
+            removed.remove();
+        }
     });
 });
 
